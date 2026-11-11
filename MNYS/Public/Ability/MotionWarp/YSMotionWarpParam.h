@@ -26,6 +26,9 @@ struct MNYS_API FYSMotionWarpParam
 protected :
 	/** 재생 중인 몽타주가 이 워프를 받을 수 없으면(루트 모션 꺼짐 · 같은 이름 구간 없음 · 이동 꺼짐) 몽타주마다 한 번 경고한다. */
 	void WarnIfMontageCannotWarp(const UYSGameplayAbility* InAbility) const;
+
+	/** 어빌리티가 '공격은 현재 타겟을 향한다' 면 워프 회전을 현재 전투 타겟 쪽으로 바꾼다. */
+	void FaceCombatTarget(const UYSGameplayAbility* InAbility, const AActor* OwnerActor, FMotionWarpingTarget& InOutTarget) const;
 	
 public : 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)

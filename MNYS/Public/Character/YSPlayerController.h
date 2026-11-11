@@ -10,8 +10,10 @@ class UYSTargetingComponent;
 class UYSCameraManageComponent;
 class UYSCombatTargetComponent;
 class UYSCombatHUDComponent;
+class UYSInteractableComponent;
 class UYSTargetingComponent;
 class UInputMappingContext;
+class UInputAction;
 UCLASS()
 class MNYS_API AYSPlayerController : public APlayerController
 {
@@ -20,14 +22,32 @@ class MNYS_API AYSPlayerController : public APlayerController
 public :
 	AYSPlayerController(const FObjectInitializer& ObjectInitializer);
 	virtual void SetupInputComponent() override;
+
+	/** 편성에 없으면 넣고 있으면 뺀다. 상한을 넘거나 캐릭터 표에 없는 행이면 바꾸지 않는다. */
+	void ToggleSortieRosterMember(FName CharacterRow);
+
+	const TArray<FName>& GetSortieRoster() const { return SortieRoster; }
 	
-protected : 
+protected :
+	virtual void PlayerTick(float DeltaTime) override;
+
+	void Interact();
+
+	/** G 를 누르면 실행될 대상. 안내 표시도 이것을 쓴다 — 둘이 다른 대상을 가리키면 안 된다. */
+	const UYSInteractableComponent* FindInteractTarget() const;
+
+	// 다시 골라 안내가 바뀌었을 때만 HUD 에 내린다.
+	void UpdateInteractPrompt();
+
 	virtual void AddYawInput(float Val) override;
 	
 public :
 	UPROPERTY(EditDefaultsOnly, Category="Input|Input Mappings")
 	TObjectPtr<UInputMappingContext> UIInputMappingContext;
 	
+	UPROPERTY(EditDefaultsOnly, Category="Input|Input Mappings", meta = (DisplayName = "상호작용 입력"))
+	TObjectPtr<UInputAction> InteractAction;
+
 	UPROPERTY(EditDefaultsOnly, Category="YS | Lock On")
 	TObjectPtr<UYSCameraManageComponent> LockOnComponent;
 
@@ -46,4 +66,13 @@ public :
 protected : 
 	UPROPERTY(EditDefaultsOnly)
 	float LockOnBreakThreshold = 3.0f; 
+
+private :
+	// 본부에서 고른 대원(캐릭터 표 행 이름). 출격 때 런으로 넘기고, 맵이 바뀌면 컨트롤러와 함께 사라진다.
+	UPROPERTY()
+	TArray<FName> SortieRoster;
+
+	TWeakObjectPtr<const UYSInteractableComponent> ShownPromptTarget;
+	FText ShownPrompt;
+	FText ShownPromptKey;
 };

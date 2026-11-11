@@ -5,6 +5,10 @@
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "YSAbilitySystemComponent.h"
+#include "Ability/YSActionJudge.h"
+#include "Engine/Engine.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "YSDeveloperSettings.h"
 #include "GameplayEffect.h"
 #include "Ability/GameplayEffectComponents/YSInputStateGEComponent.h"
@@ -87,6 +91,7 @@ void UYSInputStateMachineComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 {
 	GetWorld()->GetTimerManager().ClearTimer(ComboTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(InputTrimTimerHandle);
+	GetWorld()->GetTimerManager().ClearTimer(BufferFlushTimerHandle);
 	
 	Super::EndPlay(EndPlayReason);
 }
@@ -116,7 +121,7 @@ void UYSInputStateMachineComponent::TrimInputHistory()
 	const float CurrentTime = GetWorld()->GetTimeSeconds();
 	InputHistories.RemoveAll([&](const FYSInputHistory& History)
 	{
-		const bool bExpired = (CurrentTime - History.InputTime) > InputExpirationTime;
+		const bool bExpired = (CurrentTime - History.InputTime) > InputExpirationTime && IsHistoryKept(History) == false;
 		if ( bExpired )
 		{
 			UE_LOG(LogYSMeasure, Verbose, TEXT("[Input] t=%.3f Expire Tag=%s Age=%.3f Expire=%.3f"), CurrentTime, *History.InputTag.ToString(), CurrentTime - History.InputTime, InputExpirationTime);
@@ -140,8 +145,42 @@ int32 UYSInputStateMachineComponent::FindLiveHistoryIndex(const FGameplayTag& Ta
 	{
 		return History.InputTag == Tag
 			&& History.InputPhase == InputPhase
-			&& (CurrentTime - History.InputTime) <= InputExpirationTime;
+			&& ((CurrentTime - History.InputTime) <= InputExpirationTime || IsHistoryKept(History));
 	});
+}
+
+bool UYSInputStateMachineComponent::IsHistoryKept(const FYSInputHistory& History) const
+{
+	return HistoryKeepers.ContainsByPredicate([&](const TPair<FYSInputHistory, TWeakObjectPtr<const UObject>>& Pair)
+	{
+		return Pair.Key == History && Pair.Value.IsValid();
+	});
+}
+
+void UYSInputStateMachineComponent::KeepInputHistory(const FGameplayTag& Tag, EYSInputPhase InputPhase, const UObject* Keeper)
+{
+	if ( Tag.IsValid() == false || Keeper == nullptr )
+		return;
+
+	HistoryKeepers.AddUnique(TPair<FYSInputHistory, TWeakObjectPtr<const UObject>>(FYSInputHistory(Tag, InputPhase), Keeper));
+
+	UE_LOG(LogYSMeasure, Verbose, TEXT("[Input] t=%.3f Keep Tag=%s Keeper=%s"), GetWorld()->GetTimeSeconds(), *Tag.ToString(), *GetNameSafe(Keeper));
+}
+
+void UYSInputStateMachineComponent::ReleaseInputHistory(const UObject* Keeper)
+{
+	const int32 Removed = HistoryKeepers.RemoveAll([Keeper](const TPair<FYSInputHistory, TWeakObjectPtr<const UObject>>& Pair)
+	{
+		return Pair.Value.IsValid() == false || Pair.Value.Get() == Keeper;
+	});
+
+	if ( Removed == 0 || IsValid(GetWorld()) == false )
+		return;
+
+	UE_LOG(LogYSMeasure, Verbose, TEXT("[Input] t=%.3f Release Keeper=%s Count=%d"), GetWorld()->GetTimeSeconds(), *GetNameSafe(Keeper), Removed);
+
+	// 붙잡는 동안 수명이 지난 기록이 다음 어빌리티의 조건으로 새지 않게 바로 지운다.
+	TrimInputHistory();
 }
 
 bool UYSInputStateMachineComponent::ContainsInputHistory(const FGameplayTag& Tag, EYSInputPhase InputPhase) const
@@ -193,10 +232,31 @@ FGameplayTag UYSInputStateMachineComponent::FindBestCombo(const FGameplayTag& Ta
 
 void UYSInputStateMachineComponent::OnTagUpdated(const FGameplayTag& Tag, bool bActive)
 {
-	if ( Tag == YSTags::BlockInput )
+	const bool bBlockLifted = ( Tag == YSTags::BlockInput || Tag == YSTags::BlockInputAction ) && bActive == false;
+	const bool bWindowOpened = Tag == YSTags::AcceptAbilityInput && bActive;
+
+	if ( bBlockLifted || bWindowOpened )
 	{
-		bIsInputBlocked = bActive;
+		ScheduleBufferFlush();
 	}
+}
+
+bool UYSInputStateMachineComponent::IsInputBlocked(const FGameplayTag& RawInputTag) const
+{
+	const UYSAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
+
+	if ( IsValid(ASC) == false )
+	{
+		return false;
+	}
+
+	if ( ASC->GetExplicitTagCount(YSTags::BlockInput) > 0 )
+	{
+		return true;
+	}
+
+	return ASC->GetExplicitTagCount(YSTags::BlockInputAction) > 0
+		&& GetDefault<UYSDeveloperSettings>()->ActionBlockPassInputs.HasTagExact(RawInputTag) == false;
 }
 
 
@@ -234,8 +294,14 @@ void UYSInputStateMachineComponent::AcceptInput(const FGameplayTag& Tag, EYSInpu
 		break;
 	}
 
-	if ( bIsInputBlocked )
+	if ( IsInputBlocked(Tag) )
+	{
+		if ( InputPhase == EYSInputPhase::Pressed )
+		{
+			BufferPress(Tag, false);
+		}
 		return;
+	}
 
 	if ( HoldInputIfRequested(Tag, InputPhase) )
 		return;
@@ -333,8 +399,11 @@ void UYSInputStateMachineComponent::FlushHeldPress()
 	HeldPress = FGameplayTag();
 	bHeldPressReleased = false;
 
-	if ( bIsInputBlocked )
+	if ( IsInputBlocked(Press) )
+	{
+		BufferPress(Press, false);
 		return;
+	}
 
 	DispatchInput(Press, EYSInputPhase::Pressed);
 
@@ -344,20 +413,140 @@ void UYSInputStateMachineComponent::FlushHeldPress()
 	}
 }
 
-void UYSInputStateMachineComponent::DispatchInput(const FGameplayTag& Tag, EYSInputPhase InputPhase)
+bool UYSInputStateMachineComponent::DispatchInput(const FGameplayTag& Tag, EYSInputPhase InputPhase, bool bBuffered)
 {
 	OnRawInputAccepted.Broadcast(Tag, InputPhase);
 
 	if ( IsRawInputClaimed(Tag) )
-		return;
+		return true;
 
 	// 커맨드 버퍼에는 "누름"만 먹인다. 뗌까지 InputTags 에 쌓이면 FYSCommandSequence::IsSatisfiedCommand 의 순서 판정이 깨진다.
 	const FGameplayTag RetTag = (InputPhase == EYSInputPhase::Pressed) ? FindBestCombo(Tag) : Tag;
 
-	if ( IsValid(CurrentInputState))
-    {
-        CurrentInputState->ProcessInput(RetTag, InputPhase);
-    }
+	return RouteIntent(RetTag, InputPhase, bBuffered);
+}
+
+bool UYSInputStateMachineComponent::RouteIntent(const FGameplayTag& Tag, EYSInputPhase InputPhase, bool bBuffered)
+{
+	const bool bHandled = IsValid(CurrentInputState) && CurrentInputState->ProcessInput(Tag, InputPhase, bBuffered);
+
+	if ( InputPhase == EYSInputPhase::Pressed )
+	{
+		// 받은 누름이 생기면 들고 있던 것은 늦은 입력이 된다.
+		if ( bHandled )
+		{
+			BufferedPress = FYSBufferedPress();
+		}
+		else
+		{
+			BufferPress(Tag, true);
+		}
+	}
+
+	return bHandled;
+}
+
+void UYSInputStateMachineComponent::BufferPress(const FGameplayTag& Tag, bool bRouted)
+{
+	UYSAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
+	UYSActionJudge* Judge = IsValid(ASC) ? ASC->GetActionJudge() : nullptr;
+
+	if ( IsValid(Judge) == false || GetDefault<UYSDeveloperSettings>()->InputBufferTime <= 0.f )
+	{
+		return;
+	}
+
+	TArray<FGameplayTag> CurrentIntents;
+
+	if ( IsValid(CurrentInputState) )
+	{
+		CurrentInputState->ResolveIntents(Tag, CurrentIntents);
+	}
+
+	// 판정까지 간 누름은 지금 상태가 의도를 풀었을 때만 담는다. 스위치 공격처럼 의도를 비운 상태의 누름은 버린다.
+	if ( bRouted && CurrentIntents.Num() == 0 )
+	{
+		return;
+	}
+
+	// 방향처럼 어빌리티로 풀리지 않는 누름이 들고 있던 입력을 덮지 않게 한다. 콤보 이어가기 의도는 시작 태그가 아니고 막기 중 상태는 의도를 거의 풀지 않아 바닥 상태로도 본다.
+	TArray<FGameplayTag> BaseIntents;
+
+	if ( UYSInputStates* BaseState = FindState(BaseInputState) )
+	{
+		BaseState->ResolveIntents(Tag, BaseIntents);
+	}
+
+	if ( Judge->HasAbilityFor(CurrentIntents) == false && Judge->HasAbilityFor(BaseIntents) == false )
+	{
+		return;
+	}
+
+	BufferedPress.Tag = Tag;
+	BufferedPress.Time = GetWorld()->GetTimeSeconds();
+	BufferedPress.bRouted = bRouted;
+
+	UE_LOG(LogYSJudge, Log, TEXT("[선입력] t=%.3f 들고 있음 입력=%s"), BufferedPress.Time, *Tag.ToString());
+}
+
+void UYSInputStateMachineComponent::ScheduleBufferFlush()
+{
+	if ( BufferedPress.Tag.IsValid() == false || IsValid(GetWorld()) == false )
+	{
+		return;
+	}
+
+	// 태그는 어빌리티가 끝나는 도중 · 노티파이 안에서도 바뀐다. 그 자리에서 새 어빌리티를 켜지 않게 다음 틱으로 미룬다.
+	FTimerManager& TimerManager = GetWorld()->GetTimerManager();
+
+	if ( TimerManager.TimerExists(BufferFlushTimerHandle) == false )
+	{
+		BufferFlushTimerHandle = TimerManager.SetTimerForNextTick(this, &UYSInputStateMachineComponent::FlushBufferedPress);
+	}
+}
+
+void UYSInputStateMachineComponent::FlushBufferedPress()
+{
+	BufferFlushTimerHandle.Invalidate();
+
+	const FYSBufferedPress Press = BufferedPress;
+	BufferedPress = FYSBufferedPress();
+
+	if ( Press.Tag.IsValid() == false )
+	{
+		return;
+	}
+
+	const float Now = GetWorld()->GetTimeSeconds();
+
+	if ( Now - Press.Time > GetDefault<UYSDeveloperSettings>()->InputBufferTime )
+	{
+		UE_LOG(LogYSJudge, Log, TEXT("[선입력] t=%.3f 만료 입력=%s 지난 시간=%.3f"), Now, *Press.Tag.ToString(), Now - Press.Time);
+		return;
+	}
+
+	if ( IsInputBlocked(Press.Tag) )
+	{
+		BufferedPress = Press;
+		return;
+	}
+
+	// 히트스톱 보관 중이면 그쪽이 첫 누름 하나를 맡아 풀릴 때 흘린다.
+	if ( HoldInputIfRequested(Press.Tag, EYSInputPhase::Pressed) )
+	{
+		UE_LOG(LogYSJudge, Log, TEXT("[선입력] t=%.3f 히트스톱 보관으로 넘김 입력=%s"), Now, *Press.Tag.ToString());
+		return;
+	}
+
+	UE_LOG(LogYSJudge, Log, TEXT("[선입력] t=%.3f 다시 넣음 입력=%s"), Now, *Press.Tag.ToString());
+
+	const bool bHandled = Press.bRouted ? RouteIntent(Press.Tag, EYSInputPhase::Pressed, true) : DispatchInput(Press.Tag, EYSInputPhase::Pressed, true);
+
+	// 다시 넣어도 못 받았으면 처음 누른 시각을 지킨다. 들고 있는 시간이 늘어나지 않게.
+	if ( bHandled == false && BufferedPress.Tag == Press.Tag )
+	{
+		BufferedPress.Time = Press.Time;
+	}
 }
 
 UYSInputStates* UYSInputStateMachineComponent::FindState(FName State) const
@@ -402,10 +591,24 @@ void UYSInputStateMachineComponent::TransitionState(FName NewInputState)
 
 	if ( NextState == nullptr )
 	{
+		UE_LOG(LogYSJudge, Warning, TEXT("[입력 상태] 표에 없는 상태 %s 로 바꾸려 했다."), *NewInputState.ToString());
 		return;
 	}
 
+	const bool bWindowOpened = NextState != CurrentInputState && NextState->IsWindow();
+
+	if ( NextState != CurrentInputState )
+	{
+		UE_LOG(LogYSJudge, Log, TEXT("[입력 상태] t=%.3f %s → %s"), GetWorld()->GetTimeSeconds(), IsValid(CurrentInputState) ? *CurrentInputState->GetStateName().ToString() : TEXT("없음"), *NewInputState.ToString());
+	}
+
 	CurrentInputState = NextState;
+
+	// 창이 열리기 전에 누른 것(저스트 왜곡 중 공격 등)도 창이 받게 한다.
+	if ( bWindowOpened )
+	{
+		ScheduleBufferFlush();
+	}
 }
 
 void UYSInputStateMachineComponent::AddStateStack(FName State)
@@ -458,3 +661,106 @@ void UYSInputStateMachineComponent::RemoveStateStack(FName State)
 	
 	TransitionState(InputStateRequests.Last());
 }
+
+#if !UE_BUILD_SHIPPING
+namespace YSInputScript
+{
+	// 시험용 누름 길이. 같은 틱에 떼면 '지금 눌림' 조건이 한 번도 참이 되지 않는다.
+	constexpr float TapSeconds = 0.05f;
+
+	UYSInputStateMachineComponent* FindLocalInputStateMachine(UWorld* World)
+	{
+		const APlayerController* PC = IsValid(World) ? World->GetFirstPlayerController() : nullptr;
+		return IsValid(PC) ? UYSInputStateMachineComponent::Get(PC->GetPawn()) : nullptr;
+	}
+
+	UWorld* FindGameWorld(UWorld* World)
+	{
+		if ( IsValid(World) && World->IsGameWorld() )
+		{
+			return World;
+		}
+
+		// 에디터 콘솔에서 치면 에디터 월드가 온다. 도는 PIE 월드로 보낸다.
+		for ( const FWorldContext& Context : GEngine->GetWorldContexts() )
+		{
+			if ( (Context.WorldType == EWorldType::PIE || Context.WorldType == EWorldType::Game) && IsValid(Context.World()) )
+			{
+				return Context.World();
+			}
+		}
+
+		return nullptr;
+	}
+
+	void SendInput(TWeakObjectPtr<UWorld> WeakWorld, FGameplayTag Tag, EYSInputPhase InputPhase)
+	{
+		UWorld* World = WeakWorld.Get();
+		UYSInputStateMachineComponent* InputStateMachine = FindLocalInputStateMachine(World);
+
+		if ( IsValid(InputStateMachine) == false )
+		{
+			UE_LOG(LogYSJudge, Warning, TEXT("[입력 시간표] 입력 상태 머신을 가진 플레이어 폰이 없다."));
+			return;
+		}
+
+		UE_LOG(LogYSJudge, Log, TEXT("[입력 시간표] t=%.3f %s %s"), World->GetTimeSeconds(), *Tag.ToString(), *UEnum::GetDisplayValueAsText(InputPhase).ToString());
+		InputStateMachine->AcceptInput(Tag, InputPhase);
+	}
+
+	void Run(const TArray<FString>& Args, UWorld* InWorld)
+	{
+		UWorld* World = FindGameWorld(InWorld);
+
+		if ( IsValid(World) == false )
+		{
+			UE_LOG(LogYSJudge, Warning, TEXT("[입력 시간표] 도는 게임 월드가 없다. PIE 에서 친다."));
+			return;
+		}
+
+		FTimerManager& TimerManager = World->GetTimerManager();
+		const TWeakObjectPtr<UWorld> WeakWorld = World;
+		float At = 0.f;
+
+		for ( const FString& Arg : Args )
+		{
+			if ( Arg.IsNumeric() )
+			{
+				At += FMath::Max(0.f, FCString::Atof(*Arg));
+				continue;
+			}
+
+			// 'Attack:hold=0.6' 은 0.6초 쥐고 있다 뗀다. 쥐는 시간은 다음 입력까지의 대기에 더하지 않는다.
+			FString Name = Arg;
+			FString HoldText;
+			float PressSeconds = TapSeconds;
+
+			if ( Arg.Split(TEXT(":hold="), &Name, &HoldText) )
+			{
+				PressSeconds = FMath::Max(TapSeconds, FCString::Atof(*HoldText));
+			}
+
+			const FString TagName = Name.StartsWith(TEXT("Input.")) ? Name : FString::Printf(TEXT("Input.%s"), *Name);
+			const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(*TagName), false);
+
+			if ( Tag.IsValid() == false )
+			{
+				UE_LOG(LogYSJudge, Warning, TEXT("[입력 시간표] 모르는 입력 '%s' (%s). 시간표를 멈춘다."), *Arg, *TagName);
+				return;
+			}
+
+			FTimerHandle PressHandle;
+			FTimerHandle ReleaseHandle;
+			TimerManager.SetTimer(PressHandle, FTimerDelegate::CreateStatic(&SendInput, WeakWorld, Tag, EYSInputPhase::Pressed), FMath::Max(At, KINDA_SMALL_NUMBER), false);
+			TimerManager.SetTimer(ReleaseHandle, FTimerDelegate::CreateStatic(&SendInput, WeakWorld, Tag, EYSInputPhase::Released), At + PressSeconds, false);
+		}
+
+		UE_LOG(LogYSJudge, Log, TEXT("[입력 시간표] t=%.3f 시작: %s"), World->GetTimeSeconds(), *FString::Join(Args, TEXT(" ")));
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs Command(
+		TEXT("YS.Input.Script"),
+		TEXT("시간표대로 원본 입력을 넣는다. 입력 이름과 그 앞 대기 초를 번갈아 쓴다. 이름:hold=초 는 그만큼 쥐고 있다 뗀다. 예: YS.Input.Script Attack 0.30 Attack:hold=0.6 0.35 Dodge"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Run));
+}
+#endif

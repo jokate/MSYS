@@ -3,12 +3,18 @@
 
 #include "Character/YSPlayerController.h"
 
+#include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "YSDeveloperSettings.h"
 #include "Character/Components/YSCameraManageComponent.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
+#include "Engine/DataTable.h"
+#include "Interaction/YSInteractableComponent.h"
+#include "Subsystem/YSMetaSubsystem.h"
 #include "UI/YSCombatHUDComponent.h"
+#include "UI/YSCombatHUDWidget.h"
 
 class UEnhancedInputLocalPlayerSubsystem;
 
@@ -28,6 +34,128 @@ void AYSPlayerController::SetupInputComponent()
 	{
 		Subsystem->AddMappingContext(UIInputMappingContext, 0);
 	}
+
+	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
+
+	if ( EnhancedInput != nullptr && InteractAction != nullptr )
+	{
+		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &ThisClass::Interact);
+	}
+}
+
+void AYSPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+
+	UpdateInteractPrompt();
+}
+
+void AYSPlayerController::Interact()
+{
+	if ( const UYSInteractableComponent* Target = FindInteractTarget() )
+	{
+		Target->Interact(*this);
+	}
+}
+
+const UYSInteractableComponent* AYSPlayerController::FindInteractTarget() const
+{
+	const APawn* ControlledPawn = GetPawn();
+
+	if ( ControlledPawn == nullptr )
+	{
+		return nullptr;
+	}
+
+	TArray<UPrimitiveComponent*> Overlaps;
+	ControlledPawn->GetOverlappingComponents(Overlaps);
+
+	const FVector PawnLocation = ControlledPawn->GetActorLocation();
+	const UYSInteractableComponent* Nearest = nullptr;
+	float NearestDistSq = TNumericLimits<float>::Max();
+
+	for ( const UPrimitiveComponent* Overlap : Overlaps )
+	{
+		const UYSInteractableComponent* Interactable = Cast<UYSInteractableComponent>(Overlap);
+		const float DistSq = Interactable ? FVector::DistSquared(PawnLocation, Interactable->GetComponentLocation()) : 0.f;
+
+		if ( Interactable != nullptr && DistSq < NearestDistSq )
+		{
+			Nearest = Interactable;
+			NearestDistSq = DistSq;
+		}
+	}
+
+	return Nearest;
+}
+
+void AYSPlayerController::UpdateInteractPrompt()
+{
+	const UYSInteractableComponent* Target = FindInteractTarget();
+	const FText Prompt = Target ? Target->GetPrompt(*this) : FText::GetEmpty();
+	FText Key;
+
+	const UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+
+	if ( Target != nullptr && Subsystem != nullptr && InteractAction != nullptr )
+	{
+		const TArray<FKey> Keys = Subsystem->QueryKeysMappedToAction(InteractAction);
+		Key = Keys.IsEmpty() ? FText::GetEmpty() : Keys[0].GetDisplayName(false);
+	}
+
+	if ( Target == ShownPromptTarget.Get() && Prompt.EqualTo(ShownPrompt) && Key.EqualTo(ShownPromptKey) )
+	{
+		return;
+	}
+
+	ShownPromptTarget = Target;
+	ShownPrompt = Prompt;
+	ShownPromptKey = Key;
+
+	UE_LOG(LogTemp, Log, TEXT("[Interaction] 안내 %s : [%s] %s"), *GetNameSafe(Target ? Target->GetOwner() : nullptr), *Key.ToString(), *Prompt.ToString());
+
+	UYSCombatHUDWidget* HUDWidget = CombatHUDComponent ? CombatHUDComponent->GetHUDWidget() : nullptr;
+
+	if ( IsValid(HUDWidget) )
+	{
+		HUDWidget->SetInteractPrompt(Key, Prompt);
+	}
+}
+
+void AYSPlayerController::ToggleSortieRosterMember(FName CharacterRow)
+{
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+
+	if ( SortieRoster.Remove(CharacterRow) > 0 )
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Roster] %s 뺌. 편성 %d명"), *CharacterRow.ToString(), SortieRoster.Num());
+		return;
+	}
+
+	const UDataTable* Table = Settings->GetCharacterTable();
+
+	if ( Table == nullptr || Table->FindRow<FYSCharacterInfo>(CharacterRow, TEXT("SortieRoster"), false) == nullptr )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Roster] 캐릭터 표에 %s 행이 없어 편성에 넣지 않았다."), *CharacterRow.ToString());
+		return;
+	}
+
+	const UYSMetaSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSMetaSubsystem>() : nullptr;
+
+	if ( Meta == nullptr || Meta->IsUnlocked(CharacterRow) == false )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Roster] %s 은 아직 해금되지 않아 편성에 넣지 않았다."), *CharacterRow.ToString());
+		return;
+	}
+
+	if ( SortieRoster.Num() >= Meta->GetSortieRosterLimit() )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Roster] 편성이 %d명으로 꽉 차 %s 을 넣지 않았다."), SortieRoster.Num(), *CharacterRow.ToString());
+		return;
+	}
+
+	SortieRoster.Add(CharacterRow);
+	UE_LOG(LogTemp, Log, TEXT("[Roster] %s 넣음. 편성 %d명"), *CharacterRow.ToString(), SortieRoster.Num());
 }
 
 void AYSPlayerController::AddYawInput(float Val)

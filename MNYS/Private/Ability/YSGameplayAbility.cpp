@@ -6,9 +6,13 @@
 #include "AbilitySystemComponent.h"
 #include "YSAbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
+#include "Ability/YSActionJudge.h"
 #include "Ability/EventAction/YSAbilityEventAction.h"
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Ability/AbilityComponent/YSPlaybackGraphAsset.h"
+#include "AnimNotifyState/YSAnimNotifyState_SendGameplayTagEvent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "General/YSGameplayTag.h"
@@ -64,24 +68,6 @@ UYSGameplayAbility::UYSGameplayAbility()
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 }
 
-void UYSGameplayAbility::OnGameplayTagChanged(const FGameplayTag& Tag, bool bInIsActive)
-{
-	if ( Tag == YSTags::AcceptAbilityInput )
-	{
-		SetInputAcceptable(bInIsActive);
-		
-		UYSAbilityPlaybackBase* PlaybackBase = CurrentPlayback.Get();
-	
-		if (IsValid(PlaybackBase) == false)
-			return;
-	
-		if (!bInIsActive)
-		{
-			PlaybackBase->HandleInputWindowClosed();
-		}
-	}
-}
-
 void UYSGameplayAbility::AddRuntimeEffectSpecHandle(const FActiveGameplayEffectHandle& Handle)
 {
 	AddEndCleanup([WeakASC = TWeakObjectPtr<UAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), Handle]()
@@ -129,6 +115,58 @@ void UYSGameplayAbility::ActivePlayback(int32 Index)
 	bPlaybackDidWork |= Playback->DidWork();
 }
 
+bool UYSGameplayAbility::IsBeforeHitEnd() const
+{
+	UAnimMontage* Montage = GetCurrentMontage();
+	UAnimInstance* AnimInstance = CurrentActorInfo != nullptr ? CurrentActorInfo->GetAnimInstance() : nullptr;
+
+	if ( IsValid(Montage) == false || IsValid(AnimInstance) == false )
+	{
+		return false;
+	}
+
+	const float Position = AnimInstance->Montage_GetPosition(Montage);
+
+	for ( const FAnimNotifyEvent& Notify : Montage->Notifies )
+	{
+		const UYSAnimNotifyState_SendGameplayTagEvent* EventState = Cast<UYSAnimNotifyState_SendGameplayTagEvent>(Notify.NotifyStateClass);
+
+		if ( EventState == nullptr || EventState->TriggerGameplayData.TargetToTrigger != YSTags::Event_TraceStart )
+		{
+			continue;
+		}
+
+		if ( Position < Notify.GetEndTriggerTime() )
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool UYSGameplayAbility::ResumePlayback(int32 Index, const FGameplayTag& InputTag, EYSInputPhase InputPhase)
+{
+	UYSAbilityPlaybackBase* Playback = GetPlaybackNode(Index);
+
+	if ( IsValid(Playback) == false || PlaybackContext.IsValid() == false )
+	{
+		return false;
+	}
+
+	// 경로가 다음 노드를 켤 때 ActivePlayback 이 이 노드를 끝내야 하므로 지금 노드로 둔다.
+	CurrentPlayback = Playback;
+	CurrentPlaybackIndex = Index;
+
+	if ( Playback->Resume(PlaybackContext, InputTag, InputPhase) )
+	{
+		return true;
+	}
+
+	CurrentPlayback = nullptr;
+	return false;
+}
+
 bool UYSGameplayAbility::CheckCooldown(const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags) const
 {
@@ -141,11 +179,12 @@ bool UYSGameplayAbility::CheckCooldown(const FGameplayAbilitySpecHandle Handle,
 		return true;
 	}
 
-	if ( SkillInfo->bHasCooldown == false )
+	// 이어하기 기록으로 켜는 발동은 처음 발동이 건 쿨을 이어 쓴다.
+	if ( SkillInfo->bHasCooldown == false || YSASC->GetActionJudge()->IsResumeActivation(Handle) )
 	{
 		return true;
 	}
-	
+
 	return !YSASC->IsOnCooldown(GetClass());
 }
 
@@ -176,13 +215,6 @@ void UYSGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 	
 	UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 
-	if ( IsValid(YSASC) )
-	{
-		YSASC->OnGameplayTagStateChanged.AddDynamic(this, &UYSGameplayAbility::OnGameplayTagChanged);
-	}
-
-	// 인스턴스가 재사용된다. 앞 사용에서 입력 창이 열린 채 끝났어도 이번 사용은 닫힌 채로 시작한다.
-	SetInputAcceptable(false);
 	EndCleanups.Reset();
 
 	AActor* OwnerActor = GetOwningActorFromActorInfo();
@@ -233,7 +265,8 @@ void UYSGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 	
 	HitContext = MakeShared<FYSAbilityHitContext>(GetOwningActorFromActorInfo(), this);
 	PlaybackContext = MakeShared<FYSPlaybackContext>();
-	bHasCommitted = false;
+	// 기록으로 켠 발동은 처음 발동의 커밋을 이어받는다. 처음 발동이 커밋 전에 끊겼으면 이어 쓰는 노드에서 커밋한다.
+	bHasCommitted = IsValid(YSASC) && YSASC->GetActionJudge()->IsCommittedResume(Handle);
 	bPlaybackDidWork = false;
 
 	// 체인이 동기로 끝나면 EndAbility 가 먼저 도므로 월드 태그를 앞서 더한다 (뒤에 더하면 짝이 되는 제거가 없어 영구히 남음).
@@ -276,11 +309,6 @@ void UYSGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, con
 
 	if ( IsValid(YSASC) )
 	{
-		YSASC->OnGameplayTagStateChanged.RemoveDynamic(this, &UYSGameplayAbility::OnGameplayTagChanged);
-		// 구독을 끊었으니 창을 닫는 알림은 더 오지 않는다. 여기서 닫지 않으면 열린 채로 남는다.
-		SetInputAcceptable(false);
-
-		
 		YSASC->RemoveActiveEffectsWithTags(BuffTags);
 	}
 
@@ -344,11 +372,6 @@ void UYSGameplayAbility::CancelAbility(const FGameplayAbilitySpecHandle Handle, 
 
 bool UYSGameplayAbility::TryTransition(const FGameplayTag& InputGameplayTag, EYSInputPhase InputPhase)
 {
-	if ( IsInputAcceptable() == false )
-	{
-		return false;
-	}
-	
 	UYSAbilityPlaybackBase* AbilityPlaybackBase = CurrentPlayback.Get();
 	if ( IsValid(AbilityPlaybackBase) == false )
 	{
@@ -498,7 +521,17 @@ void UYSGameplayAbility::SetupPlayBack(const FGameplayEventData* TriggerEventDat
 
 	PlaybackContext->OwnerAbility = this;
 	PlaybackContext->Instigator = GetOwningActorFromActorInfo();
-	
+
+	UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+
+	if ( IsValid(YSASC) && YSASC->GetActionJudge()->TryResume(this) )
+	{
+		return;
+	}
+
+	// 기록으로 켰지만 이어 쓰지 못해 처음부터 틀면 커밋한다.
+	bHasCommitted = false;
+
 	// 리플레이 전용...
 	int32 StartIndex = 0;
 	if ( TriggerEventData != nullptr && TriggerEventData->EventTag == YSTags::Event_Replay )

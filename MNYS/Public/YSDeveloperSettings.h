@@ -13,6 +13,7 @@
 #include "StructUtils/InstancedStruct.h"
 #include "YSDeveloperSettings.generated.h"
 
+class UMaterialInterface;
 class UYSCombatProfile;
 
 /**
@@ -71,6 +72,41 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스테이지 정의 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSStageDefinition"))
 	TSoftObjectPtr<UDataTable> StageTable;
 
+	/** 행 구조가 FYSCharacterInfo 가 아니면 nullptr. */
+	const UDataTable* GetCharacterTable() const;
+
+	// 편성은 이 표의 행 이름으로 고른다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "캐릭터 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSCharacterInfo"))
+	TSoftObjectPtr<UDataTable> CharacterTable;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "편성 인원 상한", ClampMin = "1"))
+	int32 MaxSortieRosterSize = 3;
+
+	// 크루 해금 ID 가 열리기 전에는 위 상한 대신 이 값.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "크루 전 편성 인원 상한", ClampMin = "1"))
+	int32 PreCrewSortieRosterSize = 1;
+
+	/** 행 구조가 FYSUnlockDefinition 이 아니면 nullptr. */
+	const UDataTable* GetUnlockTable() const;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Unlock", meta = (DisplayName = "해금 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSUnlockDefinition"))
+	TSoftObjectPtr<UDataTable> UnlockTable;
+
+	// 게임 인스턴스가 뜰 때 이미 열려 있는 해금 ID.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Unlock", meta = (DisplayName = "처음부터 열린 해금"))
+	TArray<FName> StartingUnlocks;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Unlock", meta = (DisplayName = "크루 해금 ID"))
+	FName CrewUnlockId = TEXT("Crew");
+
+	// 비어 있으면 런이 끝나도 그 맵에 머문다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "본부 맵"))
+	TSoftObjectPtr<UWorld> HQMap;
+
+	// 런 끝 알림 뒤 본부 맵을 열기까지(초). 0 이면 바로 연다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "런 끝 뒤 본부 복귀 대기", ClampMin = "0"))
+	float RunEndReturnDelay = 3.f;
+
 	// 표의 행이 이보다 적으면 있는 행만 쓴다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "런당 스테이지 수", ClampMin = "1"))
 	int32 RunStageCount = 3;
@@ -82,6 +118,10 @@ public :
 	// 띄우는 거리보다 커야 경계에서 띄우고 내리기를 반복하지 않는다(cm).
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "구역 내리는 거리", ClampMin = "0"))
 	float ZoneUnloadDistance = 4500.f;
+
+	// 비어 있으면 정화 판정만 하고 큐는 내지 않는다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "「상황 종료」 큐", Categories = "GameplayCue"))
+	FGameplayTag ZoneClearedCue;
 
 #pragma region Combat
 	bool ShouldOpenSwitchWindow(EYSSwitchTrigger Trigger) const;
@@ -114,6 +154,10 @@ public :
 	// 트리거마다 창을 상한보다 먼저 닫을 조건. 항목이 없는 트리거는 상한까지 열린다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "스위치 창 조기 닫기 조건", BaseStruct = "/Script/MNYS.YSSwitchWindowCloseCondition", ExcludeBaseStruct))
 	TMap<EYSSwitchTrigger, FInstancedStruct> SwitchWindowCloseConditions;
+
+	// 이 입력에 묶인 어빌리티가 모두 쿨타임이면 그 트리거로는 창을 열지 않는다 (남용 기록 · 비용도 그대로). 항목이 없는 트리거는 늘 연다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "스위치 창이 받는 입력 (트리거별)"))
+	TMap<EYSSwitchTrigger, FGameplayTagContainer> SwitchWindowInputs;
 
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "스위치 남용 제어", BaseStruct = "/Script/MNYS.YSSwitchAbusePolicy", ExcludeBaseStruct))
 	FInstancedStruct SwitchAbusePolicy;
@@ -154,6 +198,14 @@ public :
 	// 입력 창이 닫히는 신호가 오지 않아도 이 시간이 지나면 무입력 형으로 나간다. 스위치 창 GE 길이와 맞춘다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "진입기 입력 창 상한 (초)", ClampMin = "0"))
 	float SwitchEntryInputWindowLimit = 0.5f;
+
+	// 공격 예고 구간이 이보다 짧으면 경고 로그를 낸다. 0 이면 검사하지 않는다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "공격 예고 최소 시간 (초)", ClampMin = "0"))
+	float AttackTelegraphMinDuration = 0.45f;
+
+	// 공격 예고 구간 동안 무기 메시에 덧씌운다. 비면 발광 없이 구간만 돈다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "공격 예고 발광 머티리얼"))
+	TSoftObjectPtr<UMaterialInterface> AttackTelegraphGlowMaterial;
 #pragma endregion
 
 #pragma region Squad
@@ -166,8 +218,20 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "스위치 어택 게이지 소모", ClampMin = "0"))
 	float SwitchAttackCost = 1.f;
 
+	// 교대 키를 이보다 오래 쥐면 진입기 교대, 그 전에 떼면 일반 교대다. 0 이면 누른 순간 일반 교대만 한다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "교대 홀드 시간 (초)", ClampMin = "0"))
+	float TagSwapHoldTime = 0.25f;
+
+	// 진입기 교대끼리의 스쿼드 공용 쿨. 태그 쿨타임과 따로 돈다. 0 이면 끔.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "교대 진입기 쿨 (초)", ClampMin = "0"))
+	float SwitchEntryCooldown = 4.f;
+
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "교대 카메라 블렌드 (초)", ClampMin = "0"))
 	float TagSwapCameraBlendTime = 0.15f;
+
+	// 교대 때 들어오는 대원에게 건다. 교대 무적은 이 GE 가 Invincible 태그를 주는 길이다. 비면 아무것도 걸지 않는다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "교대 진입 GE"))
+	TSubclassOf<class UGameplayEffect> TagSwapEnterEffect;
 #pragma endregion
 
 #pragma region Echo
@@ -193,6 +257,18 @@ public :
 #pragma region Input
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Input", meta = (DisplayName = "입력 저장 슬롯 이름"))
 	FString InputSaveSlotName = TEXT("InputSaveSlot");
+
+	// Block.Input.Action 동안에도 막지 않는 원본 입력.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Input", meta = (DisplayName = "특수기 (부분 막기 통과)", Categories = "Input"))
+	FGameplayTagContainer ActionBlockPassInputs;
+
+	// 0 이면 끔.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Input", meta = (DisplayName = "선입력 유지 (초)", ClampMin = "0"))
+	float InputBufferTime = 0.33f;
+
+	// 어빌리티의 '끊기면 돌아옴' 유예가 0 이하일 때 쓴다. 켜진 어빌리티가 하나도 없게 된 뒤부터 센다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Input", meta = (DisplayName = "이어하기 유예 기본값 (초)", ClampMin = "0"))
+	float ResumeGraceTime = 0.5f;
 #pragma endregion
 
 #pragma region Sequence

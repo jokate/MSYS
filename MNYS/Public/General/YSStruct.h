@@ -218,6 +218,9 @@ struct FYSPlaybackContext
 
 	UPROPERTY()
 	FGameplayTagContainer ContextTags;
+
+	// 이어 쓰는 누름은 짧게 누름으로 본다. 이어 쓰기 입구가 경로를 보는 동안만 켜진다.
+	bool bTapOnly = false;
 };
 
 /** 타겟 높이 · 방향 구간의 경계. 재생 조건이 같이 쓴다. */

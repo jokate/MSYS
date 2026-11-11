@@ -7,7 +7,9 @@
 namespace YSTags
 {
 	UE_DEFINE_GAMEPLAY_TAG(BlockInput, "Block.Input");
+	UE_DEFINE_GAMEPLAY_TAG(BlockInputAction, "Block.Input.Action");
 	UE_DEFINE_GAMEPLAY_TAG(BlockLockOn, "Block.LockOn");
+	UE_DEFINE_GAMEPLAY_TAG(BlockTargetSwitchManual, "Block.TargetSwitch.Manual");
 	UE_DEFINE_GAMEPLAY_TAG(AcceptAbilityInput, "Accept.AbilityInput");
 	
 	UE_DEFINE_GAMEPLAY_TAG(Event_TraceStart, "Event.TraceStart");

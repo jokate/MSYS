@@ -14,6 +14,7 @@ class UAbilityTask;
 class UYSGameplayAbility;
 struct FYSPlaybackContext;
 class UYSAbilityPlaybackBase;
+class UYSInputStateMachineComponent;
 
 UENUM()
 enum class EYSRouteTarget : uint8
@@ -72,6 +73,10 @@ public :
 
 	virtual bool HandleInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) { return false; }
 	virtual bool HandleInputWindowClosed() { return false; }
+
+	/** 이어하기용. 시작하지 않은 채 이 입력을 받으면 창을 기다리지 않고 경로를 본다. 경로가 없으면 멈춘다. */
+	bool ResolveInputNow(UYSAbilityPlaybackBase* InOwnerNode, const FGameplayTag& InInputTag, EYSInputPhase InInputPhase);
+	virtual bool AcceptsInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) const { return false; }
 	virtual void HandleHit(const TArray<FHitResult>& HitResults) {}
 	virtual void HandleContextTagChanged() {}
 	virtual void ReleaseMotionWarp() {}
@@ -152,6 +157,8 @@ private :
 	UFUNCTION()
 	void OnMontageInterrupted();
 
+	void LogMontageEnd(const TCHAR* Kind) const;
+
 public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Montage To Play", meta = (DisplayName = "재생할 몽타주 정보", BaseStruct = "/Script/MNYS.YSMontageSelector", ExcludeBaseStruct))
 	FInstancedStruct MontageSelector;
@@ -184,11 +191,15 @@ class MNYS_API UYSPlaybackTask_WaitInput : public UYSPlaybackTask
 public :
 	virtual bool HandleInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) override;
 	virtual bool HandleInputWindowClosed() override;
+	virtual bool AcceptsInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) const override;
 	virtual FText GetOutputDisplayName(int32 OutputIndex) const override;
 	virtual bool IsRepeatable() const override { return true; }
 
 protected :
 	virtual void OnStart() override;
+	virtual void OnStop() override;
+
+	void ReleaseKeptInput();
 
 public :
 	// 비워두면 입력을 받지 않고, 입력 창이 닫힐 때 경로 조건만 본다 (InputHeld 로 도는 연사 루프).
@@ -204,6 +215,8 @@ public :
 
 private :
 	bool bInputReceived = false;
+
+	TWeakObjectPtr<UYSInputStateMachineComponent> KeptInputOwner;
 };
 
 UCLASS(DisplayName = "이벤트 대기")

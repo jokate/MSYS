@@ -27,6 +27,12 @@ AYSDamagableActor::AYSDamagableActor()
 
 	for (UPrimitiveComponent* Comp : { (UPrimitiveComponent*)DebugBox, (UPrimitiveComponent*)DebugSphere, (UPrimitiveComponent*)DebugCapsule })
 	{
+		// 에디터 밖 실행(-game · 패키지)에서는 에디터 전용 부품을 만들지 않아 nullptr 이다.
+		if ( Comp == nullptr )
+		{
+			continue;
+		}
+
 		Comp->SetupAttachment(GetRootComponent());
 		Comp->SetHiddenInGame(true);
 		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);

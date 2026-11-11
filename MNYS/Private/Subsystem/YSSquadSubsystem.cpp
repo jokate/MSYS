@@ -3,17 +3,21 @@
 
 #include "Subsystem/YSSquadSubsystem.h"
 
-#include "AbilitySystemBlueprintLibrary.h"
 #include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
 #include "Abilities/GameplayAbilityTypes.h"
+#include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Combat/YSSwitchWindowCloseCondition.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Data/YSAbilityDataAsset.h"
 #include "Data/YSDataStruct.h"
+#include "Engine/DataTable.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "General/YSGameplayTag.h"
+#include "General/YSInputGameplayTags.h"
+#include "Input/StateMachine/YSInputStateMachineComponent.h"
 
 
 UYSSquadSubsystem::UYSSquadSubsystem()
@@ -35,6 +39,7 @@ void UYSSquadSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 void UYSSquadSubsystem::Deinitialize()
 {
 	FWorldDelegates::OnWorldCleanup.Remove(WorldCleanupHandle);
+	UnbindSlotInputs();
 
 	if ( UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>() )
 	{
@@ -56,6 +61,7 @@ void UYSSquadSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bo
 	if (IsValid(World) && World->GetGameInstance() == GetGameInstance())
 	{
 		ResetSwitchAbuseStates();
+		ClearBenchHold();
 	}
 }
 
@@ -68,9 +74,12 @@ void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definiti
 	}
 
 	// 게임 인스턴스 수명이라 지난 런 상태가 남아 있다. 새 런은 여기서 비운다.
+	UnbindSlotInputs();
 	Slots.Reset();
 	ActiveSlot = 0;
 	World->GetTimerManager().ClearTimer(TagCooldownTimer);
+	World->GetTimerManager().ClearTimer(SwitchEntryCooldownTimer);
+	ClearBenchHold();
 	ResetSwitchAbuseStates();
 
 	if (TagGauge != 0.f)
@@ -111,6 +120,8 @@ void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definiti
 		SetPawnActive(Slots[Index].Pawn, Index == ActiveSlot);
 	}
 
+	BindSlotInputs();
+
 	if (APlayerController* PC = Cast<APlayerController>(GetWorld()->GetFirstPlayerController()))
 	{
 		if (APawn* Target = Slots[ActiveSlot].Pawn)
@@ -131,13 +142,26 @@ bool UYSSquadSubsystem::RequestTag(int32 SlotIndex, bool bSwitchAttack)
 		return false;
 	}
 
+	if (bSwitchAttack && IsSwitchEntryOnCooldown())
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Squad] 진입기 교대 무시 — 진입기 쿨 중 (슬롯 %d, 남은 %.2f초)."), SlotIndex, GetWorld()->GetTimerManager().GetTimerRemaining(SwitchEntryCooldownTimer));
+		return false;
+	}
+
 	if (IsTagOnCooldown())
 	{
+		UE_LOG(LogTemp, Log, TEXT("[Squad] 교대 무시 — 쿨 중 (슬롯 %d, 남은 %.2f초)."), SlotIndex, GetWorld()->GetTimerManager().GetTimerRemaining(TagCooldownTimer));
 		return false;
 	}
 
 	if (!IsValid(Slots[SlotIndex].Pawn))
 	{
+		return false;
+	}
+
+	if (IsSlotAlive(SlotIndex) == false)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Squad] 교대 무시 — 쓰러진 대원 (슬롯 %d)."), SlotIndex);
 		return false;
 	}
 
@@ -153,6 +177,7 @@ bool UYSSquadSubsystem::RequestTag(int32 SlotIndex, bool bSwitchAttack)
 
 	if (bSwitchAttack && !TryConsumeGauge(Cost))
 	{
+		UE_LOG(LogTemp, Log, TEXT("[Squad] 진입기 교대 무시 — 게이지 부족 (슬롯 %d, %.2f / %.2f칸)."), SlotIndex, TagGauge, Cost);
 		return false;
 	}
 
@@ -178,7 +203,19 @@ bool UYSSquadSubsystem::EvaluateSwitchWindow(EYSSwitchTrigger Trigger, const AAc
 		return false;
 	}
 
-	const FYSSwitchAbusePolicy* Policy = Settings->ResolveSwitchAbusePolicy(GetActiveASC());
+	const UYSAbilitySystemComponent* ASC = GetActiveASC();
+
+	// 창에서 쓸 어빌리티가 모두 쿨타임이면 창은 할 일이 없다. 남용 기록 · 비용을 건드리기 전에 그만둔다.
+	const FGameplayTagContainer* WindowInputs = Settings->SwitchWindowInputs.Find(Trigger);
+
+	if (IsValid(ASC) && WindowInputs != nullptr && ASC->AreInputAbilitiesOnCooldown(*WindowInputs))
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Squad] 스위치 창 안 엶 — 창 입력(%s)의 어빌리티가 모두 쿨타임이다 (Trigger=%s)."),
+			*WindowInputs->ToStringSimple(), *UEnum::GetValueAsString(Trigger));
+		return false;
+	}
+
+	const FYSSwitchAbusePolicy* Policy = Settings->ResolveSwitchAbusePolicy(ASC);
 
 	if (Policy == nullptr)
 	{
@@ -439,15 +476,23 @@ bool UYSSquadSubsystem::ForceTagOnDown()
 {
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
-		if (Index == ActiveSlot || !IsValid(Slots[Index].Pawn))
+		if (Index == ActiveSlot || IsSlotAlive(Index) == false)
 		{
 			continue;
 		}
 
+		UE_LOG(LogTemp, Log, TEXT("[Squad] 다운 강제 교대 — 슬롯 %d 가 쓰러져 생존 슬롯 %d 로 교대한다."), ActiveSlot, Index);
 		PerformTag(Index, false);
 		return true;
 	}
-	
+
+	UE_LOG(LogTemp, Log, TEXT("[Squad] 전멸 판정 — 생존 대원 없음 (슬롯 수 %d)."), Slots.Num());
+
+	if (UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this))
+	{
+		CombatEvents->OnSquadWiped.Broadcast();
+	}
+
 	return false;
 }
 
@@ -475,17 +520,27 @@ void UYSSquadSubsystem::PerformTag(int32 NewSlot, bool bSwitchAttack, bool bOpen
 
 	ActiveSlot = NewSlot;
 
+	// 벤치 번호는 필드 대원 기준이다. 교대가 났으면 쥐고 있던 키의 판정은 버린다.
+	ClearBenchHold();
+
 	SetPawnActive(NewPawn, true);
 	SetPawnActive(OldPawn, false);
 
 	// 소유권 이전 — 카메라는 짧게 블렌드해야 교대가 뚝 끊기지 않는다
 	if (APlayerController* PC = Cast<APlayerController>(GetWorld()->GetFirstPlayerController()))
 	{
+		// 빙의는 조작 회전을 새 캐릭터의 몸 방향으로 덮어쓴다. 보던 방향을 지켜야 카메라가 대상만 바뀐다.
+		const FRotator ViewRotation = PC->GetControlRotation();
+
 		PC->UnPossess();
 		PC->Possess(NewPawn);
+		PC->SetControlRotation(ViewRotation);
 		PC->SetViewTargetWithBlend(NewPawn, GetDefault<UYSDeveloperSettings>()->TagSwapCameraBlendTime);
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[Squad] 교대 슬롯 %d → %d (%s)"), OldSlot, NewSlot, *GetNameSafe(NewPawn));
+
+	ApplyTagSwapEnterEffect(NewSlot);
 	RefreshBackupPassives();
 
 	World->GetTimerManager().SetTimer(TagCooldownTimer, GetDefault<UYSDeveloperSettings>()->TagCooldown, /*bLoop=*/false);
@@ -498,13 +553,27 @@ void UYSSquadSubsystem::PerformTag(int32 NewSlot, bool bSwitchAttack, bool bOpen
 		OpenSwitchWindow(EYSSwitchTrigger::TagSwap, GetASC(NewSlot), GetCurrentCombatTarget());
 	}
 
-	if (bSwitchAttack)
+	if (bSwitchAttack == false)
 	{
-		FGameplayEventData EventData;
-		EventData.EventTag = YSTags::Event_TagEnter;
-		EventData.Instigator = NewPawn;
-		UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(NewPawn, YSTags::Event_TagEnter, EventData);
+		return;
 	}
+
+	World->GetTimerManager().SetTimer(SwitchEntryCooldownTimer, GetDefault<UYSDeveloperSettings>()->SwitchEntryCooldown, /*bLoop=*/false);
+
+	FGameplayEventData EventData;
+	EventData.EventTag = YSTags::Event_TagEnter;
+	EventData.Instigator = NewPawn;
+
+	UYSAbilitySystemComponent* NewASC = GetASC(NewSlot);
+	int32 TriggeredCount = 0;
+
+	if (IsValid(NewASC))
+	{
+		TriggeredCount = NewASC->HandleGameplayEvent(YSTags::Event_TagEnter, &EventData);
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Squad] 진입기 교대 — %s 에 진입 이벤트, 켜진 진입기 %d개"), *GetNameSafe(NewPawn), TriggeredCount);
+	UE_CLOG(TriggeredCount == 0, LogTemp, Warning, TEXT("[Squad] %s 에 진입 이벤트(Event.TagEnter)로 켜지는 어빌리티가 없다. 게이지만 쓰고 맨몸으로 들어왔다."), *GetNameSafe(NewPawn));
 }
 
 void UYSSquadSubsystem::RefreshBackupPassives()
@@ -577,6 +646,12 @@ bool UYSSquadSubsystem::IsTagOnCooldown() const
 {
 	const UWorld* World = GetWorld();
 	return World && World->GetTimerManager().IsTimerActive(TagCooldownTimer);
+}
+
+bool UYSSquadSubsystem::IsSwitchEntryOnCooldown() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimerManager().IsTimerActive(SwitchEntryCooldownTimer);
 }
 
 APawn* UYSSquadSubsystem::GetActivePawn() const
@@ -657,3 +732,292 @@ UYSAbilitySystemComponent* UYSSquadSubsystem::GetASC(int32 SlotIndex) const
 
 	return Slots[SlotIndex].Pawn->FindComponentByClass<UYSAbilitySystemComponent>();
 }
+
+namespace YSSquadInput
+{
+	// 배열 순서가 벤치 번호다. 벤치 키가 늘면 여기에 태그만 더한다.
+	TArray<FGameplayTag> GetBenchInputs()
+	{
+		return { YSInputTags::InputSwap1, YSInputTags::InputSwap2 };
+	}
+}
+
+void UYSSquadSubsystem::HandleRawInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase)
+{
+	const int32 BenchIndex = YSSquadInput::GetBenchInputs().IndexOfByKey(InputTag);
+
+	if (BenchIndex == INDEX_NONE)
+	{
+		return;
+	}
+
+	if (InputPhase == EYSInputPhase::Pressed)
+	{
+		BeginBenchHold(BenchIndex);
+		return;
+	}
+
+	// 홀드 시간 전에 뗐으면 탭이다.
+	if (BenchIndex == HeldBenchIndex)
+	{
+		ResolveBenchHold(false);
+	}
+}
+
+void UYSSquadSubsystem::BeginBenchHold(int32 BenchIndex)
+{
+	UWorld* World = GetWorld();
+	const float HoldTime = GetDefault<UYSDeveloperSettings>()->TagSwapHoldTime;
+
+	HeldBenchIndex = BenchIndex;
+
+	if (IsValid(World) == false || HoldTime <= 0.f)
+	{
+		ResolveBenchHold(false);
+		return;
+	}
+
+	World->GetTimerManager().SetTimer(BenchHoldTimer, this, &ThisClass::HandleBenchHoldElapsed, HoldTime, /*bLoop=*/false);
+}
+
+void UYSSquadSubsystem::HandleBenchHoldElapsed()
+{
+	const TArray<FGameplayTag> BenchInputs = YSSquadInput::GetBenchInputs();
+	const UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(GetActivePawn());
+
+	// 입력이 막힌 동안 눌렀다 뗀 키는 막힘이 풀린 뒤 누름만 온다. 지금 눌려 있을 때만 홀드다.
+	const bool bStillHeld = IsValid(InputStateMachine) && BenchInputs.IsValidIndex(HeldBenchIndex) && InputStateMachine->IsInputHeld(BenchInputs[HeldBenchIndex]);
+
+	ResolveBenchHold(bStillHeld);
+}
+
+void UYSSquadSubsystem::ResolveBenchHold(bool bSwitchAttack)
+{
+	const int32 BenchIndex = HeldBenchIndex;
+	ClearBenchHold();
+
+	const int32 SlotIndex = GetBenchSlot(BenchIndex);
+
+	if (SlotIndex == INDEX_NONE)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Squad] 교대 무시 — 벤치 %d번 대원이 없다."), BenchIndex + 1);
+		return;
+	}
+
+	RequestTag(SlotIndex, bSwitchAttack);
+}
+
+void UYSSquadSubsystem::ClearBenchHold()
+{
+	HeldBenchIndex = INDEX_NONE;
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(BenchHoldTimer);
+	}
+}
+
+void UYSSquadSubsystem::BindSlotInputs()
+{
+	const TArray<FGameplayTag> BenchInputs = YSSquadInput::GetBenchInputs();
+
+	for (const FYSSquadSlot& Slot : Slots)
+	{
+		UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(Slot.Pawn);
+
+		if (IsValid(InputStateMachine) == false)
+		{
+			continue;
+		}
+
+		// 교대는 어빌리티가 아니다. 활성 콤보가 1 · 2 를 받아 체인을 끊지 않게 소비 등록한다.
+		InputStateMachine->OnRawInputAccepted.AddUniqueDynamic(this, &ThisClass::HandleRawInput);
+
+		for (const FGameplayTag& Tag : BenchInputs)
+		{
+			InputStateMachine->ClaimRawInput(Tag, this);
+		}
+	}
+}
+
+void UYSSquadSubsystem::UnbindSlotInputs()
+{
+	for (const FYSSquadSlot& Slot : Slots)
+	{
+		UYSInputStateMachineComponent* InputStateMachine = IsValid(Slot.Pawn) ? UYSInputStateMachineComponent::Get(Slot.Pawn) : nullptr;
+
+		if (IsValid(InputStateMachine) == false)
+		{
+			continue;
+		}
+
+		InputStateMachine->OnRawInputAccepted.RemoveDynamic(this, &ThisClass::HandleRawInput);
+		InputStateMachine->ReleaseRawInputs(this);
+	}
+}
+
+int32 UYSSquadSubsystem::GetBenchSlot(int32 BenchIndex) const
+{
+	int32 Bench = 0;
+
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		if (Index == ActiveSlot)
+		{
+			continue;
+		}
+
+		if (Bench == BenchIndex)
+		{
+			return Index;
+		}
+
+		++Bench;
+	}
+
+	return INDEX_NONE;
+}
+
+bool UYSSquadSubsystem::IsSlotAlive(int32 SlotIndex) const
+{
+	const UYSAbilitySystemComponent* ASC = GetASC(SlotIndex);
+	const UYSCharacterAttributeSetBase* Attributes = IsValid(ASC) ? ASC->GetSet<UYSCharacterAttributeSetBase>() : nullptr;
+
+	if (Attributes == nullptr)
+	{
+		return false;
+	}
+
+	return Attributes->GetHp() > 0.f;
+}
+
+void UYSSquadSubsystem::ApplyTagSwapEnterEffect(int32 SlotIndex) const
+{
+	const TSubclassOf<UGameplayEffect> EnterEffect = GetDefault<UYSDeveloperSettings>()->TagSwapEnterEffect;
+	UYSAbilitySystemComponent* ASC = GetASC(SlotIndex);
+
+	if (EnterEffect == nullptr)
+	{
+		static bool bWarned = false;
+		UE_CLOG(bWarned == false, LogTemp, Warning, TEXT("[Squad] 교대 진입 GE 가 비어 있어 교대 무적이 없다. YS Developer Settings 에서 채워야 한다."));
+		bWarned = true;
+		return;
+	}
+
+	if (IsValid(ASC) == false)
+	{
+		return;
+	}
+
+	const FGameplayEffectSpecHandle Spec = ASC->MakeOutgoingSpec(EnterEffect, 1.f, ASC->MakeEffectContext());
+
+	if (Spec.IsValid() == false)
+	{
+		return;
+	}
+
+	const FActiveGameplayEffectHandle Handle = ASC->ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
+
+	UE_LOG(LogTemp, Log, TEXT("[Squad] 교대 진입 GE %s → %s (%s)"),
+		*GetNameSafe(EnterEffect), *GetNameSafe(ASC->GetOwner()), Handle.WasSuccessfullyApplied() ? TEXT("걸림") : TEXT("안 걸림"));
+}
+
+#if !UE_BUILD_SHIPPING
+namespace YSSquadTest
+{
+	UWorld* FindGameWorld(UWorld* World)
+	{
+		if (IsValid(World) && World->IsGameWorld())
+		{
+			return World;
+		}
+
+		// 에디터 콘솔에서 치면 에디터 월드가 온다. 도는 PIE 월드로 보낸다.
+		for (const FWorldContext& Context : GEngine->GetWorldContexts())
+		{
+			if ((Context.WorldType == EWorldType::PIE || Context.WorldType == EWorldType::Game) && IsValid(Context.World()))
+			{
+				return Context.World();
+			}
+		}
+
+		return nullptr;
+	}
+
+	void Run(const TArray<FString>& Args, UWorld* InWorld)
+	{
+		UWorld* World = FindGameWorld(InWorld);
+		UGameInstance* GameInstance = IsValid(World) ? World->GetGameInstance() : nullptr;
+		UYSSquadSubsystem* Squad = IsValid(GameInstance) ? GameInstance->GetSubsystem<UYSSquadSubsystem>() : nullptr;
+		APlayerController* PC = IsValid(World) ? World->GetFirstPlayerController() : nullptr;
+		const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetCharacterTable();
+
+		if (IsValid(Squad) == false || IsValid(PC) == false || Table == nullptr)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Squad] 시험 편성 실패 — 도는 게임 월드 · 플레이어 · 캐릭터 표 중 하나가 없다."));
+			return;
+		}
+
+		TArray<FYSCharacterInfo> Definitions;
+
+		for (const FString& Arg : Args)
+		{
+			const FYSCharacterInfo* Info = Table->FindRow<FYSCharacterInfo>(FName(*Arg), TEXT("SquadTest"), false);
+
+			if (Info == nullptr)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Squad] 시험 편성 — 캐릭터 표에 행 %s 이 없어 뺐다."), *Arg);
+				continue;
+			}
+
+			Definitions.Add(*Info);
+		}
+
+		if (Definitions.IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Squad] 시험 편성 실패 — 띄울 행이 없다."));
+			return;
+		}
+
+		// 맵이 띄운 기본 폰과 앞서 띄운 시험 대원은 새 스쿼드를 세운 뒤 치운다. 그 자리에 새로 세운다.
+		TArray<AActor*> OldPawns;
+		APawn* ControlledPawn = PC->GetPawn();
+		const FTransform SpawnTransform = IsValid(ControlledPawn) ? ControlledPawn->GetActorTransform() : FTransform::Identity;
+
+		if (IsValid(ControlledPawn))
+		{
+			OldPawns.Add(ControlledPawn);
+		}
+
+		for (int32 Index = 0; Index < Squad->GetSlotCount(); ++Index)
+		{
+			FYSCharacterInfo Unused;
+			UYSAbilitySystemComponent* ASC = nullptr;
+
+			if (Squad->GetSlotInfo(Index, Unused, ASC) && IsValid(ASC))
+			{
+				OldPawns.AddUnique(ASC->GetOwner());
+			}
+		}
+
+		for (AActor* OldPawn : OldPawns)
+		{
+			OldPawn->SetActorEnableCollision(false);
+		}
+
+		Squad->InitializeSquad(Definitions, SpawnTransform);
+
+		for (AActor* OldPawn : OldPawns)
+		{
+			OldPawn->Destroy();
+		}
+
+		UE_LOG(LogTemp, Log, TEXT("[Squad] 시험 편성 %d명: %s"), Squad->GetSlotCount(), *FString::Join(Args, TEXT(" ")));
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs Command(
+		TEXT("YS.Squad.Test"),
+		TEXT("시험용 스쿼드를 캐릭터 표 행 이름으로 띄운다. 첫 행이 필드 대원이다. 예: YS.Squad.Test RyzaskaHon ParkByeongJang"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Run));
+}
+#endif

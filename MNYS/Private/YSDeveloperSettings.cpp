@@ -15,6 +15,8 @@
 #include "Combat/YSSwitchWindowCloseCondition.h"
 #include "Data/YSCombatProfile.h"
 #include "Data/YSDataStruct.h"
+#include "General/YSGeneratedGameplayTags.h"
+#include "General/YSInputGameplayTags.h"
 
 namespace
 {
@@ -59,7 +61,10 @@ namespace
 	const FName CodeDefaultReportedKeys[] = {
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, RelativeEvaluationBonus),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SwitchEntryInputWindowLimit),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, AttackTelegraphMinDuration),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, TagSwapCameraBlendTime),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, TagSwapHoldTime),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SwitchEntryCooldown),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, EchoCollisionProfile),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, NavProjectionMaxHeight),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, FrontwardMaxAngle),
@@ -68,8 +73,13 @@ namespace
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SequenceInstigatorBindingTag),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SequenceTargetBindingTag),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, RunStageCount),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, RunEndReturnDelay),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, ZoneLoadDistance),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, ZoneUnloadDistance),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SwitchWindowInputs),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, PreCrewSortieRosterSize),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, StartingUnlocks),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, CrewUnlockId),
 	};
 }
 
@@ -81,9 +91,17 @@ UYSDeveloperSettings::UYSDeveloperSettings()
 	// 수동 Q/E 창만 전환 회전이 끝나면 닫는다. 태그 교대 창은 상한까지.
 	SwitchWindowCloseConditions.Add(EYSSwitchTrigger::TargetSwitch, FInstancedStruct::Make<FYSSwitchWindowCloseCondition_ControlYawAligned>());
 
+	SwitchWindowInputs.Add(EYSSwitchTrigger::TargetSwitch, FGameplayTagContainer(YSTags::SwitchInputAttack));
+
+	ActionBlockPassInputs.AddTag(YSInputTags::InputDodge);
+	ActionBlockPassInputs.AddTag(YSInputTags::InputTargetPrev);
+	ActionBlockPassInputs.AddTag(YSInputTags::InputTargetNext);
+
 	GroggyBreakEffect = UYSGE_GroggyBreak::StaticClass();
 
 	ImpactProfiles = GetCodeDefaultImpactProfiles();
+
+	StartingUnlocks.Add(TEXT("ParkByeongJang"));
 }
 
 void UYSDeveloperSettings::PostInitProperties()
@@ -198,6 +216,30 @@ const UDataTable* UYSDeveloperSettings::GetStageTable() const
 	const UDataTable* Table = StageTable.LoadSynchronous();
 
 	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSStageDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
+const UDataTable* UYSDeveloperSettings::GetUnlockTable() const
+{
+	const UDataTable* Table = UnlockTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSUnlockDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
+const UDataTable* UYSDeveloperSettings::GetCharacterTable() const
+{
+	const UDataTable* Table = CharacterTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSCharacterInfo::StaticStruct()) == false )
 	{
 		return nullptr;
 	}

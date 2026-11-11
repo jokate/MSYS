@@ -4,10 +4,12 @@
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 
 #include "GameplayEffectExtension.h"
+#include "YSBattleActor.h"
 #include "Character/YSPlayerController.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "General/YSGameplayTag.h"
+#include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSSquadSubsystem.h"
 
 UYSCharacterAttributeSetBase::UYSCharacterAttributeSetBase()
@@ -95,12 +97,36 @@ void UYSCharacterAttributeSetBase::PostAttributeChange(const FGameplayAttribute&
 	}
 	
 	if ( Attribute == GetHpAttribute() )
-	{ 
+	{
+		AActor* Owner = GetOwningActor();
+		const bool bSquadMember = IsValid(Owner) && Cast<AYSPlayerController>(Owner->GetInstigatorController());
+		const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(Owner);
+		const float DefeatHpRatio = BattleActor ? BattleActor->GetDefeatHpRatio() : 0.f;
+		const float DefeatHp = GetMaxHp() * DefeatHpRatio;
+
+		if ( bSquadMember == false && NewValue <= DefeatHp && OldValue > DefeatHp )
+		{
+			if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(Owner) )
+			{
+				CombatEvents->OnActorDefeated.Broadcast(Owner);
+			}
+
+			if ( DefeatHpRatio > 0.f )
+			{
+				UE_LOG(LogTemp, Log, TEXT("[Boss] 연출 패배 — 연출 자리 (%s, HP %.0f / %.0f, 비율 %.2f)"), *GetNameSafe(Owner), NewValue, GetMaxHp(), DefeatHpRatio);
+			}
+		}
+
 		if (NewValue <= 0.f && OldValue > 0.f)
-		{	
+		{
 			FGameplayEventData EventData;
 			UAbilitySystemComponent* DeadASC = GetOwningAbilitySystemComponent();
-			HandleDowned();
+
+			if ( bSquadMember )
+			{
+				HandleDowned();
+			}
+
 			if (IsValid(DeadASC))
 			{
 				DeadASC->HandleGameplayEvent(YSTags::Event_OnDead, &EventData);
@@ -119,6 +145,8 @@ void UYSCharacterAttributeSetBase::PostAttributeChange(const FGameplayAttribute&
 			return;
 		}
 		
+		UE_LOG(LogTemp, Log, TEXT("[탄약] %s %.0f → %.0f / %.0f"), *GetNameSafe(GetOwningActor()), OldValue, NewValue, GetMaxRangeAttackCount());
+
 		ASC->SetLooseGameplayTagCount(YSTags::State_Resource_Empty, NewValue <= 0.f ? 1 : 0);
 		ASC->SetLooseGameplayTagCount(YSTags::State_Resource_NotFull, NewValue < GetMaxRangeAttackCount() ? 1 : 0);
 	}

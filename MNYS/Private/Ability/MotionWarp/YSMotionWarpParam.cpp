@@ -9,6 +9,7 @@
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Animation/AnimMontage.h"
 #include "Character/YSPlayerController.h"
+#include "Character/Components/YSCombatTargetComponent.h"
 #include "MotionWarp/UYSMotionWarpingComponent.h"
 
 namespace
@@ -87,7 +88,33 @@ void FYSMotionWarpParam::ResolveMotionWarp(const UYSGameplayAbility* InAbility) 
 		return;
 	}
 
+	FaceCombatTarget(InAbility, OwnerActor, Target);
 	MotionWarpingComponent->AddOrUpdateWarpTarget(Target);
+}
+
+void FYSMotionWarpParam::FaceCombatTarget(const UYSGameplayAbility* InAbility, const AActor* OwnerActor, FMotionWarpingTarget& InOutTarget) const
+{
+	if ( InAbility->bFaceCombatTarget == false )
+	{
+		return;
+	}
+
+	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(OwnerActor);
+	const AActor* TargetActor = IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
+
+	if ( IsValid(TargetActor) == false )
+	{
+		return;
+	}
+
+	const FVector ToTarget = (TargetActor->GetActorLocation() - OwnerActor->GetActorLocation()).GetSafeNormal2D();
+
+	if ( ToTarget.IsNearlyZero() )
+	{
+		return;
+	}
+
+	InOutTarget.Rotation = ToTarget.Rotation();
 }
 
 void FYSMotionWarpParam::ReleaseMotionWarp(const UYSGameplayAbility* InAbility) const

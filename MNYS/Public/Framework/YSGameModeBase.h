@@ -38,6 +38,13 @@ public :
 	bool AppliesTo(const AActor* Actor) const;
 };
 
+// 시간 정지 요청 하나를 가리키는 키. UObject 는 추상이라 NewObject 로 만들 수 없다.
+UCLASS()
+class MNYS_API UYSTimeDilationKey : public UObject
+{
+	GENERATED_BODY()
+};
+
 class AYSZoneSlot;
 class ULevelStreamingDynamic;
 
@@ -78,13 +85,22 @@ public :
 	// 길이가 정해진 시간 왜곡. 월드 타이머로 풀리므로 왜곡 중에도 제때 끝난다. 임팩트의 히트스톱 · 슬로우가 이 길로 걸린다.
 	void StartTimedDilation(float TimeDilation, float Duration, EYSTimeDilationScope Scope, AActor* ScopeOwner, const TArray<AActor*>& ScopeActors);
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** 구역 안 액터가 처치됐다. 다시 들어와도 나오지 않게 런 상태에 남긴다. */
+	// 런 중인 스테이지 맵에서는 편성으로 스쿼드를 띄우므로 기본 폰을 띄우지 않는다.
+	virtual UClass* GetDefaultPawnClassForController_Implementation(AController* InController) override;
+
+	/** 구역 안 액터가 처치됐다. 다시 들어와도 나오지 않게 런 상태에 남기고, 남은 적이 0 이면 정화를 알린다. 처치 신호로 불린다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Stage")
 	void RecordZoneActorDefeated(AActor* Actor);
 
 private :
+	/** 런 편성을 캐릭터 표 행으로 풀어 플레이어 시작 지점에 스쿼드를 채운다. */
+	void SpawnRunSquad();
+
+	void HandleZoneCleared(int32 SlotIndex) const;
+
 	/** 플레이어(지금 조종 중인 폰) 위치로 구역 자리마다 띄우고 내린다. */
 	void UpdateZoneStreaming();
 
@@ -102,4 +118,6 @@ private :
 
 	UPROPERTY()
 	TArray<FYSTimeDilationFactor> TimeDilationFactors;
+
+	FDelegateHandle ActorDefeatedHandle;
 };

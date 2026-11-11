@@ -137,13 +137,13 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 	if ( DamageInfo == nullptr )
 		return;
 
-	UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Instigator);
+	UYSAbilitySystemComponent* ASC = UYSAbilitySystemComponent::Get(Instigator);
 	UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
 
 	if ( IsValid(ASC) == false || IsValid(TargetASC) == false )
 		return;
 
-	// 무적이면 피해가 통째로 버려진다(AttributeSet). 그로기 피해 · 처치 · 피격 모션(HitTag)도 보내지 않는다.
+	// 무적이면 피해가 통째로 버려진다(AttributeSet). 그로기 피해 · 적중 · 처치 · 피격 모션(HitTag)도 보내지 않는다.
 	if ( TargetASC->HasMatchingGameplayTag(YSTags::Invincible) )
 		return;
 
@@ -153,12 +153,16 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 	float FinalDamage = GetFinalDamage(ASC->GetSet<UYSCharacterAttributeSetBase>(), TargetSet, SkillID, EffectScale);
 	TargetASC->SetNumericAttributeBase(UYSCharacterAttributeSetBase::GetIncomingDamageAttribute(), FinalDamage);
 
+	FGameplayEventData EventData;
+	EventData.Instigator = Instigator;
+	EventData.Target = Target;
+	EventData.EventMagnitude = FinalDamage;
+
+	ASC->HandleDamageEvent(YSTags::Event_OnHit, &EventData, DamageInfo->DamageType);
+
 	if ( bWasAlive && TargetSet->GetHp() <= 0.f )
 	{
-		FGameplayEventData EventData;
-		EventData.Instigator = Instigator;
-		EventData.Target = Target;
-		ASC->HandleGameplayEvent(YSTags::Event_OnKill, &EventData);
+		ASC->HandleDamageEvent(YSTags::Event_OnKill, &EventData, DamageInfo->DamageType);
 	}
 
 	const bool bStillAlive = TargetSet != nullptr && TargetSet->GetHp() > 0.f;
@@ -167,11 +171,6 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 	{
 		UYSGroggyAttributeSet::ApplyGroggyDamage(Instigator, Target, DamageInfo->GroggyDamage * EffectScale);
 	}
-
-	FGameplayEventData EventData;
-	EventData.Instigator = Instigator;
-	EventData.Target = Target;
-	EventData.EventMagnitude = FinalDamage;
 
 	TargetASC->HandleGameplayEvent(DamageInfo->HitTag, &EventData);
 }

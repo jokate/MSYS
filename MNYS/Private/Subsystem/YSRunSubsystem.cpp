@@ -8,9 +8,49 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Subsystem/YSCombatEventSubsystem.h"
+#include "TimerManager.h"
 
-bool UYSRunSubsystem::StartRun()
+void UYSRunSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
+	Super::Initialize(Collection);
+
+	if ( UYSCombatEventSubsystem* CombatEvents = Collection.InitializeDependency<UYSCombatEventSubsystem>() )
+	{
+		ZoneClearedHandle = CombatEvents->OnZoneCleared.AddUObject(this, &ThisClass::HandleZoneCleared);
+		StageClearedHandle = CombatEvents->OnStageCleared.AddUObject(this, &ThisClass::HandleStageCleared);
+		SquadWipedHandle = CombatEvents->OnSquadWiped.AddUObject(this, &ThisClass::HandleSquadWiped);
+	}
+}
+
+void UYSRunSubsystem::Deinitialize()
+{
+	if ( UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>() )
+	{
+		CombatEvents->OnZoneCleared.Remove(ZoneClearedHandle);
+		CombatEvents->OnStageCleared.Remove(StageClearedHandle);
+		CombatEvents->OnSquadWiped.Remove(SquadWipedHandle);
+	}
+
+	GetGameInstance()->GetTimerManager().ClearTimer(ReturnToHQTimer);
+
+	Super::Deinitialize();
+}
+
+bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
+{
+	if ( RunState == EYSRunState::InProgress )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 이미 런 중이라 다시 출격하지 않았다."));
+		return false;
+	}
+
+	if ( InRoster.IsEmpty() )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 편성이 비어 있어 출격하지 않았다."));
+		return false;
+	}
+
 	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
 	const UDataTable* Table = Settings->GetStageTable();
 
@@ -20,12 +60,8 @@ bool UYSRunSubsystem::StartRun()
 		return false;
 	}
 
-	TArray<FName> Rows = Table->GetRowNames();
-
-	for ( int32 Index = Rows.Num() - 1; Index > 0; --Index )
-	{
-		Rows.Swap(Index, FMath::RandRange(0, Index));
-	}
+	// 스테이지는 원작 순서대로 고정이라 표의 행 순서를 그대로 쓴다.
+	const TArray<FName> Rows = Table->GetRowNames();
 
 	StagePlans.Reset();
 	ZoneStates.Reset();
@@ -47,6 +83,11 @@ bool UYSRunSubsystem::StartRun()
 		FYSStagePlan& Plan = StagePlans.AddDefaulted_GetRef();
 		Plan.StageRow = Row;
 		Plan.StageMap = Definition->StageMap;
+		Plan.BossSlotIndex = Definition->BossSlotIndex;
+		Plan.MidBossSlotIndex = Definition->MidBossSlotIndex;
+
+		UE_CLOG(Definition->Slots.IsValidIndex(Definition->BossSlotIndex) == false, LogTemp, Warning,
+			TEXT("[Run] 스테이지 %s 의 보스방 자리 %d 가 자리 목록에 없어 이 스테이지는 클리어되지 않는다."), *Row.ToString(), Definition->BossSlotIndex);
 
 		for ( const FYSZoneSlotCandidates& Slot : Definition->Slots )
 		{
@@ -62,45 +103,178 @@ bool UYSRunSubsystem::StartRun()
 		return false;
 	}
 
+	Roster = InRoster;
 	CurrentStageIndex = 0;
+	RunState = EYSRunState::InProgress;
+	UE_LOG(LogTemp, Log, TEXT("[Run] 런 시작 — 편성 %s · 스테이지 %d개 · 첫 스테이지 %s"),
+		*FString::JoinBy(Roster, TEXT(", "), [](const FName& Row) { return Row.ToString(); }), StagePlans.Num(), *StagePlans[0].StageRow.ToString());
 	OpenCurrentStage();
 	return true;
 }
 
 bool UYSRunSubsystem::AdvanceStage()
 {
-	if ( StagePlans.IsValidIndex(CurrentStageIndex + 1) == false )
+	if ( RunState != EYSRunState::InProgress || StagePlans.IsValidIndex(CurrentStageIndex + 1) == false )
 	{
 		return false;
 	}
 
 	++CurrentStageIndex;
 	ZoneStates.Reset();
+	UE_LOG(LogTemp, Log, TEXT("[Run] 다음 스테이지 %d/%d — %s"), CurrentStageIndex + 1, StagePlans.Num(), *StagePlans[CurrentStageIndex].StageRow.ToString());
 	OpenCurrentStage();
 	return true;
 }
 
+void UYSRunSubsystem::EndRun(EYSRunState Result)
+{
+	if ( RunState != EYSRunState::InProgress || ensure(Result != EYSRunState::None && Result != EYSRunState::InProgress) == false )
+	{
+		return;
+	}
+
+	RunState = Result;
+	UE_LOG(LogTemp, Log, TEXT("[Run] 런 끝 — %s · 스테이지 %d/%d"), *UEnum::GetDisplayValueAsText(Result).ToString(), CurrentStageIndex + 1, StagePlans.Num());
+
+	if ( UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>() )
+	{
+		CombatEvents->OnRunEnded.Broadcast(Result);
+	}
+
+	// 결산 영수증이 생기면 이 대기 대신 영수증의 본부 귀환 버튼이 ReturnToHQ 를 부른다.
+	const float Delay = GetDefault<UYSDeveloperSettings>()->RunEndReturnDelay;
+
+	if ( Delay > 0.f )
+	{
+		GetGameInstance()->GetTimerManager().SetTimer(ReturnToHQTimer, this, &ThisClass::ReturnToHQ, Delay, false);
+	}
+	else
+	{
+		ReturnToHQ();
+	}
+}
+
+void UYSRunSubsystem::ReturnToHQ()
+{
+	if ( RunState == EYSRunState::InProgress )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 런 중이라 본부로 가지 않았다."));
+		return;
+	}
+
+	GetGameInstance()->GetTimerManager().ClearTimer(ReturnToHQTimer);
+	ResetRunData();
+
+	const TSoftObjectPtr<UWorld>& HQMap = GetDefault<UYSDeveloperSettings>()->HQMap;
+
+	if ( HQMap.IsNull() )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 본부 맵 설정이 비어 있어 본부로 가지 못했다."));
+		return;
+	}
+
+	UGameplayStatics::OpenLevelBySoftObjectPtr(this, HQMap);
+}
+
+void UYSRunSubsystem::HandleZoneCleared(int32 SlotIndex)
+{
+	if ( RunState != EYSRunState::InProgress || StagePlans.IsValidIndex(CurrentStageIndex) == false )
+	{
+		return;
+	}
+
+	const FYSStagePlan& Plan = StagePlans[CurrentStageIndex];
+	UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>();
+
+	if ( CombatEvents == nullptr )
+	{
+		return;
+	}
+
+	if ( SlotIndex == Plan.MidBossSlotIndex )
+	{
+		CombatEvents->OnMidBossDefeated.Broadcast(Plan.StageRow);
+	}
+
+	if ( SlotIndex == Plan.BossSlotIndex )
+	{
+		CombatEvents->OnStageCleared.Broadcast(Plan.StageRow);
+	}
+}
+
+void UYSRunSubsystem::HandleStageCleared(FName StageRow)
+{
+	if ( RunState != EYSRunState::InProgress )
+	{
+		return;
+	}
+
+	if ( AdvanceStage() == false )
+	{
+		EndRun(EYSRunState::Cleared);
+	}
+}
+
+void UYSRunSubsystem::HandleSquadWiped()
+{
+	EndRun(EYSRunState::Wiped);
+}
+
+void UYSRunSubsystem::ResetRunData()
+{
+	Roster.Reset();
+	StagePlans.Reset();
+	ZoneStates.Reset();
+	CurrentStageIndex = INDEX_NONE;
+}
+
+bool UYSRunSubsystem::IsCurrentStage(const UWorld* World) const
+{
+	if ( RunState != EYSRunState::InProgress || World == nullptr || StagePlans.IsValidIndex(CurrentStageIndex) == false )
+	{
+		return false;
+	}
+
+	// PIE 월드는 경로에 UEDPIE_n_ 접두가 붙어 표의 맵 경로와 달라진다.
+	return FSoftObjectPath(UWorld::RemovePIEPrefix(World->GetPathName())) == StagePlans[CurrentStageIndex].StageMap.ToSoftObjectPath();
+}
+
 TSoftObjectPtr<UWorld> UYSRunSubsystem::GetZoneLevel(const UWorld* World, int32 SlotIndex) const
 {
-	if ( World == nullptr || StagePlans.IsValidIndex(CurrentStageIndex) == false )
+	if ( IsCurrentStage(World) == false )
 	{
 		return TSoftObjectPtr<UWorld>();
 	}
 
 	const FYSStagePlan& Plan = StagePlans[CurrentStageIndex];
-
-	// PIE 월드는 경로에 UEDPIE_n_ 접두가 붙어 표의 맵 경로와 달라진다.
-	if ( FSoftObjectPath(UWorld::RemovePIEPrefix(World->GetPathName())) != Plan.StageMap.ToSoftObjectPath() )
-	{
-		return TSoftObjectPtr<UWorld>();
-	}
-
 	return Plan.SlotZones.IsValidIndex(SlotIndex) ? Plan.SlotZones[SlotIndex] : TSoftObjectPtr<UWorld>();
 }
 
-void UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
+void UYSRunSubsystem::SetRemainingEnemies(int32 SlotIndex, int32 Count)
 {
-	ZoneStates.FindOrAdd(SlotIndex).DefeatedActors.Add(ActorName);
+	ZoneStates.FindOrAdd(SlotIndex).RemainingEnemies = Count;
+}
+
+bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
+{
+	FYSZoneState& State = ZoneStates.FindOrAdd(SlotIndex);
+	bool bAlreadyDefeated = false;
+	State.DefeatedActors.Add(ActorName, &bAlreadyDefeated);
+
+	if ( bAlreadyDefeated || State.bCleared )
+	{
+		return false;
+	}
+
+	State.RemainingEnemies = FMath::Max(State.RemainingEnemies - 1, 0);
+
+	if ( State.RemainingEnemies > 0 )
+	{
+		return false;
+	}
+
+	MarkZoneCleared(SlotIndex);
+	return true;
 }
 
 void UYSRunSubsystem::MarkZoneCleared(int32 SlotIndex)

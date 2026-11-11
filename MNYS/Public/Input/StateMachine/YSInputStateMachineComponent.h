@@ -28,7 +28,7 @@ public:
 	UYSInputStateMachineComponent();
 	virtual void AcceptInput(const FGameplayTag& Tag, EYSInputPhase InputPhase);
 
-	/** 상태 해석 · 어빌리티 라우팅 없이 원본 태그 그대로 나가는 통로. 혼의 세이브처럼 몽타주 · 쿨다운 · 상태 전환이 없는 조작용이다. 어빌리티 경로로 보내면 활성 콤보가 먼저 받아 bEndChainOnUnmatchedInput 에 걸려 콤보를 끊는다. 입력 차단은 존중한다(경직 중엔 막힌다). */
+	/** 상태 해석 · 어빌리티 라우팅 없이 원본 태그 그대로 나가는 통로. 혼의 세이브처럼 몽타주 · 쿨다운 · 상태 전환이 없는 조작용이다. 어빌리티 경로로 보내면 행동 판정이 다른 어빌리티를 켜며 지금 콤보를 끊을 수 있다. 입력 차단은 존중한다(경직 중엔 막힌다). */
 	UPROPERTY(BlueprintAssignable, Category = "YS | Input", meta = (DisplayName = "원본 입력 수신"))
 	FOnRawInputAccepted OnRawInputAccepted;
 
@@ -56,8 +56,15 @@ public:
 
 	void ConsumeInputHistory(const FGameplayTag& Tag, EYSInputPhase InputPhase);
 
+	/** 맡긴 쪽이 놓을 때까지 이 기록은 만료되지 않는다. 창이 닫힐 때 경로를 고르는 입력 대기용. 놓을 때 이미 수명이 지난 기록은 바로 지운다. */
+	void KeepInputHistory(const FGameplayTag& Tag, EYSInputPhase InputPhase, const UObject* Keeper);
+	void ReleaseInputHistory(const UObject* Keeper);
+
 protected :
 	int32 FindLiveHistoryIndex(const FGameplayTag& Tag, EYSInputPhase InputPhase) const;
+	bool IsHistoryKept(const FYSInputHistory& History) const;
+
+	TArray<TPair<FYSInputHistory, TWeakObjectPtr<const UObject>>> HistoryKeepers;
 
 public :
 #pragma endregion
@@ -72,10 +79,32 @@ public :
 	void PushInputHold(const UObject* Requester);
 	void PopInputHold(const UObject* Requester);
 
+	/** Block.Input 은 전부, Block.Input.Action 은 특수기(YS Developer Settings)만 빼고 막는다. 원본 태그로 묻는다. */
+	bool IsInputBlocked(const FGameplayTag& RawInputTag) const;
+
 protected:
 	bool HoldInputIfRequested(const FGameplayTag& Tag, EYSInputPhase InputPhase);
 	void FlushHeldPress();
-	void DispatchInput(const FGameplayTag& Tag, EYSInputPhase InputPhase);
+
+	/** @return 원본 통로가 소비했거나 행동 판정이 받았으면 true */
+	bool DispatchInput(const FGameplayTag& Tag, EYSInputPhase InputPhase, bool bBuffered = false);
+	bool RouteIntent(const FGameplayTag& Tag, EYSInputPhase InputPhase, bool bBuffered);
+
+	/** 한 칸 선입력. 막혀 버렸거나 판정이 무시한 누름 중 마지막 하나를 들고 있다가 막기가 풀리거나 입력 창이 열리면 다시 넣는다. */
+	void BufferPress(const FGameplayTag& Tag, bool bRouted);
+	void ScheduleBufferFlush();
+	void FlushBufferedPress();
+
+	struct FYSBufferedPress
+	{
+		FGameplayTag Tag;
+		float Time = 0.f;
+		// 판정까지 갔던 누름은 원본 방송 · 커맨드 버퍼를 다시 거치지 않는다.
+		bool bRouted = false;
+	};
+
+	FYSBufferedPress BufferedPress;
+	FTimerHandle BufferFlushTimerHandle;
 
 	TArray<TWeakObjectPtr<const UObject>> InputHoldRequesters;
 	TMultiMap<FGameplayTag, TWeakObjectPtr<const UObject>> RawInputClaims;
@@ -150,6 +179,5 @@ protected:
 private :
 	TArray<const FYSCommandSequence*> AllCommandSequence;
 
-	bool bIsInputBlocked;
 	TWeakObjectPtr<UYSAbilitySystemComponent> AbilitySystemComponent;
 };

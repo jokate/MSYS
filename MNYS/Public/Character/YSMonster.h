@@ -27,7 +27,9 @@ protected:
 
 public:
 	virtual void Tick(float DeltaTime) override;
-	
+
+	virtual float GetDefeatHpRatio() const override { return DefeatHpRatio; }
+
 public : 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | PhaseChange")
 	TObjectPtr<UYSPhaseChangeComponent> PhaseChangeComponent;
@@ -38,6 +40,10 @@ public :
 	// 경직 등급 2 에서만 쓴다. 비우면 YS Developer Settings 의 기본 그로기 규칙.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Combat", meta = (DisplayName = "그로기 프로필"))
 	TObjectPtr<UYSGroggyProfile> GroggyProfile;
+
+	// 연출 패배 보스용. 0 이면 HP 0 에서 처치.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Combat", meta = (DisplayName = "패배 HP 비율", ClampMin = "0.0", ClampMax = "1.0"))
+	float DefeatHpRatio = 0.f;
 
 	// 경직 등급 2 일 때만 PostInitializeComponents 에서 만든다.
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "YS | Combat")

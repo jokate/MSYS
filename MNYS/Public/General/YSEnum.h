@@ -252,3 +252,10 @@ enum class EYSCueActorSelector : uint8
 	CueTarget	UMETA(DisplayName = "큐 대상"),
 	Instigator	UMETA(DisplayName = "시전자 (저스트 회피면 판정 적)"),
 };
+// 해금 표 행이 어떤 스테이지 사건에 열리는가.
+UENUM()
+enum class EYSUnlockCondition : uint8
+{
+	StageCleared		UMETA(DisplayName = "스테이지 클리어"),
+	MidBossDefeated		UMETA(DisplayName = "중보스 처치"),
+};

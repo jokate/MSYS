@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Ability/YSGameplayEffectHandler.h"
+#include "Data/YSDataStruct.h"
 #include "Engine/DataAsset.h"
 #include "General/YSStruct.h"
 #include "GameplayTagContainer.h"
@@ -11,6 +12,28 @@
 
 class UGameplayEffect;
 class UYSAbilitySystemComponent;
+
+USTRUCT(BlueprintType)
+struct FYSPassiveEffectRow
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "이벤트 태그"))
+	FGameplayTag EventTag;
+
+	// None 이면 가리지 않는다. 종류는 피해 처리가 때린 쪽에 보내는 이벤트에만 실린다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "피해 종류 조건"))
+	EYSDamageType DamageType = EYSDamageType::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "게임 플레이 이펙트"))
+	FYSGameplayEffectHandler Effect;
+
+	bool Matches(const FGameplayTag& InEventTag, EYSDamageType InDamageType) const
+	{
+		return EventTag == InEventTag && ( DamageType == EYSDamageType::None || DamageType == InDamageType );
+	}
+};
+
 UCLASS()
 class MNYS_API UYSAbilityDataAsset : public UDataAsset
 {
@@ -22,15 +45,8 @@ public :
 	TSubclassOf<UGameplayEffect> GetBackupPassiveEffect() const { return BackupPassiveEffect; }
 	TSubclassOf<UGameplayEffect> GetStatInitEffect() const { return StatInitEffect; }
 	
-	const FYSGameplayEffectHandler* GetPassiveEffect(const FGameplayTag& PassiveTag) const
-	{
-		if (const FYSGameplayEffectHandler* FoundEffect = PassiveEffects.Find(PassiveTag))
-		{
-			return FoundEffect;
-		}
-		return nullptr;
-	}
-	
+	const TArray<FYSPassiveEffectRow>& GetPassiveEffects() const { return PassiveEffects; }
+
 #if WITH_EDITOR
 	virtual void PostEditChangeChainProperty(struct FPropertyChangedChainEvent& PropertyChangedEvent) override;
 #endif
@@ -61,7 +77,7 @@ protected :
 	TSubclassOf<UGameplayEffect> StatInitEffect;
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | GameplayAbility", meta = (DisplayName = "패시브 GE"))
-	TMap<FGameplayTag, FYSGameplayEffectHandler> PassiveEffects;
+	TArray<FYSPassiveEffectRow> PassiveEffects;
 };
 
 USTRUCT(BlueprintType)

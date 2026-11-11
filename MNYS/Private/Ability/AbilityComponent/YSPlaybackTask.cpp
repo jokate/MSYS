@@ -8,6 +8,7 @@
 #include "Abilities/Tasks/AbilityTask_WaitDelay.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Ability/YSGameplayAbility.h"
+#include "Ability/YSActionJudge.h"
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Ability/MontageSelector/YSMontageSelector.h"
 #include "Ability/Task/YSAT_PlaySequence.h"
@@ -23,6 +24,7 @@
 #include "YSBattleActor.h"
 #include "Framework/YSGameModeBase.h"
 #include "General/YSGameplayTag.h"
+#include "Input/StateMachine/YSInputStateMachineComponent.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
 
 #define LOCTEXT_NAMESPACE "YSPlaybackTask"
@@ -57,6 +59,28 @@ void UYSPlaybackTask::Stop()
 
 	RunningTasks.Reset();
 	OnStop();
+}
+
+bool UYSPlaybackTask::ResolveInputNow(UYSAbilityPlaybackBase* InOwnerNode, const FGameplayTag& InInputTag, EYSInputPhase InInputPhase)
+{
+	if ( AcceptsInput(InInputTag, InInputPhase) == false )
+	{
+		return false;
+	}
+
+	OwnerNode = InOwnerNode;
+	RunningTasks.Reset();
+	bRunning = true;
+	bStartedWork = false;
+
+	const bool bResolved = TryResolve();
+
+	if ( bResolved == false )
+	{
+		Stop();
+	}
+
+	return bResolved;
 }
 
 bool UYSPlaybackTask::TryResolve(int32 OutputIndex)
@@ -140,13 +164,7 @@ void UYSPlaybackTask_PlayMontage::OnStart()
 	const FYSMontageSelector* Selector = MontageSelector.GetPtr<FYSMontageSelector>();
 	UYSGameplayAbility* Ability = GetOwningAbility();
 
-	if ( Selector == nullptr || IsValid(Ability) == false )
-	{
-		MarkWorkNotStarted();
-		return;
-	}
-
-	UAnimMontage* Montage = Selector->SelectMontage(Ability);
+	UAnimMontage* Montage = ( Selector != nullptr && IsValid(Ability) ) ? Selector->SelectMontage(Ability) : nullptr;
 	bool bPlaying = false;
 
 	if ( IsValid(Montage) )
@@ -163,12 +181,27 @@ void UYSPlaybackTask_PlayMontage::OnStart()
 
 			// 재생 실패는 Activate 안에서 동기로 OnCancelled 가 나가 노드가 이미 끝난다. 성공한 재생은 여기서 끝나지 않는다.
 			bPlaying = IsRunning();
+			if ( bPlaying )
+			{
+				UE_LOG(LogYSJudge, Log, TEXT("[몽타주] t=%.3f 시작 어빌리티=%s 몽타주=%s"), Ability->GetWorld()->GetTimeSeconds(), *GetNameSafe(Ability->GetClass()), *Montage->GetName());
+			}
 		}
 	}
 
 	if ( bPlaying == false )
 	{
 		MarkWorkNotStarted();
+
+		// 몽타주가 없으면 완료 · 중단이 오지 않아, 같은 노드의 입력 대기가 창 없이 영원히 기다린다. 재생 실패와 같게 '중단'으로 넘긴다.
+		if ( IsRunning() )
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Playback] %s: 노드 %d 의 몽타주를 재생하지 못했다(%s). '중단'으로 넘긴다."),
+				*GetNameSafe(Ability), IsValid(Ability) ? Ability->GetCurrentPlaybackIndex() : INDEX_NONE,
+				IsValid(Montage) ? *Montage->GetName() : TEXT("몽타주 없음"));
+			Resolve(Output_Interrupted);
+		}
+
+		return;
 	}
 
 	// 재생 시작 중 동기로 취소돼 노드가 이미 멈췄으면 워프를 걸지 않는다. 푸는 쪽(OnStop)이 이미 지나갔다.
@@ -192,12 +225,26 @@ FText UYSPlaybackTask_PlayMontage::GetOutputDisplayName(int32 OutputIndex) const
 
 void UYSPlaybackTask_PlayMontage::OnMontageFinished()
 {
+	LogMontageEnd(TEXT("끝"));
 	Resolve(Output_Completed);
 }
 
 void UYSPlaybackTask_PlayMontage::OnMontageInterrupted()
 {
+	LogMontageEnd(TEXT("중단"));
 	Resolve(Output_Interrupted);
+}
+
+void UYSPlaybackTask_PlayMontage::LogMontageEnd(const TCHAR* Kind) const
+{
+	const UYSGameplayAbility* Ability = GetOwningAbility();
+
+	if ( IsValid(Ability) == false || IsRunning() == false )
+	{
+		return;
+	}
+
+	UE_LOG(LogYSJudge, Log, TEXT("[몽타주] t=%.3f %s 어빌리티=%s 노드=%d"), Ability->GetWorld()->GetTimeSeconds(), Kind, *GetNameSafe(Ability->GetClass()), Ability->GetCurrentPlaybackIndex());
 }
 
 void UYSPlaybackTask_PlaySequence::OnStart()
@@ -255,9 +302,14 @@ FText UYSPlaybackTask_WaitInput::GetOutputDisplayName(int32 OutputIndex) const
 	return LOCTEXT("OutputInput", "입력");
 }
 
+bool UYSPlaybackTask_WaitInput::AcceptsInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) const
+{
+	return InputTag.IsValid() && InInputTag == InputTag && InInputPhase == InputPhase;
+}
+
 bool UYSPlaybackTask_WaitInput::HandleInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase)
 {
-	if ( InputTag.IsValid() == false || InInputTag != InputTag || InInputPhase != InputPhase )
+	if ( AcceptsInput(InInputTag, InInputPhase) == false )
 	{
 		return false;
 	}
@@ -265,6 +317,17 @@ bool UYSPlaybackTask_WaitInput::HandleInput(const FGameplayTag& InInputTag, EYSI
 	if ( bWaitInputWindowClose )
 	{
 		bInputReceived = true;
+
+		// 경로 조건은 창이 닫힐 때 기록을 본다. 창 앞쪽에 받은 입력이 그 전에 만료되지 않게 붙잡는다.
+		const TSharedPtr<FYSPlaybackContext> Context = GetContext();
+		UYSInputStateMachineComponent* InputStateMachine = Context.IsValid() ? UYSInputStateMachineComponent::Get(Context->Instigator) : nullptr;
+
+		if ( IsValid(InputStateMachine) )
+		{
+			InputStateMachine->KeepInputHistory(InputTag, InputPhase, this);
+			KeptInputOwner = InputStateMachine;
+		}
+
 		return true;
 	}
 
@@ -287,7 +350,25 @@ bool UYSPlaybackTask_WaitInput::HandleInputWindowClosed()
 	// 유지 경로로 끝나면 이 Task 는 계속 대기한다. 다음 창은 새 입력을 받아야 한다.
 	bInputReceived = false;
 
-	return TryResolve();
+	const bool bResolved = TryResolve();
+	UE_LOG(LogYSJudge, Log, TEXT("[입력 창] 닫힘 입력 대기 경로=%s"), bResolved ? TEXT("탐") : TEXT("못 탐"));
+	ReleaseKeptInput();
+	return bResolved;
+}
+
+void UYSPlaybackTask_WaitInput::OnStop()
+{
+	ReleaseKeptInput();
+}
+
+void UYSPlaybackTask_WaitInput::ReleaseKeptInput()
+{
+	if ( UYSInputStateMachineComponent* InputStateMachine = KeptInputOwner.Get() )
+	{
+		InputStateMachine->ReleaseInputHistory(this);
+	}
+
+	KeptInputOwner.Reset();
 }
 
 void UYSPlaybackTask_WaitDelay::OnStart()

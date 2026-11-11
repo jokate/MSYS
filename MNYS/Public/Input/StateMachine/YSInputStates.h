@@ -32,6 +32,10 @@ struct FYSInputWindowRule
 	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "못 받으면 아래 상태로 넘길 입력", Categories = "Input"))
 	TArray<FGameplayTag> UnhandledFallThroughInputs;
 
+	// 이 창이 받는 입력 (상태 접두 없는 원본). 비면 전부 받는다. 나머지는 이 창에서 버린다.
+	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "받는 입력 (비면 전부)", Categories = "Input"))
+	TArray<FGameplayTag> AcceptInputs;
+
 	// 창이 겹치면 값이 큰 창이 위에 남는다. 낮은 창은 그 아래에 있다가 높은 창이 닫히면 드러난다. 같으면 나중에 열린 창이 위.
 	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "겹칠 때 우선순위"))
 	int32 Priority = 0;
@@ -65,9 +69,14 @@ class MNYS_API UYSInputStates : public UObject
 	GENERATED_BODY()
 
 public :
-	virtual void ProcessInput(const FGameplayTag& InputGameplayTag, EYSInputPhase InputPhase);
+	/** @return 행동 판정이 받았으면 true. bBuffered 는 한 칸 선입력이 다시 넣은 입력. */
+	virtual bool ProcessInput(const FGameplayTag& InputGameplayTag, EYSInputPhase InputPhase, bool bBuffered = false);
+
+	/** 이 상태에서 입력이 풀리는 의도. 세부 → 대분류 순. */
+	void ResolveIntents(const FGameplayTag& InputGameplayTag, TArray<FGameplayTag>& OutIntents) { ResolveStateTags(InputGameplayTag, OutIntents); }
 	void InitState(AActor* Owner, FName InStateName, const FYSInputStateDefinition& InDefinition);
 	FName GetStateName() const { return StateName; }
+	bool IsWindow() const { return Definition.bIsWindow; }
 
 public :
 	UPROPERTY()

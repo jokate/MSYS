@@ -455,6 +455,15 @@ bool UYSCombatTargetComponent::CycleTarget(bool bNext)
 		return false;
 	}
 
+	// 타겟 · 스위치 창 · 게이지가 모두 이 뒤에 있어 여기서 막으면 셋 다 막힌다.
+	const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwnerPawn());
+
+	if ( IsValid(ASC) && ASC->HasMatchingGameplayTag(YSTags::BlockTargetSwitchManual) )
+	{
+		UE_LOG(LogTemp, Log, TEXT("[CombatTarget] Q/E 수동 전환을 막았다 (Block.TargetSwitch.Manual)."));
+		return false;
+	}
+
 	const APlayerController* PC = Cast<APlayerController>(GetOwner());
 
 	if ( IsValid(PC) == false )

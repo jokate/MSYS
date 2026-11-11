@@ -91,12 +91,16 @@ public :
 	UFUNCTION(BlueprintCallable, Category = "YS | Squad")
 	bool RequestTag(int32 SlotIndex, bool bSwitchAttack);
 
-	/** 현재 캐릭터가 다운됐을 때 호출. 쿨다운을 무시하고 살아있는 슬롯으로 강제 교대한다. */
+	/** 현재 캐릭터가 다운됐을 때 호출. 쿨다운을 무시하고 살아있는 슬롯으로 강제 교대한다. 살아있는 슬롯이 없으면 전멸을 알리고 false. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Squad")
 	bool ForceTagOnDown();
 
 	UFUNCTION(BlueprintPure, Category = "YS | Squad")
 	bool IsTagOnCooldown() const;
+
+	/** 진입기 교대끼리의 쿨. 태그 쿨과 따로 돈다. */
+	UFUNCTION(BlueprintPure, Category = "YS | Squad")
+	bool IsSwitchEntryOnCooldown() const;
 
 	UFUNCTION(BlueprintPure, Category = "YS | Squad")
 	APawn* GetActivePawn() const;
@@ -181,6 +185,26 @@ protected:
 
 	void HandleManualTargetSwitched(AActor* NewTarget);
 
+	/** 교대 키(벤치 번호)를 받는다. 대원마다 입력 상태 머신의 원본 통로로 들어온다. */
+	UFUNCTION()
+	void HandleRawInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase);
+
+	/** 누름에서 기다린다. 홀드 시간 전에 떼면 일반 교대, 넘기면 진입기 교대로 요청한다. */
+	void BeginBenchHold(int32 BenchIndex);
+	void HandleBenchHoldElapsed();
+	void ResolveBenchHold(bool bSwitchAttack);
+	void ClearBenchHold();
+
+	void BindSlotInputs();
+	void UnbindSlotInputs();
+
+	/** 벤치 번호(필드 대원을 뺀 슬롯 순서, 0부터)의 슬롯. 없으면 INDEX_NONE. */
+	int32 GetBenchSlot(int32 BenchIndex) const;
+
+	bool IsSlotAlive(int32 SlotIndex) const;
+
+	void ApplyTagSwapEnterEffect(int32 SlotIndex) const;
+
 	AActor* GetCurrentCombatTarget() const;
 	
 	void RefreshBackupPassives();
@@ -200,6 +224,13 @@ private:
 	float TagGauge = 0.f;
 
 	FTimerHandle TagCooldownTimer;
+
+	FTimerHandle SwitchEntryCooldownTimer;
+
+	// 쥐고 있는 교대 키의 벤치 번호. 없으면 INDEX_NONE.
+	int32 HeldBenchIndex = INDEX_NONE;
+
+	FTimerHandle BenchHoldTimer;
 
 	TMap<EYSSwitchTrigger, FYSSwitchAbuseState> SwitchAbuseStates;
 

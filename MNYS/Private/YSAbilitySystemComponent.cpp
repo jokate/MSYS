@@ -4,7 +4,10 @@
 #include "YSAbilitySystemComponent.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "YSDeveloperSettings.h"
+#include "Ability/YSActionJudge.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/YSGameplayEffectHandler.h"
 #include "Character/YSCharacterPlayer.h"
@@ -169,6 +172,11 @@ void UYSAbilitySystemComponent::OnTagUpdated(const FGameplayTag& Tag, bool TagEx
 {
 	Super::OnTagUpdated(Tag, TagExists);
 
+	if ( Tag == YSTags::AcceptAbilityInput && TagExists == false )
+	{
+		GetActionJudge()->HandleInputWindowClosed();
+	}
+
 	if ( OnGameplayTagStateChanged.IsBound() )
 	{
 		OnGameplayTagStateChanged.Broadcast(Tag, TagExists);
@@ -209,89 +217,158 @@ void UYSAbilitySystemComponent::OnRemoveAbility(FGameplayAbilitySpec& AbilitySpe
 	Super::OnRemoveAbility(AbilitySpec);
 }
 
+void UYSAbilitySystemComponent::NotifyAbilityEnded(FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability, bool bWasCancelled)
+{
+	// 태그를 빼면 콜백이 이 목록을 다시 건드릴 수 있어, 먼저 떼어 낸 뒤 뺀다.
+	TArray<FYSNotifyTagShare> Ended;
+
+	for ( int32 Index = NotifyTagShares.Num() - 1; Index >= 0; --Index )
+	{
+		if ( NotifyTagShares[Index].Ability.Get() == Ability )
+		{
+			Ended.Add(MoveTemp(NotifyTagShares[Index]));
+			NotifyTagShares.RemoveAt(Index);
+		}
+	}
+
+	for ( const FYSNotifyTagShare& Share : Ended )
+	{
+		UE_LOG(LogYSJudge, Log, TEXT("[판정] t=%.3f 몫 정리 어빌리티=%s 태그=%s"), GetWorld()->GetTimeSeconds(), *GetNameSafe(Ability ? Ability->GetClass() : nullptr), *Share.Tags.ToStringSimple());
+		RemoveLooseGameplayTags(Share.Tags);
+	}
+
+	Super::NotifyAbilityEnded(Handle, Ability, bWasCancelled);
+
+	// 켜진 수는 Super 가 줄인다. 그 뒤에 알려야 '켜진 어빌리티가 없다'를 바로 본다.
+	GetActionJudge()->HandleAbilityEnded(Handle, Ability, bWasCancelled);
+}
+
+void UYSAbilitySystemComponent::NotifyAbilityActivated(const FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability)
+{
+	Super::NotifyAbilityActivated(Handle, Ability);
+
+	GetActionJudge()->HandleAbilityActivated(Handle, Ability);
+}
+
+UYSActionJudge* UYSAbilitySystemComponent::GetActionJudge()
+{
+	if ( ActionJudge == nullptr )
+	{
+		ActionJudge = NewObject<UYSActionJudge>(this);
+	}
+
+	return ActionJudge;
+}
+
+void UYSAbilitySystemComponent::AddNotifyTags(const UObject* Notify, int32 MontageInstanceID, const FGameplayTagContainer& Tags)
+{
+	if ( Tags.IsEmpty() )
+	{
+		return;
+	}
+
+	// 같은 몽타주가 겹쳐 돌면 애셋으로는 어느 재생인지 모른다. 어빌리티가 튼 그 재생일 때만 주인으로 적고, 밖에서 튼 몽타주는 노티파이 끝에서만 빠진다.
+	const UAnimInstance* AnimInstance = AbilityActorInfo.IsValid() ? AbilityActorInfo->GetAnimInstance() : nullptr;
+	const UAnimMontage* AbilityMontage = GetCurrentMontage();
+	const FAnimMontageInstance* AbilityMontageInstance = ( IsValid(AnimInstance) && IsValid(AbilityMontage) ) ? AnimInstance->GetActiveInstanceForMontage(AbilityMontage) : nullptr;
+	const bool bAbilityMontage = AbilityMontageInstance != nullptr && MontageInstanceID != INDEX_NONE && AbilityMontageInstance->GetInstanceID() == MontageInstanceID;
+	UGameplayAbility* Owner = bAbilityMontage ? GetAnimatingAbility() : nullptr;
+
+	FYSNotifyTagShare& Share = NotifyTagShares.AddDefaulted_GetRef();
+	Share.Notify = Notify;
+	Share.MontageInstanceID = MontageInstanceID;
+	Share.Ability = Owner;
+	Share.Tags = Tags;
+
+	AddLooseGameplayTags(Tags);
+
+	UE_LOG(LogYSJudge, Log, TEXT("[노티파이 태그] t=%.3f 붙음 태그=%s 주인=%s"), GetWorld()->GetTimeSeconds(), *Tags.ToStringSimple(), *GetNameSafe(Owner ? Owner->GetClass() : nullptr));
+
+	if ( IsValid(Owner) && Tags.HasTagExact(YSTags::AcceptAbilityInput) )
+	{
+		GetActionJudge()->HandleInputWindowOpened(Owner);
+	}
+}
+
+void UYSAbilitySystemComponent::RemoveNotifyTags(const UObject* Notify, int32 MontageInstanceID)
+{
+	const int32 Index = NotifyTagShares.IndexOfByPredicate([Notify, MontageInstanceID](const FYSNotifyTagShare& Share)
+	{
+		return Share.Notify.Get() == Notify && Share.MontageInstanceID == MontageInstanceID;
+	});
+
+	// 없으면 어빌리티가 끝날 때 이미 뺐다. 끊긴 몽타주의 노티파이 끝은 늦게 온다.
+	if ( Index == INDEX_NONE )
+	{
+		UE_LOG(LogYSJudge, Log, TEXT("[노티파이 태그] t=%.3f 끝 — 몫 없음(이미 뺌)"), GetWorld()->GetTimeSeconds());
+		return;
+	}
+
+	const FGameplayTagContainer Tags = NotifyTagShares[Index].Tags;
+	UE_LOG(LogYSJudge, Log, TEXT("[노티파이 태그] t=%.3f 뗌 태그=%s"), GetWorld()->GetTimeSeconds(), *Tags.ToStringSimple());
+	NotifyTagShares.RemoveAt(Index);
+	RemoveLooseGameplayTags(Tags);
+}
+
 int32 UYSAbilitySystemComponent::HandleGameplayEvent(FGameplayTag EventTag, const FGameplayEventData* Payload)
 {
-	int32 SuperRes =  Super::HandleGameplayEvent(EventTag, Payload);
-	
-	if ( GrantAbilityData == nullptr )
-	{
-		return SuperRes;
-	}
-	
-	const FYSGameplayEffectHandler* PassiveEffect =GrantAbilityData->GetPassiveEffect(EventTag);
-	
-	if ( PassiveEffect != nullptr )
-	{
-		const FGameplayEffectContextHandle Context = MakeEffectContext();	
-		const FGameplayEffectSpecHandle Spec = MakeOutgoingSpec(PassiveEffect->EffectClass, 1.f, Context);
-		if (Spec.IsValid())
-		{
-			for (const TPair<FGameplayTag, float>& Pair : PassiveEffect->Magnitudes)
-			{
-				Spec.Data->SetSetByCallerMagnitude(Pair.Key, Pair.Value);
-			}
-			ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
-		}
-		
-		++SuperRes;
-	}
-	
-	return SuperRes;
+	return HandleDamageEvent(EventTag, Payload, EYSDamageType::None);
 }
 
-bool UYSAbilitySystemComponent::ProcessSkillActive(const FGameplayTag& InputTag)
+int32 UYSAbilitySystemComponent::HandleDamageEvent(FGameplayTag EventTag, const FGameplayEventData* Payload, EYSDamageType DamageType)
 {
-	const UYSCharacterMovementComponent* Movement = UYSCharacterMovementComponent::Get(GetOwner());
-	const bool bAirborne = IsValid(Movement) && Movement->IsFalling();
+	int32 HandledCount = Super::HandleGameplayEvent(EventTag, Payload);
 
-	for ( FGameplayAbilitySpecHandle& AbilitySpecHandle : AbilitySpecHandles )
+	if ( IsValid(GrantAbilityData) == false )
 	{
-		FGameplayAbilitySpec* AbilitySpec = FindAbilitySpecFromHandle(AbilitySpecHandle);
+		return HandledCount;
+	}
 
-		if ( AbilitySpec == nullptr || AbilitySpec->IsActive() )
-			continue;
-
-		if ( AbilitySpec->GetDynamicSpecSourceTags().HasTagExact(InputTag) == false )
-			continue;
-		
-		if ( bAirborne && AirUsedHandles.Contains(AbilitySpecHandle) )
-			continue;
-
-		if ( !TryActivateAbility(AbilitySpecHandle) )
+	for ( const FYSPassiveEffectRow& Row : GrantAbilityData->GetPassiveEffects() )
+	{
+		if ( Row.Matches(EventTag, DamageType) == false )
 		{
 			continue;
 		}
 
-		return true;
+		++HandledCount;
+
+		const FGameplayEffectSpecHandle Spec = MakeOutgoingSpec(Row.Effect.EffectClass, 1.f, MakeEffectContext());
+
+		if ( Spec.IsValid() == false )
+		{
+			continue;
+		}
+
+		for ( const TPair<FGameplayTag, float>& Pair : Row.Effect.Magnitudes )
+		{
+			Spec.Data->SetSetByCallerMagnitude(Pair.Key, Pair.Value);
+		}
+
+		ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
 	}
 
-	return false;
+	return HandledCount;
 }
 
-bool UYSAbilitySystemComponent::ProcessAlreadyActiveAbility(const FGameplayTag& InputTag, EYSInputPhase InputPhase)
+bool UYSAbilitySystemComponent::AreInputAbilitiesOnCooldown(const FGameplayTagContainer& InputTags) const
 {
-	for ( FGameplayAbilitySpecHandle& AbilitySpecHandle : AbilitySpecHandles )
+	bool bAnyBound = false;
+
+	for ( const FGameplayAbilitySpecHandle& AbilitySpecHandle : AbilitySpecHandles )
 	{
-		FGameplayAbilitySpec* AbilitySpec = FindAbilitySpecFromHandle(AbilitySpecHandle);
+		const FGameplayAbilitySpec* AbilitySpec = FindAbilitySpecFromHandle(AbilitySpecHandle);
 
-		if ( AbilitySpec == nullptr )
+		if ( AbilitySpec == nullptr || AbilitySpec->Ability == nullptr || AbilitySpec->GetDynamicSpecSourceTags().HasAnyExact(InputTags) == false )
 			continue;
 
-		if ( AbilitySpec->IsActive() == false )
-		{
-			continue;
-		}
+		bAnyBound = true;
 
-		UYSGameplayAbility* TargetAbil = Cast<UYSGameplayAbility>(AbilitySpec->GetPrimaryInstance());
-
-		if ( IsValid(TargetAbil) == false || TargetAbil->IsActive() == false )
-			continue;
-
-		if (TargetAbil->TryTransition(InputTag, InputPhase))
-			return true;
+		if ( AbilitySpec->Ability->CheckCooldown(AbilitySpecHandle, AbilityActorInfo.Get()) )
+			return false;
 	}
 
-	return false;
+	return bAnyBound;
 }
 
 void UYSAbilitySystemComponent::StartCoolDown(TSubclassOf<UGameplayAbility> Ability, float TargetToCooldownTime)
@@ -309,33 +386,6 @@ void UYSAbilitySystemComponent::StartCoolDown(TSubclassOf<UGameplayAbility> Abil
 	
 	Entry->EndTime = TargetToCooldownTime;
 }
-
-bool UYSAbilitySystemComponent::ProcessAbilityByInputPass(const TArray<FGameplayTag>& InputTags, EYSInputPhase InputPhase)
-{
-	if ( InputTags.Num() == 0 )
-	{
-		return false;
-	}
-
-	// 활성 어빌리티는 태그가 아니라 자기 플레이백 그래프로 판정하므로 세부 태그 한 번이면 된다.
-	if ( ProcessAlreadyActiveAbility(InputTags[0], InputPhase) )
-		return true;
-
-	if ( InputPhase != EYSInputPhase::Pressed )
-		return false;
-
-	// 세부 → 대분류 순. 먼저 맞는 하나만 켠다.
-	for ( const FGameplayTag& InputTag : InputTags )
-	{
-		if ( ProcessSkillActive(InputTag) )
-		{
-			return true;
-		}
-	}
-
-	return false;
-}
-
 
 void UYSAbilitySystemComponent::ApplyStatInitialization()
 {

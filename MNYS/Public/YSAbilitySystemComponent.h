@@ -8,9 +8,11 @@
 #include "YSAbilitySystemComponent.generated.h"
 
 
+enum class EYSDamageType : uint8;
 struct FYSCharacterInfo;
 struct FYSGrantedAbilityData;
 class UYSGameplayAbility;
+class UYSActionJudge;
 
 USTRUCT()
 struct FYSCooldownEntry
@@ -25,6 +27,15 @@ struct FYSCooldownEntry
 };
 
 
+/** 구간 노티파이가 더한 태그. 몽타주를 튼 어빌리티가 끝나면 노티파이 끝을 기다리지 않고 뺀다. */
+struct FYSNotifyTagShare
+{
+	TWeakObjectPtr<const UObject> Notify;
+	int32 MontageInstanceID = INDEX_NONE;
+	TWeakObjectPtr<const UGameplayAbility> Ability;
+	FGameplayTagContainer Tags;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnGameplayTagStateChanged, const FGameplayTag&, Tag, bool, IsActive);
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
@@ -38,9 +49,20 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual int32 HandleGameplayEvent(FGameplayTag EventTag, const FGameplayEventData* Payload) override;
-	
-	/** @return 활성 어빌리티가 받았거나 새로 켰으면 true */
-	bool ProcessAbilityByInputPass(const TArray<FGameplayTag>& InputTags, EYSInputPhase InputPhase);
+
+	/** 피해 처리가 때린 쪽에 보내는 이벤트. 패시브 GE 행의 피해 종류 조건을 DamageType 으로 가른다. */
+	int32 HandleDamageEvent(FGameplayTag EventTag, const FGameplayEventData* Payload, EYSDamageType DamageType);
+
+	UYSActionJudge* GetActionJudge();
+
+	virtual void NotifyAbilityActivated(const FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability) override;
+
+	/** 태그 계층을 보지 않은 수. Block.Input 이 Block.Input.Action 을 세지 않게 한다. */
+	int32 GetExplicitTagCount(const FGameplayTag& Tag) const { return GameplayTagCountContainer.GetExplicitTagCount(Tag); }
+
+	void AddNotifyTags(const UObject* Notify, int32 MontageInstanceID, const FGameplayTagContainer& Tags);
+	void RemoveNotifyTags(const UObject* Notify, int32 MontageInstanceID);
+
 	void ApplyStatInitialization();
 	void ApplyResourceRecharge(const FYSCharacterInfo* CharacterInfo);
 
@@ -59,6 +81,9 @@ public:
 	{
 		return GetRemaining(Ability) > 0.f;
 	}
+
+	/** 이 입력에 묶인 어빌리티가 하나 이상 있고 모두 쿨타임이면 true. */
+	bool AreInputAbilitiesOnCooldown(const FGameplayTagContainer& InputTags) const;
 
 	void AddAirUsage(const FGameplayAbilitySpecHandle& Ability)
 	{
@@ -86,9 +111,7 @@ public:
 protected:
 	virtual void OnGiveAbility(FGameplayAbilitySpec& AbilitySpec) override;
 	virtual void OnRemoveAbility(FGameplayAbilitySpec& AbilitySpec) override;
-	
-	bool ProcessSkillActive(const FGameplayTag& InputTag);
-	bool ProcessAlreadyActiveAbility(const FGameplayTag& InputTag, EYSInputPhase InputPhase);
+	virtual void NotifyAbilityEnded(FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability, bool bWasCancelled) override;
 
 	void OnEffectAppliedToSelf(UAbilitySystemComponent* Source, const FGameplayEffectSpec& Spec, FActiveGameplayEffectHandle Handle);
 
@@ -114,6 +137,11 @@ public :
 	TSet<FGameplayAbilitySpecHandle> AirUsedHandles;
 
 private:
+	UPROPERTY(Transient)
+	TObjectPtr<UYSActionJudge> ActionJudge;
+
+	TArray<FYSNotifyTagShare> NotifyTagShares;
+
 	TWeakObjectPtr<AActor> LastJustAvoidInstigator;
 
 	// PossessedBy 는 교대마다 온다. 부여 · 스탯 초기화는 한 번만 해야 해서 끝난 것을 기억한다.

@@ -3,14 +3,20 @@
 
 #include "Framework/YSGameModeBase.h"
 
+#include "AbilitySystemBlueprintLibrary.h"
+#include "AbilitySystemComponent.h"
 #include "EngineUtils.h"
 #include "GenericTeamAgentInterface.h"
+#include "YSBattleActor.h"
 #include "YSDeveloperSettings.h"
+#include "Engine/DataTable.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "GameFramework/PlayerController.h"
 #include "Stage/YSZoneSlot.h"
+#include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
+#include "Subsystem/YSSquadSubsystem.h"
 
 namespace
 {
@@ -115,7 +121,7 @@ void AYSGameModeBase::StartTimedDilation(float TimeDilation, float Duration, EYS
 	}
 
 	// 요청마다 키가 달라야 한 요청의 해제가 다른 요청을 걷어내지 않는다. 팩터가 강참조로 붙들어 해제 전에는 사라지지 않는다.
-	UObject* Caller = NewObject<UObject>(this);
+	UObject* Caller = NewObject<UYSTimeDilationKey>(this);
 	RegisterTimeDilation(Caller, TimeDilation, Scope, ScopeOwner, ScopeActors);
 
 	// 월드 타이머는 액터 시간 배율을 받지 않아 정지 중에도 제때 풀린다.
@@ -134,6 +140,81 @@ void AYSGameModeBase::BeginPlay()
 	{
 		ZoneSlots.Add(*It);
 	}
+
+	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
+	{
+		ActorDefeatedHandle = CombatEvents->OnActorDefeated.AddUObject(this, &AYSGameModeBase::RecordZoneActorDefeated);
+	}
+
+	SpawnRunSquad();
+}
+
+UClass* AYSGameModeBase::GetDefaultPawnClassForController_Implementation(AController* InController)
+{
+	const UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
+
+	if ( Run != nullptr && Run->IsCurrentStage(GetWorld()) && Cast<APlayerController>(InController) != nullptr )
+	{
+		return nullptr;
+	}
+
+	return Super::GetDefaultPawnClassForController_Implementation(InController);
+}
+
+void AYSGameModeBase::SpawnRunSquad()
+{
+	UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
+	UYSSquadSubsystem* Squad = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSSquadSubsystem>() : nullptr;
+
+	if ( Run == nullptr || Squad == nullptr || Run->IsCurrentStage(GetWorld()) == false )
+	{
+		return;
+	}
+
+	const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetCharacterTable();
+
+	if ( Table == nullptr )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 캐릭터 표가 없거나 행 구조가 FYSCharacterInfo 가 아니라 스쿼드를 채우지 못했다."));
+		Run->EndRun(EYSRunState::SortieFailed);
+		return;
+	}
+
+	TArray<FYSCharacterInfo> Definitions;
+
+	for ( const FName& Row : Run->GetRoster() )
+	{
+		if ( const FYSCharacterInfo* Info = Table->FindRow<FYSCharacterInfo>(Row, TEXT("RunSquad"), false) )
+		{
+			Definitions.Add(*Info);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Run] 캐릭터 표에 편성 행 %s 이 없어 뺐다."), *Row.ToString());
+		}
+	}
+
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const AActor* Start = PC ? FindPlayerStart(PC) : nullptr;
+	Squad->InitializeSquad(Definitions, Start ? Start->GetActorTransform() : FTransform::Identity);
+
+	UE_LOG(LogTemp, Log, TEXT("[Run] 스쿼드 %d명 스폰 (편성 %d명)"), Squad->GetSlotCount(), Run->GetRoster().Num());
+
+	if ( Squad->GetSlotCount() == 0 )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 띄운 대원이 없어 출격 실패로 런을 끝낸다."));
+		Run->EndRun(EYSRunState::SortieFailed);
+	}
+}
+
+void AYSGameModeBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
+	{
+		CombatEvents->OnActorDefeated.Remove(ActorDefeatedHandle);
+	}
+
+	Super::EndPlay(EndPlayReason);
 }
 
 void AYSGameModeBase::Tick(float DeltaSeconds)
@@ -159,9 +240,35 @@ void AYSGameModeBase::RecordZoneActorDefeated(AActor* Actor)
 	{
 		if ( Pair.Value.Streaming != nullptr && Pair.Value.Streaming->GetLoadedLevel() == Level )
 		{
-			Run->RecordDefeated(Pair.Key, Actor->GetFName());
+			if ( Run->RecordDefeated(Pair.Key, Actor->GetFName()) )
+			{
+				HandleZoneCleared(Pair.Key);
+			}
 			return;
 		}
+	}
+}
+
+void AYSGameModeBase::HandleZoneCleared(int32 SlotIndex) const
+{
+	const FGameplayTag Cue = GetDefault<UYSDeveloperSettings>()->ZoneClearedCue;
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(PC ? PC->GetPawn() : nullptr);
+
+	if ( Cue.IsValid() == false )
+	{
+		static bool bWarned = false;
+		UE_CLOG(bWarned == false, LogTemp, Warning, TEXT("[Stage] 「상황 종료」 큐 태그가 비어 있어 자리 %d 정화에 큐를 내지 않았다."), SlotIndex);
+		bWarned = true;
+	}
+	else if ( IsValid(ASC) )
+	{
+		ASC->ExecuteGameplayCue(Cue, ASC->MakeEffectContext());
+	}
+
+	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
+	{
+		CombatEvents->OnZoneCleared.Broadcast(SlotIndex);
 	}
 }
 
@@ -237,22 +344,37 @@ void AYSGameModeBase::UpdateZoneStreaming()
 
 void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, const ULevel* Level) const
 {
-	const UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
-	const FYSZoneState* State = Run ? Run->FindZoneState(SlotIndex) : nullptr;
+	UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
 
-	if ( State == nullptr || Level == nullptr )
+	if ( Run == nullptr || Level == nullptr )
 	{
 		return;
 	}
 
+	const FYSZoneState* State = Run->FindZoneState(SlotIndex);
+
 	// 지우는 동안 레벨의 액터 배열이 바뀌지 않게 먼저 모은다.
 	TArray<AActor*> Defeated;
+	int32 RemainingEnemies = 0;
 
 	for ( AActor* Actor : Level->Actors )
 	{
-		if ( IsValid(Actor) && State->DefeatedActors.Contains(Actor->GetFName()) )
+		if ( IsValid(Actor) == false )
+		{
+			continue;
+		}
+
+		if ( State != nullptr && State->DefeatedActors.Contains(Actor->GetFName()) )
 		{
 			Defeated.Add(Actor);
+			continue;
+		}
+
+		const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(Actor);
+
+		if ( BattleActor != nullptr && BattleActor->IsDead() == false )
+		{
+			++RemainingEnemies;
 		}
 	}
 
@@ -260,4 +382,6 @@ void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, const ULevel* Level) const
 	{
 		Actor->Destroy();
 	}
+
+	Run->SetRemainingEnemies(SlotIndex, RemainingEnemies);
 }

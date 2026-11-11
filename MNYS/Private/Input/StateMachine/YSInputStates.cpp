@@ -5,19 +5,20 @@
 
 #include "AbilitySystemInterface.h"
 #include "YSAbilitySystemComponent.h"
+#include "Ability/YSActionJudge.h"
 #include "GameplayEffect.h"
 #include "Ability/GameplayEffectComponents/YSInputStateGEComponent.h"
 #include "General/YSGeneratedGameplayTags.h"
 #include "General/YSInputGameplayTags.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
 
-void UYSInputStates::ProcessInput(const FGameplayTag& InputGameplayTag, EYSInputPhase InputPhase)
+bool UYSInputStates::ProcessInput(const FGameplayTag& InputGameplayTag, EYSInputPhase InputPhase, bool bBuffered)
 {
 	UYSAbilitySystemComponent* ASC = OwnerASC.Get();
 	UYSInputStateMachineComponent* InputStateMachineComponent = OwnerStateMachineManager.Get();
 	if ( IsValid(ASC) == false || IsValid(InputStateMachineComponent) == false )
 	{
-		return;
+		return false;
 	}
 
 	const FYSInputWindowRule* WindowRule = GetWindowRule();
@@ -31,9 +32,14 @@ void UYSInputStates::ProcessInput(const FGameplayTag& InputGameplayTag, EYSInput
 
 		if ( IsValid(AimState) && AimState != this )
 		{
-			AimState->ProcessInput(InputGameplayTag, InputPhase);
-			return;
+			return AimState->ProcessInput(InputGameplayTag, InputPhase, bBuffered);
 		}
+	}
+
+	// 받는 입력을 정한 창은 나머지를 버린다 (스위치 공격 끊기 창은 회피 · 공격만).
+	if ( WindowRule != nullptr && WindowRule->AcceptInputs.Num() > 0 && WindowRule->AcceptInputs.Contains(InputGameplayTag) == false )
+	{
+		return false;
 	}
 
 	TArray<FGameplayTag> Candidates;
@@ -41,20 +47,20 @@ void UYSInputStates::ProcessInput(const FGameplayTag& InputGameplayTag, EYSInput
 
 	if ( Candidates.Num() == 0 )
 	{
-		return;
+		return false;
 	}
 
 	// 히스토리는 세부 태그로만 남긴다. FYSPlaybackCondition_Input 이 정확 비교라 후보를 다 넣으면 어느 것을 조건에 써야 할지 모호하다.
 	InputStateMachineComponent->RecordInputHistory(Candidates[0], InputPhase);
 
-	const bool bHandled = ASC->ProcessAbilityByInputPass(Candidates, InputPhase);
+	bool bHandled = ASC->GetActionJudge()->Judge(InputGameplayTag, Candidates, InputPhase, bBuffered);
 
 	// 창이 못 받은 입력은 창 아래 상태가 평소대로 해석한다 (스위치 창 안 공격은 늘 무언가 나간다).
 	if ( bHandled == false && WindowRule != nullptr && WindowRule->UnhandledFallThroughInputs.Contains(InputGameplayTag) )
 	{
 		if ( UYSInputStates* Below = FindStateBelow(InputStateMachineComponent) )
 		{
-			Below->ProcessInput(InputGameplayTag, InputPhase);
+			bHandled = Below->ProcessInput(InputGameplayTag, InputPhase, bBuffered);
 		}
 	}
 
@@ -63,6 +69,8 @@ void UYSInputStates::ProcessInput(const FGameplayTag& InputGameplayTag, EYSInput
 	{
 		CloseWindow();
 	}
+
+	return bHandled;
 }
 
 UYSInputStates* UYSInputStates::FindStateBelow(const UYSInputStateMachineComponent* InputStateMachineComponent) const

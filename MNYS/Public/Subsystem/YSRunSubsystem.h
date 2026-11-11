@@ -6,6 +6,16 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "YSRunSubsystem.generated.h"
 
+UENUM()
+enum class EYSRunState : uint8
+{
+	None,
+	InProgress		UMETA(DisplayName = "진행"),
+	Cleared			UMETA(DisplayName = "런 클리어"),
+	Wiped			UMETA(DisplayName = "전멸"),
+	SortieFailed	UMETA(DisplayName = "출격 실패"),
+};
+
 /** 런 시작 때 정한 스테이지 하나의 배치. 이후 다시 뽑지 않는다. */
 USTRUCT()
 struct FYSStagePlan
@@ -21,6 +31,12 @@ struct FYSStagePlan
 	// 자리 번호 순. 비어 있으면 그 자리에 구역이 없다.
 	UPROPERTY()
 	TArray<TSoftObjectPtr<UWorld>> SlotZones;
+
+	UPROPERTY()
+	int32 BossSlotIndex = INDEX_NONE;
+
+	UPROPERTY()
+	int32 MidBossSlotIndex = INDEX_NONE;
 };
 
 /** 구역 하나의 런 중 상태. 처치한 액터는 구역 레벨 안의 액터 이름으로 남긴다. */
@@ -34,6 +50,10 @@ struct FYSZoneState
 
 	UPROPERTY()
 	TSet<FName> DefeatedActors;
+
+	// 구역을 띄울 때마다 그 레벨에 남은 적으로 다시 센다.
+	UPROPERTY()
+	int32 RemainingEnemies = 0;
 };
 
 /** 런 배치와 지금 스테이지의 구역 상태를 런 동안 메모리에 둔다. */
@@ -43,9 +63,26 @@ class MNYS_API UYSRunSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public :
-	/** 스테이지 정의 표에서 스테이지와 자리마다 구역을 뽑고 첫 스테이지로 간다. */
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	/** 편성(캐릭터 표 행 이름)을 받고, 스테이지 정의 표의 행 순서대로 스테이지를 잡아 자리마다 구역을 뽑고 첫 스테이지로 간다. 편성이 비거나 런 중이면 시작하지 않는다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
-	bool StartRun();
+	bool StartRun(const TArray<FName>& InRoster);
+
+	/** 런 끝은 여기 한 곳이다. 런 중일 때 한 번만 처리하고, 「런 끝」을 알린 뒤 본부로 간다. */
+	void EndRun(EYSRunState Result);
+
+	/** 런 배치를 비우고 본부 맵을 연다. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Run")
+	void ReturnToHQ();
+
+	EYSRunState GetRunState() const { return RunState; }
+
+	const TArray<FName>& GetRoster() const { return Roster; }
+
+	/** 런 중이고 World 가 지금 스테이지 맵이면 true. */
+	bool IsCurrentStage(const UWorld* World) const;
 
 	/** 다음 스테이지로 간다. 지난 스테이지의 구역 상태는 버린다. 마지막 스테이지였으면 false. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
@@ -56,13 +93,32 @@ public :
 
 	const FYSZoneState* FindZoneState(int32 SlotIndex) const { return ZoneStates.Find(SlotIndex); }
 
-	void RecordDefeated(int32 SlotIndex, FName ActorName);
+	void SetRemainingEnemies(int32 SlotIndex, int32 Count);
+
+	/** 처치를 남기고 남은 적을 하나 줄인다. 이 처치로 구역이 정화됐으면 true. */
+	bool RecordDefeated(int32 SlotIndex, FName ActorName);
 
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	void MarkZoneCleared(int32 SlotIndex);
 
 private :
 	void OpenCurrentStage() const;
+
+	void HandleZoneCleared(int32 SlotIndex);
+	void HandleStageCleared(FName StageRow);
+	void HandleSquadWiped();
+	void ResetRunData();
+
+	UPROPERTY()
+	EYSRunState RunState = EYSRunState::None;
+
+	FTimerHandle ReturnToHQTimer;
+	FDelegateHandle ZoneClearedHandle;
+	FDelegateHandle StageClearedHandle;
+	FDelegateHandle SquadWipedHandle;
+
+	UPROPERTY()
+	TArray<FName> Roster;
 
 	UPROPERTY()
 	TArray<FYSStagePlan> StagePlans;

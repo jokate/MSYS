@@ -25,6 +25,13 @@ class MNYS_API UYSAbilityPlaybackBase : public UObject
 
 public :
 	void Play(const TSharedPtr<FYSPlaybackContext>& Context);
+
+	/** 진입 행동 · 태스크 시작 없이, 이 입력을 받는 태스크의 경로만 바로 본다. 다른 노드로 갔으면 true, 아니면 이 노드를 끝내고 false. */
+	bool Resume(const TSharedPtr<FYSPlaybackContext>& Context, const FGameplayTag& InputTag, EYSInputPhase InputPhase);
+
+	/** Resume 가 이 입력으로 갈 경로가 있는가. 경로 조건은 보지 않는다. OutWaitedInputs 에는 이 노드의 입력 대기 태그를 모은다. */
+	bool HasResumeRoute(const FGameplayTag& InputTag, EYSInputPhase InputPhase, FGameplayTagContainer* OutWaitedInputs = nullptr) const;
+
 	virtual void EndPlay();
 	void ReleaseMotionWarp();
 

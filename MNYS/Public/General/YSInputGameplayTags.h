@@ -34,6 +34,10 @@ namespace YSInputTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputTargetPrev);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputTargetNext);
 
+	// 태그 교대 벤치 1번 / 2번. 벤치 번호는 필드 대원을 뺀 슬롯 순서다. UYSSquadSubsystem 이 원본 입력으로 받는다.
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputSwap1);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputSwap2);
+
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputUpAttack);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputDownAttack);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputBackDodgeAttack);

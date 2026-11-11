@@ -175,4 +175,25 @@ struct FYSStageDefinition : public FTableRowBase
 
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "자리별 후보 구역"))
 	TArray<FYSZoneSlotCandidates> Slots;
+
+	// 이 자리의 구역을 깨면 스테이지 클리어. -1 이면 클리어되지 않는다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "보스방 자리", ClampMin = "-1"))
+	int32 BossSlotIndex = INDEX_NONE;
+
+	// 이 자리의 구역을 깨면 중보스 처치. -1 이면 중보스가 없다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "중보스 자리", ClampMin = "-1"))
+	int32 MidBossSlotIndex = INDEX_NONE;
+};
+
+/** 해금 표의 행. 행 이름이 해금 ID 다 — 캐릭터면 캐릭터 표의 행 이름. */
+USTRUCT()
+struct FYSUnlockDefinition : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Unlock", meta = (DisplayName = "조건"))
+	EYSUnlockCondition Condition = EYSUnlockCondition::StageCleared;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Unlock", meta = (DisplayName = "스테이지 정의 표 행"))
+	FName StageRow;
 };

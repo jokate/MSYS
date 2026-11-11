@@ -217,6 +217,12 @@ bool FYSPlaybackCondition_InputHeld::Evaluate(const TSharedPtr<FYSPlaybackContex
 		return bInvert;
 	}
 
+	// 이어 쓰는 누름은 누르는 순간 경로를 보므로 늘 눌려 있다. 창이 닫힐 때 보는 평소 흐름과 맞추려고 짧게 누름으로 본다.
+	if (Context->bTapOnly)
+	{
+		return bInvert;
+	}
+
 	return InputStateMachine->IsInputHeld(InputTag) ^ bInvert;
 }
 
