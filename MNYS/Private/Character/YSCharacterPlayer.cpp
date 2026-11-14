@@ -147,12 +147,15 @@ void AYSCharacterPlayer::Move(const FInputActionValue& Value)
 		return;
 	}
 
-	if ( GetYSCharacterMovement()->IsMovementBlocked() )
-		return;
-	
 	FVector2D MovementVector = Value.Get<FVector2D>();
 
+	// 방향 입력은 이동이 막혀도 만든다. 커맨드 캔슬은 어빌리티 도중에 누른 방향으로 이어진다.
 	ProcessMovementInput(MovementVector.GetSafeNormal());
+
+	if ( GetYSCharacterMovement()->IsMovementBlocked() )
+	{
+		return;
+	}
 	
 	if (Controller != nullptr)
 	{

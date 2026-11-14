@@ -90,6 +90,9 @@ protected:
 	bool DispatchInput(const FGameplayTag& Tag, EYSInputPhase InputPhase, bool bBuffered = false);
 	bool RouteIntent(const FGameplayTag& Tag, EYSInputPhase InputPhase, bool bBuffered);
 
+	/** 커맨드를 지금 상태에 판정한다. 받는 곳이 없으면 선입력에 담지 않고 거짓. 그때 부른 쪽이 원래 누름으로 다시 판정한다. */
+	bool RouteCommand(const FGameplayTag& Command, bool bBuffered);
+
 	/** 한 칸 선입력. 막혀 버렸거나 판정이 무시한 누름 중 마지막 하나를 들고 있다가 막기가 풀리거나 입력 창이 열리면 다시 넣는다. */
 	void BufferPress(const FGameplayTag& Tag, bool bRouted);
 	void ScheduleBufferFlush();
@@ -119,6 +122,9 @@ protected:
 	
 	void TransitionState(FName NewInputState);
 
+	void RecordCommandInput(const FGameplayTag& Tag);
+
+	/** 기록에 이미 들어간 이 누름으로 끝나는 가장 긴 커맨드. 없으면 Tag 그대로. */
 	FGameplayTag FindBestCombo(const FGameplayTag& Tag);
 
 	UFUNCTION()

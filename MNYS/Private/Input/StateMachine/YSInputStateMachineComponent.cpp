@@ -200,10 +200,18 @@ void UYSInputStateMachineComponent::ConsumeInputHistory(const FGameplayTag& Tag,
 	}
 }
 
+void UYSInputStateMachineComponent::RecordCommandInput(const FGameplayTag& Tag)
+{
+	ComboInputTags.Add(FYSTagHistory(Tag, GetWorld()->GetTimeSeconds()));
+}
+
 FGameplayTag UYSInputStateMachineComponent::FindBestCombo(const FGameplayTag& Tag)
 {
-	FYSTagHistory ComboInputTag = FYSTagHistory(Tag, GetWorld()->GetTimeSeconds());
-	ComboInputTags.Add(ComboInputTag);
+	// 기록의 끝이 이 누름일 때만 맞춘다. 늦게 다시 넣는 누름 뒤에 다른 누름이 쌓였으면 커맨드가 아니다.
+	if ( ComboInputTags.Num() == 0 || ComboInputTags.Last().InputTag != Tag )
+	{
+		return Tag;
+	}
 
 	// 첫 일치가 아니라 가장 긴 일치를 고른다. 접미 매칭에서는 짧은 커맨드가 긴 커맨드의 꼬리에 항상 포함되므로 행 순서에 맡기면 긴 커맨드가 나오지 않는다.
 	const FYSCommandSequence* BestSequence = nullptr;
@@ -292,6 +300,12 @@ void UYSInputStateMachineComponent::AcceptInput(const FGameplayTag& Tag, EYSInpu
 		break;
 	default :
 		break;
+	}
+
+	// 커맨드 기록은 차단 · 히트스톱 보관보다 먼저 한다. 막는 것은 실행이지 기록이 아니다. 여기서 버리면 캔슬기 커맨드가 깨진다.
+	if ( InputPhase == EYSInputPhase::Pressed && IsRawInputClaimed(Tag) == false )
+	{
+		RecordCommandInput(Tag);
 	}
 
 	if ( IsInputBlocked(Tag) )
@@ -418,12 +432,50 @@ bool UYSInputStateMachineComponent::DispatchInput(const FGameplayTag& Tag, EYSIn
 	OnRawInputAccepted.Broadcast(Tag, InputPhase);
 
 	if ( IsRawInputClaimed(Tag) )
+	{
 		return true;
+	}
 
 	// 커맨드 버퍼에는 "누름"만 먹인다. 뗌까지 InputTags 에 쌓이면 FYSCommandSequence::IsSatisfiedCommand 의 순서 판정이 깨진다.
-	const FGameplayTag RetTag = (InputPhase == EYSInputPhase::Pressed) ? FindBestCombo(Tag) : Tag;
+	if ( InputPhase != EYSInputPhase::Pressed )
+	{
+		return RouteIntent(Tag, InputPhase, bBuffered);
+	}
 
-	return RouteIntent(RetTag, InputPhase, bBuffered);
+	const FGameplayTag Command = FindBestCombo(Tag);
+
+	if ( Command != Tag && RouteCommand(Command, bBuffered) )
+	{
+		return true;
+	}
+
+	return RouteIntent(Tag, InputPhase, bBuffered);
+}
+
+bool UYSInputStateMachineComponent::RouteCommand(const FGameplayTag& Command, bool bBuffered)
+{
+	if ( IsValid(CurrentInputState) == false )
+	{
+		return false;
+	}
+
+	// 판정이 상태를 바꿀 수 있어 기록 태그를 먼저 푼다.
+	TArray<FGameplayTag> Intents;
+	CurrentInputState->ResolveIntents(Command, Intents);
+
+	if ( CurrentInputState->ProcessInput(Command, EYSInputPhase::Pressed, bBuffered) )
+	{
+		BufferedPress = FYSBufferedPress();
+		return true;
+	}
+
+	// 못 받은 커맨드는 기록에서 지운다. 원래 누름이 연 다음 창의 경로가 이 기록을 보고 커맨드 기술로 가지 않게.
+	if ( Intents.Num() > 0 )
+	{
+		ConsumeInputHistory(Intents[0], EYSInputPhase::Pressed);
+	}
+
+	return false;
 }
 
 bool UYSInputStateMachineComponent::RouteIntent(const FGameplayTag& Tag, EYSInputPhase InputPhase, bool bBuffered)
