@@ -74,6 +74,9 @@ public :
 	virtual bool HandleInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) { return false; }
 	virtual bool HandleInputWindowClosed() { return false; }
 
+	/** 입력 창이 닫힌 뒤에도 입력을 받는 중인가. 행동 판정 ① 이 창 태그 없이도 이 노드에 묻는다. */
+	virtual bool IsInLateInput() const { return false; }
+
 	/** 이어하기용. 시작하지 않은 채 이 입력을 받으면 창을 기다리지 않고 경로를 본다. 경로가 없으면 멈춘다. */
 	bool ResolveInputNow(UYSAbilityPlaybackBase* InOwnerNode, const FGameplayTag& InInputTag, EYSInputPhase InInputPhase);
 	virtual bool AcceptsInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) const { return false; }
@@ -194,12 +197,17 @@ public :
 	virtual bool AcceptsInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) const override;
 	virtual FText GetOutputDisplayName(int32 OutputIndex) const override;
 	virtual bool IsRepeatable() const override { return true; }
+	virtual bool IsInLateInput() const override;
 
 protected :
 	virtual void OnStart() override;
 	virtual void OnStop() override;
 
 	void ReleaseKeptInput();
+	void StartLateInput();
+	bool ResolveLateInput();
+	bool IsInputWindowOpen() const;
+	float GetWorldTime() const;
 
 public :
 	// 비워두면 입력을 받지 않고, 입력 창이 닫힐 때 경로 조건만 본다 (InputHeld 로 도는 연사 루프).
@@ -213,8 +221,15 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Input", meta = (DisplayName = "입력 창이 닫힐 때 전환"))
 	bool bWaitInputWindowClose = false;
 
+	// 창이 입력 없이 닫힌 뒤 이 시간 안의 입력은 창을 기다리지 않고 바로 경로를 본다. 노드가 먼저 끝나면 거기까지.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Input", meta = (DisplayName = "창이 닫힌 뒤 받는 시간", ToolTip = "초. 0 이면 끔.", ClampMin = "0", EditCondition = "bWaitInputWindowClose"))
+	float LateInputTime = 0.f;
+
 private :
 	bool bInputReceived = false;
+
+	// 0 미만이면 늦은 입력 구간이 아니다.
+	float LateInputEndTime = -1.f;
 
 	TWeakObjectPtr<UYSInputStateMachineComponent> KeptInputOwner;
 };

@@ -6,10 +6,12 @@
 #include "GameplayAbilitySpecHandle.h"
 #include "Engine/TimerHandle.h"
 #include "GameplayTagContainer.h"
+#include "Templates/SubclassOf.h"
 #include "UObject/Object.h"
 #include "General/YSEnum.h"
 #include "YSActionJudge.generated.h"
 
+class AActor;
 class UGameplayAbility;
 class UYSAbilitySystemComponent;
 class UYSGameplayAbility;
@@ -51,6 +53,12 @@ public :
 	/** 이 의도 중 하나라도 묶인 어빌리티가 있는가. 발동 가능 여부는 보지 않는다. */
 	bool HasAbilityFor(const TArray<FGameplayTag>& Intents) const;
 
+	/** From 이 켜진 채로 To 의 시작 조건과 첫 노드 조건을 본다. 둘 다 통과해야 참. 아무것도 바꾸지 않는다. */
+	bool CanHandOff(const UYSGameplayAbility* From, TSubclassOf<UYSGameplayAbility> To, AActor* Target) const;
+
+	/** From 을 끊고 To 를 켠다. 켜진 어빌리티의 경로가 다른 어빌리티로 넘길 때 쓴다. */
+	bool HandOff(UYSGameplayAbility* From, TSubclassOf<UYSGameplayAbility> To);
+
 	/** ② 가 새 어빌리티를 켜려고 마지막으로 끊은 어빌리티. */
 	UGameplayAbility* GetLastCutAbility() const { return LastCutAbility.Get(); }
 
@@ -79,6 +87,7 @@ private :
 	UGameplayAbility* JudgeStart(const FGameplayTag& InputTag, const TArray<FGameplayTag>& Intents);
 
 	void CutAnimatingAbility();
+	void CutAbility(UGameplayAbility* Previous);
 	void LeaveResume(const FGameplayAbilitySpecHandle& Handle, UGameplayAbility* Ability, bool bWasCancelled);
 	const FResumePoint* FindResume(const FGameplayAbilitySpecHandle& Handle);
 

@@ -12,6 +12,7 @@
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Ability/MontageSelector/YSMontageSelector.h"
 #include "Ability/Task/YSAT_PlaySequence.h"
+#include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Combat/YSSwitchEntryForm.h"
@@ -274,6 +275,7 @@ void UYSPlaybackTask_PlaySequence::OnSequenceFinished()
 void UYSPlaybackTask_WaitInput::OnStart()
 {
 	bInputReceived = false;
+	LateInputEndTime = -1.f;
 }
 
 void UYSPlaybackTask_WaitEvent::OnStart()
@@ -314,25 +316,102 @@ bool UYSPlaybackTask_WaitInput::HandleInput(const FGameplayTag& InInputTag, EYSI
 		return false;
 	}
 
-	if ( bWaitInputWindowClose )
+	// 경로가 전부 실패하면 false — 노드가 다음 Task 에 기회를 준다.
+	if ( bWaitInputWindowClose == false )
 	{
-		bInputReceived = true;
-
-		// 경로 조건은 창이 닫힐 때 기록을 본다. 창 앞쪽에 받은 입력이 그 전에 만료되지 않게 붙잡는다.
-		const TSharedPtr<FYSPlaybackContext> Context = GetContext();
-		UYSInputStateMachineComponent* InputStateMachine = Context.IsValid() ? UYSInputStateMachineComponent::Get(Context->Instigator) : nullptr;
-
-		if ( IsValid(InputStateMachine) )
-		{
-			InputStateMachine->KeepInputHistory(InputTag, InputPhase, this);
-			KeptInputOwner = InputStateMachine;
-		}
-
-		return true;
+		return TryResolve();
 	}
 
-	// 경로가 전부 실패하면 false — 노드가 다음 Task 에 기회를 준다.
-	return TryResolve();
+	if ( IsInLateInput() )
+	{
+		return ResolveLateInput();
+	}
+
+	// 같은 노드의 다른 Task 가 늦은 입력 구간이라 창 밖에서 불렸다. 받아 두면 닫힘이 다시 오지 않아 입력이 사라진다.
+	if ( IsInputWindowOpen() == false )
+	{
+		return false;
+	}
+
+	// 한 창에서는 한 번만 받는다. 뒤 누름은 선입력으로 남아 다음 노드의 창이 쓴다.
+	if ( bInputReceived )
+	{
+		return false;
+	}
+
+	bInputReceived = true;
+
+	// 경로 조건은 창이 닫힐 때 기록을 본다. 창 앞쪽에 받은 입력이 그 전에 만료되지 않게 붙잡는다.
+	const TSharedPtr<FYSPlaybackContext> Context = GetContext();
+	UYSInputStateMachineComponent* InputStateMachine = Context.IsValid() ? UYSInputStateMachineComponent::Get(Context->Instigator) : nullptr;
+
+	if ( IsValid(InputStateMachine) )
+	{
+		InputStateMachine->KeepInputHistory(InputTag, InputPhase, this);
+		KeptInputOwner = InputStateMachine;
+	}
+
+	return true;
+}
+
+bool UYSPlaybackTask_WaitInput::IsInLateInput() const
+{
+	if ( LateInputEndTime < 0.f || IsInputWindowOpen() )
+	{
+		return false;
+	}
+
+	return GetWorldTime() <= LateInputEndTime;
+}
+
+void UYSPlaybackTask_WaitInput::StartLateInput()
+{
+	if ( LateInputTime <= 0.f )
+	{
+		return;
+	}
+
+	LateInputEndTime = GetWorldTime() + LateInputTime;
+	UE_LOG(LogYSJudge, Log, TEXT("[입력 창] t=%.3f 닫힘 입력 없음 늦은 입력 %.2f초까지"), GetWorldTime(), LateInputTime);
+}
+
+bool UYSPlaybackTask_WaitInput::ResolveLateInput()
+{
+	// 경로가 체인을 끝내면 어빌리티가 컨텍스트를 놓는다. 되돌릴 때까지 붙잡아 둔다.
+	const TSharedPtr<FYSPlaybackContext> Context = GetContext();
+
+	if ( Context.IsValid() == false )
+	{
+		return false;
+	}
+
+	// 누르는 순간 경로를 보므로 쥠 조건이 늘 참이 된다. 창이 닫힐 때 보는 평소 흐름과 맞추려고 짧게 누름으로 본다.
+	TGuardValue<bool> TapOnlyGuard(Context->bTapOnly, true);
+
+	const bool bResolved = TryResolve();
+	UE_LOG(LogYSJudge, Log, TEXT("[입력 창] t=%.3f 늦은 입력 경로=%s"), GetWorldTime(), bResolved ? TEXT("탐") : TEXT("못 탐"));
+	return bResolved;
+}
+
+bool UYSPlaybackTask_WaitInput::IsInputWindowOpen() const
+{
+	const TSharedPtr<FYSPlaybackContext> Context = GetContext();
+	const UYSAbilitySystemComponent* ASC = Context.IsValid() ? UYSAbilitySystemComponent::Get(Context->Instigator) : nullptr;
+
+	if ( IsValid(ASC) == false )
+	{
+		return false;
+	}
+
+	return ASC->GetExplicitTagCount(YSTags::AcceptAbilityInput) > 0;
+}
+
+float UYSPlaybackTask_WaitInput::GetWorldTime() const
+{
+	const UYSGameplayAbility* Ability = GetOwningAbility();
+	const UWorld* World = IsValid(Ability) ? Ability->GetWorld() : nullptr;
+
+	return IsValid(World) ? World->GetTimeSeconds() : 0.f;
 }
 
 bool UYSPlaybackTask_WaitInput::HandleInputWindowClosed()
@@ -344,6 +423,7 @@ bool UYSPlaybackTask_WaitInput::HandleInputWindowClosed()
 
 	if ( InputTag.IsValid() && bInputReceived == false )
 	{
+		StartLateInput();
 		return false;
 	}
 
@@ -359,6 +439,7 @@ bool UYSPlaybackTask_WaitInput::HandleInputWindowClosed()
 void UYSPlaybackTask_WaitInput::OnStop()
 {
 	ReleaseKeptInput();
+	LateInputEndTime = -1.f;
 }
 
 void UYSPlaybackTask_WaitInput::ReleaseKeptInput()

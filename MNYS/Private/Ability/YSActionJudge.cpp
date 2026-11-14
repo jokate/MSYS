@@ -54,11 +54,7 @@ bool UYSActionJudge::Judge(const FGameplayTag& InputTag, const TArray<FGameplayT
 UYSGameplayAbility* UYSActionJudge::JudgeActive(const FGameplayTag& Intent, EYSInputPhase InputPhase) const
 {
 	UYSAbilitySystemComponent* ASC = GetOwnerASC();
-
-	if ( ASC->GetExplicitTagCount(YSTags::AcceptAbilityInput) <= 0 )
-	{
-		return nullptr;
-	}
+	const bool bWindowOpen = ASC->GetExplicitTagCount(YSTags::AcceptAbilityInput) > 0;
 
 	for ( const FGameplayAbilitySpecHandle& AbilitySpecHandle : ASC->AbilitySpecHandles )
 	{
@@ -71,7 +67,20 @@ UYSGameplayAbility* UYSActionJudge::JudgeActive(const FGameplayTag& Intent, EYSI
 
 		UYSGameplayAbility* Ability = Cast<UYSGameplayAbility>(AbilitySpec->GetPrimaryInstance());
 
-		if ( IsValid(Ability) && Ability->IsActive() && Ability->TryTransition(Intent, InputPhase) )
+		if ( IsValid(Ability) == false || Ability->IsActive() == false )
+		{
+			continue;
+		}
+
+		// 창이 닫혀 있으면 늦은 입력 구간인 노드만 묻는다.
+		const UYSAbilityPlaybackBase* Playback = Ability->GetCurrentPlayback();
+
+		if ( bWindowOpen == false && ( IsValid(Playback) == false || Playback->IsInLateInput() == false ) )
+		{
+			continue;
+		}
+
+		if ( Ability->TryTransition(Intent, InputPhase) )
 		{
 			return Ability;
 		}
@@ -140,10 +149,95 @@ UGameplayAbility* UYSActionJudge::JudgeStart(const FGameplayTag& InputTag, const
 	return nullptr;
 }
 
-void UYSActionJudge::CutAnimatingAbility()
+bool UYSActionJudge::CanHandOff(const UYSGameplayAbility* From, TSubclassOf<UYSGameplayAbility> To, AActor* Target) const
 {
 	UYSAbilitySystemComponent* ASC = GetOwnerASC();
-	UGameplayAbility* Previous = ASC->GetAnimatingAbility();
+
+	if ( IsValid(ASC) == false || IsValid(From) == false || To == nullptr )
+	{
+		return false;
+	}
+
+	// 넘기기는 켜진 어빌리티의 경로에서만 일어난다. 이미 끝난 어빌리티에서 넘기면 끊을 것 없이 새로 켜는 것이 된다.
+	if ( From->IsActive() == false )
+	{
+		return false;
+	}
+
+	const FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromClass(To);
+
+	if ( AbilitySpec == nullptr || AbilitySpec->IsActive() )
+	{
+		return false;
+	}
+
+	// ② 의 공중 사용 제한과 같은 기준이다. 빠지면 공중에서 이미 쓴 어빌리티가 넘기기로 다시 켜진다.
+	const UYSCharacterMovementComponent* Movement = UYSCharacterMovementComponent::Get(ASC->GetOwner());
+	const bool bAirborne = IsValid(Movement) && Movement->IsFalling();
+
+	if ( bAirborne && ASC->AirUsedHandles.Contains(AbilitySpec->Handle) )
+	{
+		return false;
+	}
+
+	UYSGameplayAbility* Instance = Cast<UYSGameplayAbility>(AbilitySpec->GetPrimaryInstance());
+	const UYSGameplayAbility* Source = IsValid(Instance) ? Instance : Cast<UYSGameplayAbility>(AbilitySpec->Ability.Get());
+
+	if ( IsValid(Source) == false || Source->CanActivateAbility(AbilitySpec->Handle, ASC->AbilityActorInfo.Get()) == false )
+	{
+		return false;
+	}
+
+	// 첫 노드 조건이 어빌리티의 ASC 를 읽을 수 있게 인스턴스가 있으면 주인으로 넣는다.
+	const TSharedPtr<FYSPlaybackContext> Context = MakeShared<FYSPlaybackContext>();
+	Context->OwnerAbility = Instance;
+	Context->Instigator = ASC->GetAvatarActor();
+	Context->Target = Target;
+
+	return Source->CanStartPlayback(Context);
+}
+
+bool UYSActionJudge::HandOff(UYSGameplayAbility* From, TSubclassOf<UYSGameplayAbility> To)
+{
+	UYSAbilitySystemComponent* ASC = GetOwnerASC();
+
+	if ( IsValid(ASC) == false || IsValid(From) == false || To == nullptr )
+	{
+		return false;
+	}
+
+	const FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromClass(To);
+
+	if ( AbilitySpec == nullptr )
+	{
+		return false;
+	}
+
+	// 끊으면 스펙 목록이 바뀔 수 있어 핸들만 들고 간다.
+	const FGameplayAbilitySpecHandle Handle = AbilitySpec->Handle;
+
+	UE_LOG(LogYSJudge, Log, TEXT("[판정] t=%.3f 넘김 어빌리티=%s 노드=%d → %s"), GetNow(), *GetNameSafe(From->GetClass()), From->GetCurrentPlaybackIndex(), *GetNameSafe(To.Get()));
+
+	// ② 의 끊기와 같은 길이라 이어하기 기록도 같게 남는다. 남기지 않으려면 이 줄을 체인 끝으로 바꾼다.
+	CutAbility(From);
+
+	if ( ASC->TryActivateAbility(Handle) )
+	{
+		return true;
+	}
+
+	UE_LOG(LogYSJudge, Warning, TEXT("[판정] %s 로 넘기려고 끊었는데 발동하지 못했다."), *GetNameSafe(To.Get()));
+	return false;
+}
+
+void UYSActionJudge::CutAnimatingAbility()
+{
+	CutAbility(GetOwnerASC()->GetAnimatingAbility());
+}
+
+void UYSActionJudge::CutAbility(UGameplayAbility* Previous)
+{
+	UYSAbilitySystemComponent* ASC = GetOwnerASC();
 
 	if ( IsValid(Previous) == false || Previous->IsActive() == false )
 	{

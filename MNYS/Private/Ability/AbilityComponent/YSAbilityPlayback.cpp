@@ -167,6 +167,24 @@ void UYSAbilityPlaybackBase::HandleInputWindowClosed()
 	}
 }
 
+bool UYSAbilityPlaybackBase::IsInLateInput() const
+{
+	if ( CapturedContext.IsValid() == false )
+	{
+		return false;
+	}
+
+	for ( const UYSPlaybackTask* Task : Tasks )
+	{
+		if ( IsValid(Task) && Task->IsRunning() && Task->IsInLateInput() )
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 void UYSAbilityPlaybackBase::EndPlay()
 {
 	++PlaySerial;
@@ -254,6 +272,12 @@ bool UYSAbilityPlaybackBase::TryResolveRoutes(const TArray<FYSPlaybackRoute>& Ro
 			continue;
 		}
 
+		// 행동이 할 수 없는 경로(넘길 어빌리티가 시작 못 함)는 건너뛰어 다음 경로로 간다. 지금 어빌리티는 끊기지 않는다.
+		if ( AreActionsReady(Route.Actions, CapturedContext) == false )
+		{
+			continue;
+		}
+
 		// 전환이 확정된 시점에만 부른다 — 여기서 입력이 소비된다.
 		ConsumeConditions(Route.Conditions);
 
@@ -304,13 +328,26 @@ bool UYSAbilityPlaybackBase::CanStartWith(const TSharedPtr<FYSPlaybackContext>& 
 
 	for ( const FYSPlaybackRoute& Route : Branch->OutputRoutes[0].Routes )
 	{
-		if ( AreConditionsSatisfied(Route.Conditions, Context) )
+		if ( AreConditionsSatisfied(Route.Conditions, Context) && AreActionsReady(Route.Actions, Context) )
 		{
 			return true;
 		}
 	}
 
 	return false;
+}
+
+bool UYSAbilityPlaybackBase::AreActionsReady(const TArray<TObjectPtr<UYSPlaybackAction>>& Actions, const TSharedPtr<FYSPlaybackContext>& Context)
+{
+	for ( const UYSPlaybackAction* Action : Actions )
+	{
+		if ( IsValid(Action) && Action->CanExecute(Context) == false )
+		{
+			return false;
+		}
+	}
+
+	return true;
 }
 
 bool UYSAbilityPlaybackBase::AreConditionsSatisfied(const TArray<FInstancedStruct>& Conditions, const TSharedPtr<FYSPlaybackContext>& Context)

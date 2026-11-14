@@ -106,7 +106,8 @@ void UYSCameraManageComponent::HandleSwitchWindowOpened(EYSSwitchTrigger Trigger
 		Targets.Add(Target);
 	}
 
-	UYSBlueprintFunctionLibrary::PlayImpact(Instigator, Targets, Grade);
+	// 타겟 바꿈은 맞은 점이 없어 셰이크가 화면 전체다.
+	UYSBlueprintFunctionLibrary::PlayImpact(Instigator, Targets, Grade, TOptional<FVector>());
 }
 
 void UYSCameraManageComponent::HandleLockOnChanged(AActor* LockedTarget)

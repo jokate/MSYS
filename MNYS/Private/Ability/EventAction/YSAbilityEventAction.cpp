@@ -99,7 +99,7 @@ bool UYSAbilityEventAction_HitContextTarget::Execute_Implementation(UYSGameplayA
 
 	TArray<AActor*> HitActors;
 	HitActors.Add(Target);
-	UYSBlueprintFunctionLibrary::PlayHitImpact(Instigator, HitActors, Payload->DamageRow);
+	UYSBlueprintFunctionLibrary::PlayHitImpact(Instigator, HitActors, Payload->DamageRow, HitLocation);
 
 	TArray<FHitResult> HitResults;
 	HitResults.Add(HitResult);

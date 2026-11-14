@@ -5,6 +5,7 @@
 #include "YSAbilitySystemComponent.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Framework/YSGameModeBase.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "General/YSDefine.h"
@@ -24,7 +25,10 @@ AYSCharacterBase::AYSCharacterBase(const FObjectInitializer& ObjectInitializer)
 	{
 		WeaponMeshComponent->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, TEXT("Weapon"));
 	}
-	
+
+	// 붙어 선 캐릭터가 카메라 팔 탐침을 막으면 팔이 0 이 되어 화면이 몸으로 덮인다. 카메라는 벽 · 지형만 당긴다.
+	GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 }
 
 void AYSCharacterBase::BeginPlay()

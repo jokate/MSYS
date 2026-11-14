@@ -213,6 +213,9 @@ public:
 	const TSharedPtr<FYSAbilityHitContext>& GetHitContext() const { return HitContext; }
 	const TSharedPtr<FYSPlaybackContext>& GetAbilityPlaybackContext() const { return PlaybackContext; }
 
+	/** 그래프 첫 노드가 이 컨텍스트로 시작할 수 있는가. 그래프가 없으면 거짓. */
+	bool CanStartPlayback(const TSharedPtr<FYSPlaybackContext>& Context) const;
+
 	/** 이 어빌리티의 피해 · 그로기 피해에 곱하는 배율. 확정 히트 · 트레이스가 피해 함수에 넘긴다. */
 	virtual float GetEffectScale() const { return 1.f; }
 
@@ -230,9 +233,6 @@ protected:
 	void OnMontageInterrupted();
 	
 	virtual void SetupPlayBack(const FGameplayEventData* TriggerEventData);
-
-	/** 그래프 첫 노드가 이 컨텍스트로 시작할 수 있는가. 그래프가 없으면 거짓. */
-	bool CanStartPlayback(const TSharedPtr<FYSPlaybackContext>& Context) const;
 
 	const FYSSkillInfo* GetSkillInfo() const;
 

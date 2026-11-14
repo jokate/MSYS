@@ -11,7 +11,6 @@ class UYSCameraManageComponent;
 class UYSCombatTargetComponent;
 class UYSCombatHUDComponent;
 class UYSInteractableComponent;
-class UYSTargetingComponent;
 class UInputMappingContext;
 class UInputAction;
 UCLASS()

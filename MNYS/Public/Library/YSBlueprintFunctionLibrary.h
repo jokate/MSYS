@@ -41,10 +41,10 @@ public :
 	static void SpawnEffects(UObject* WorldContextObject, const FName& DamageRow, const FVector& Location, const FRotator& Rotation);
 
 	/** 공격 1회의 임팩트(시간 · 셰이크 · 줌)를 건다. 맞은 대상 수와 상관없이 한 번이라 대상 루프 밖에서 부른다. 등급은 피해 행의 임팩트 칸이고 None 이면 아무것도 하지 않는다. */
-	static void PlayHitImpact(AActor* Instigator, const TArray<AActor*>& Targets, const FName& DamageRow);
+	static void PlayHitImpact(AActor* Instigator, const TArray<AActor*>& Targets, const FName& DamageRow, const FVector& HitPoint);
 
-	/** 등급을 직접 줄 때(스위치 창 열림). 행 조회와 채널 재생은 PlayHitImpact 와 같다. */
-	static void PlayImpact(AActor* Instigator, const TArray<AActor*>& Targets, EYSImpactGrade Grade);
+	/** 등급을 직접 줄 때(스위치 창 열림). 맞은 점이 없으면 셰이크는 반경과 상관없이 화면 전체다. */
+	static void PlayImpact(AActor* Instigator, const TArray<AActor*>& Targets, EYSImpactGrade Grade, const TOptional<FVector>& HitPoint);
 	
 	/** 풀에서 꺼내거나 새로 스폰한다. 어느 쪽이든 FinishSpawning 까지 끝난 액터가 나온다. */
 	static AActor* AcquirePooledActor(UWorld* World, TSubclassOf<AActor> ActorClass, const FTransform& SpawnTransform);

@@ -201,7 +201,7 @@ void UYSBlueprintFunctionLibrary::SpawnEffects(UObject* WorldContextObject, cons
 	UNiagaraFunctionLibrary::SpawnSystemAtLocation(WorldContextObject, DamageInfo->HitEffect, Location, Rotation);
 }
 
-void UYSBlueprintFunctionLibrary::PlayHitImpact(AActor* Instigator, const TArray<AActor*>& Targets, const FName& DamageRow)
+void UYSBlueprintFunctionLibrary::PlayHitImpact(AActor* Instigator, const TArray<AActor*>& Targets, const FName& DamageRow, const FVector& HitPoint)
 {
 	const FYSDamageInfo* DamageInfo = UYSDeveloperSettings::GetDamageInfo(DamageRow);
 
@@ -210,16 +210,60 @@ void UYSBlueprintFunctionLibrary::PlayHitImpact(AActor* Instigator, const TArray
 		return;
 	}
 
-	PlayImpact(Instigator, Targets, DamageInfo->Impact);
+	PlayImpact(Instigator, Targets, DamageInfo->Impact, HitPoint);
 }
 
-void UYSBlueprintFunctionLibrary::PlayImpact(AActor* Instigator, const TArray<AActor*>& Targets, EYSImpactGrade Grade)
+namespace
+{
+	// APlayerCameraManager::CalcRadialShakeScale 과 같은 식(감쇠 지수 1)이다. 엔진 함수는 protected 이고 셰이크 배율을 받지 않는다.
+	float CalcHitPointShakeScale(const FVector& CameraLocation, const FVector& HitPoint, float InnerRadius, float OuterRadius)
+	{
+		const float Distance = FVector::Dist(CameraLocation, HitPoint);
+
+		if ( InnerRadius >= OuterRadius )
+		{
+			return Distance < InnerRadius ? 1.f : 0.f;
+		}
+
+		return 1.f - FMath::Clamp((Distance - InnerRadius) / (OuterRadius - InnerRadius), 0.f, 1.f);
+	}
+
+	// 건 세기를 돌려준다. 0 이면 걸지 않았다.
+	float StartImpactShake(APlayerCameraManager* CameraManager, const FYSImpactProfile& Profile, const TOptional<FVector>& HitPoint)
+	{
+		if ( IsValid(CameraManager) == false || IsValid(Profile.ShakeClass) == false )
+		{
+			return 0.f;
+		}
+
+		if ( Profile.ShakeOuterRadius <= 0.f || HitPoint.IsSet() == false )
+		{
+			CameraManager->StartCameraShake(Profile.ShakeClass, Profile.ShakeScale);
+			return Profile.ShakeScale;
+		}
+
+		const FVector CameraLocation = CameraManager->GetCameraLocation();
+		const float Scale = Profile.ShakeScale * CalcHitPointShakeScale(CameraLocation, HitPoint.GetValue(), Profile.ShakeInnerRadius, Profile.ShakeOuterRadius);
+
+		if ( Scale <= 0.f )
+		{
+			return 0.f;
+		}
+
+		CameraManager->StartCameraShake(Profile.ShakeClass, Scale, ECameraShakePlaySpace::UserDefined, (HitPoint.GetValue() - CameraLocation).Rotation());
+		return Scale;
+	}
+}
+
+void UYSBlueprintFunctionLibrary::PlayImpact(AActor* Instigator, const TArray<AActor*>& Targets, EYSImpactGrade Grade, const TOptional<FVector>& HitPoint)
 {
 	UWorld* World = IsValid(Instigator) ? Instigator->GetWorld() : nullptr;
 	const FYSImpactProfile* Profile = GetDefault<UYSDeveloperSettings>()->GetImpactProfile(Grade);
+	const FString HitPointText = HitPoint.IsSet() ? HitPoint->ToCompactString() : FString(TEXT("없음"));
 
 	if ( World == nullptr || Profile == nullptr )
 	{
+		UE_LOG(LogTemp, Log, TEXT("[Impact] 등급=%s 임팩트 행 없음 — 정지 0초 · 셰이크 없음 맞은점=%s"), *UEnum::GetValueAsString(Grade), *HitPointText);
 		return;
 	}
 
@@ -232,23 +276,21 @@ void UYSBlueprintFunctionLibrary::PlayImpact(AActor* Instigator, const TArray<AA
 	}
 
 	APlayerController* PC = World->GetFirstPlayerController();
+	APlayerCameraManager* CameraManager = IsValid(PC) ? PC->PlayerCameraManager.Get() : nullptr;
+	const float ShakeScale = StartImpactShake(CameraManager, *Profile, HitPoint);
 
-	if ( IsValid(PC) == false )
+	UE_LOG(LogTemp, Log, TEXT("[Impact] t=%.3f 등급=%s 정지=%.3f초 시간배율=%.2f 셰이크=%s 세기=%.2f 밖반경=%.0f 맞은점=%s"),
+		World->GetTimeSeconds(), *UEnum::GetValueAsString(Grade), Profile->TimeDuration, Profile->TimeDilation,
+		*GetNameSafe(Profile->ShakeClass), ShakeScale, Profile->ShakeOuterRadius, *HitPointText);
+
+	if ( IsValid(PC) == false || Profile->ZoomDuration <= 0.f )
 	{
 		return;
 	}
 
-	if ( IsValid(Profile->ShakeClass) && IsValid(PC->PlayerCameraManager) )
+	if ( UYSCameraManageComponent* CameraManage = UYSCameraManageComponent::Get(PC->GetPawn()) )
 	{
-		PC->PlayerCameraManager->StartCameraShake(Profile->ShakeClass, Profile->ShakeScale);
-	}
-
-	if ( Profile->ZoomDuration > 0.f )
-	{
-		if ( UYSCameraManageComponent* CameraManage = UYSCameraManageComponent::Get(PC->GetPawn()) )
-		{
-			CameraManage->PlayImpactZoom(*Profile);
-		}
+		CameraManage->PlayImpactZoom(*Profile);
 	}
 }
 

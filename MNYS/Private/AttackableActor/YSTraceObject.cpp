@@ -267,13 +267,15 @@ void UYSTraceObject::_ProcessValidHit(const TArray<FHitResult>& InProcessedHits)
 	if ( ValidHits.Num() > 0 )
 	{
 		TArray<AActor*> HitActors;
+		FVector HitPointSum = FVector::ZeroVector;
 
 		for ( const FHitResult& ValidHit : ValidHits )
 		{
 			HitActors.AddUnique(ValidHit.GetActor());
+			HitPointSum += ValidHit.ImpactPoint;
 		}
 
-		UYSBlueprintFunctionLibrary::PlayHitImpact(Instigator, HitActors, TraceConfig.DamageRow);
+		UYSBlueprintFunctionLibrary::PlayHitImpact(Instigator, HitActors, TraceConfig.DamageRow, HitPointSum / ValidHits.Num());
 	}
 
 	// 끝 방송은 '맞혔다' 뒤에. 먼저 하면 태스크가 EndTask 돼 마지막 타격이 어빌리티에 닿지 못한다.

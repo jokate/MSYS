@@ -80,10 +80,12 @@ void FYSSwitchEntryForm::ApplyToTargets(AActor* Instigator, const TArray<AActor*
 
 	const UGameInstance* GameInstance = Instigator->GetGameInstance();
 	const UYSSquadSubsystem* Squad = GameInstance ? GameInstance->GetSubsystem<UYSSquadSubsystem>() : nullptr;
+	FVector HitLocationSum = FVector::ZeroVector;
 
 	for ( AActor* Target : Targets )
 	{
 		const FVector HitLocation = Target->GetActorLocation();
+		HitLocationSum += HitLocation;
 		const FVector HitDirection = (HitLocation - Instigator->GetActorLocation()).GetSafeNormal2D();
 
 		if ( DamageRow.IsNone() == false )
@@ -116,7 +118,7 @@ void FYSSwitchEntryForm::ApplyToTargets(AActor* Instigator, const TArray<AActor*
 	// 피해 행의 임팩트 칸이 등급이다. 맞은 대상 수와 상관없이 진입기 1회에 한 번.
 	if ( Targets.Num() > 0 && DamageRow.IsNone() == false )
 	{
-		UYSBlueprintFunctionLibrary::PlayHitImpact(Instigator, Targets, DamageRow);
+		UYSBlueprintFunctionLibrary::PlayHitImpact(Instigator, Targets, DamageRow, HitLocationSum / Targets.Num());
 	}
 }
 

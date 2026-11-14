@@ -356,6 +356,13 @@ struct FYSImpactProfile
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Impact | Shake", meta = (DisplayName = "셰이크 배율", ClampMin = "0"))
 	float ShakeScale = 1.f;
 
+	// 엔진 월드 셰이크와 같은 뜻이다 — 카메라가 맞은 점에서 멀수록 약해지고, 흔들림 방향이 맞은 점을 향한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Impact | Shake", meta = (DisplayName = "셰이크 밖 반경 (cm, 0 = 화면 전체)", ClampMin = "0"))
+	float ShakeOuterRadius = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Impact | Shake", meta = (DisplayName = "셰이크 안 반경 (cm, 안쪽은 최대 세기)", ClampMin = "0", EditCondition = "ShakeOuterRadius > 0", EditConditionHides))
+	float ShakeInnerRadius = 0.f;
+
 	// 0 이면 줌 없음. 줌은 임팩트 우선순위로 카메라 모드 스택에 얹혔다가 이 시간 뒤 빠진다. 아래 거리 · 높이 · 화각은 줌 순간 카메라에 대한 증감이다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Impact | Zoom", meta = (DisplayName = "줌 유지 (초)", ClampMin = "0"))
 	float ZoomDuration = 0.f;

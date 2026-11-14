@@ -37,6 +37,7 @@ public :
 
 	bool HandleInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase);
 	void HandleInputWindowClosed();
+	bool IsInLateInput() const;
 	void OnHit(const TArray<FHitResult>& HitResults);
 	void HandleContextTagChanged();
 
@@ -96,6 +97,7 @@ public :
 
 protected :
 	static bool AreConditionsSatisfied(const TArray<FInstancedStruct>& Conditions, const TSharedPtr<FYSPlaybackContext>& Context);
+	static bool AreActionsReady(const TArray<TObjectPtr<UYSPlaybackAction>>& Actions, const TSharedPtr<FYSPlaybackContext>& Context);
 	void ConsumeConditions(const TArray<FInstancedStruct>& Conditions) const;
 
 protected :
