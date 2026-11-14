@@ -74,7 +74,7 @@ namespace YSPlaybackMachineTest
 		}
 
 		/** 묶음 노드 자체에 입력 대기 태스크를 달고 경로를 단다. */
-		void AddGroupInputRoute(int32 Group, int32 To)
+		void AddGroupInputRoute(int32 Group, int32 To, const FGameplayTag& RequiredContextTag = FGameplayTag())
 		{
 			UYSAbilityPlaybackBase* Node = Nodes[Group];
 
@@ -86,7 +86,13 @@ namespace YSPlaybackMachineTest
 				Node->Tasks.Add(WaitInput);
 			}
 
-			Node->Tasks[0]->AddRoute(0, MakeRoute(To, FGameplayTag()));
+			Node->Tasks[0]->AddRoute(0, MakeRoute(To, RequiredContextTag));
+		}
+
+		/** 노드의 입력 대기가 창이 닫힐 때 경로를 보게 한다. */
+		void WaitWindowClose(int32 Index)
+		{
+			CastChecked<UYSPlaybackTask_WaitInput>(Nodes[Index]->Tasks[0])->bWaitInputWindowClose = true;
 		}
 
 		void AddEntry(int32 Group, int32 Child, const FGameplayTag& RequiredContextTag = FGameplayTag())
@@ -249,18 +255,47 @@ bool FYSPlaybackMachineRouteOrderTest::RunTest(const FString& Parameters)
 	const int32 LeafTarget = Host.AddLeaf(TEXT("잎목적지"), INDEX_NONE);
 	const int32 GroupTarget = Host.AddLeaf(TEXT("묶음목적지"), INDEX_NONE);
 	Host.AddEntry(G, A);
-	Host.AddRoute(A, LeafTarget, YSTags::BlockInput);
-	Host.AddGroupInputRoute(G, GroupTarget);
+	Host.AddRoute(A, LeafTarget);
+	Host.AddGroupInputRoute(G, GroupTarget, YSTags::BlockInput);
 
 	Host.Context->ContextTags.AddTag(YSTags::BlockInput);
 	Host.Machine.Transition(G);
 	TestTrue(TEXT("입력"), Host.Input());
-	TestEqual(TEXT("잎 경로가 먼저"), Host.DescribeChain(), FString(TEXT("잎목적지")));
+	TestEqual(TEXT("묶음 경로가 먼저"), Host.DescribeChain(), FString(TEXT("묶음목적지")));
 
 	Host.Context->ContextTags.RemoveTag(YSTags::BlockInput);
 	Host.Machine.Transition(G);
 	TestTrue(TEXT("입력"), Host.Input());
-	TestEqual(TEXT("잎이 못 받으면 묶음 경로"), Host.DescribeChain(), FString(TEXT("묶음목적지")));
+	TestEqual(TEXT("묶음이 못 타면 잎 경로"), Host.DescribeChain(), FString(TEXT("잎목적지")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYSPlaybackMachineWindowOrderTest, "MNYS.Playback.Machine.WindowOrder", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FYSPlaybackMachineWindowOrderTest::RunTest(const FString& Parameters)
+{
+	FTestHost Host;
+	const int32 G = Host.AddGroup(TEXT("G"), INDEX_NONE);
+	const int32 A = Host.AddLeaf(TEXT("A"), G);
+	const int32 LeafTarget = Host.AddLeaf(TEXT("잎목적지"), INDEX_NONE);
+	const int32 GroupTarget = Host.AddLeaf(TEXT("묶음목적지"), INDEX_NONE);
+	Host.AddEntry(G, A);
+	Host.AddRoute(A, LeafTarget);
+	Host.AddGroupInputRoute(G, GroupTarget, YSTags::BlockInput);
+	Host.WaitWindowClose(A);
+	Host.WaitWindowClose(G);
+
+	Host.Context->ContextTags.AddTag(YSTags::BlockInput);
+	Host.Machine.Transition(G);
+	TestTrue(TEXT("입력은 기록만"), Host.Input());
+	TestEqual(TEXT("창이 열린 동안 그대로"), Host.DescribeChain(), FString(TEXT("G/A")));
+	Host.Machine.HandleInputWindowClosed();
+	TestEqual(TEXT("닫힐 때 묶음 경로가 먼저"), Host.DescribeChain(), FString(TEXT("묶음목적지")));
+
+	Host.Context->ContextTags.RemoveTag(YSTags::BlockInput);
+	Host.Machine.Transition(G);
+	TestTrue(TEXT("입력은 기록만"), Host.Input());
+	Host.Machine.HandleInputWindowClosed();
+	TestEqual(TEXT("묶음이 못 타면 잎도 같은 입력으로 탄다"), Host.DescribeChain(), FString(TEXT("잎목적지")));
 	return true;
 }
 

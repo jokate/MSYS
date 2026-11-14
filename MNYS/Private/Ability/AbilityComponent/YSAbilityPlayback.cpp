@@ -51,72 +51,6 @@ void UYSAbilityPlaybackBase::Play(const TSharedPtr<FYSPlaybackContext>& Context)
 	}
 }
 
-bool UYSAbilityPlaybackBase::Resume(const TSharedPtr<FYSPlaybackContext>& Context, const FGameplayTag& InputTag, EYSInputPhase InputPhase)
-{
-	if ( Context.IsValid() == false )
-	{
-		return false;
-	}
-
-	CapturedContext = Context;
-	const int32 Serial = ++PlaySerial;
-	bDidWork = false;
-
-	{
-		// 경로가 체인을 끝내면 어빌리티가 컨텍스트를 놓는다. 되돌릴 때까지 붙잡아 둔다.
-		const TSharedPtr<FYSPlaybackContext> KeptContext = Context;
-		TGuardValue<bool> TapOnlyGuard(KeptContext->bTapOnly, true);
-
-		for ( UYSPlaybackTask* Task : Tasks )
-		{
-			if ( IsValid(Task) && Task->ResolveInputNow(this, InputTag, InputPhase) && PlaySerial != Serial )
-			{
-				return true;
-			}
-		}
-	}
-
-	// 유지 경로로 남으면 몽타주 없는 노드가 켜진 채 멈춘다. 갈 경로 없음과 같게 본다.
-	EndPlay();
-	return false;
-}
-
-bool UYSAbilityPlaybackBase::HasResumeRoute(const FGameplayTag& InputTag, EYSInputPhase InputPhase, FGameplayTagContainer* OutWaitedInputs) const
-{
-	bool bHasRoute = false;
-
-	for ( const UYSPlaybackTask* Task : Tasks )
-	{
-		if ( IsValid(Task) == false )
-		{
-			continue;
-		}
-
-		const UYSPlaybackTask_WaitInput* WaitInput = Cast<UYSPlaybackTask_WaitInput>(Task);
-
-		if ( OutWaitedInputs != nullptr && IsValid(WaitInput) && WaitInput->InputTag.IsValid() )
-		{
-			OutWaitedInputs->AddTag(WaitInput->InputTag);
-		}
-
-		if ( Task->AcceptsInput(InputTag, InputPhase) == false || Task->OutputRoutes.IsValidIndex(0) == false )
-		{
-			continue;
-		}
-
-		// Resume 는 첫 출력의 경로만 본다. 유지 경로는 갈 경로 없음으로 끝난다.
-		for ( const FYSPlaybackRoute& Route : Task->OutputRoutes[0].Routes )
-		{
-			if ( Route.Target != EYSRouteTarget::Stay )
-			{
-				bHasRoute = true;
-			}
-		}
-	}
-
-	return bHasRoute;
-}
-
 void UYSAbilityPlaybackBase::ReleaseMotionWarp()
 {
 	// 모션 워프는 몽타주 재생 Task 가 걸었다. 건 쪽이 푼다.
@@ -136,9 +70,22 @@ bool UYSAbilityPlaybackBase::HandleInput(const FGameplayTag& InputTag, EYSInputP
 		return false;
 	}
 
+	// 늦은 입력 구간이면 창이 닫혀 있다. 그 구간을 연 태스크만 받는다.
+	const bool bLateInput = IsInLateInput();
+
 	for ( UYSPlaybackTask* Task : Tasks )
 	{
-		if ( IsValid(Task) && Task->IsRunning() && Task->HandleInput(InputTag, InputPhase) )
+		if ( IsValid(Task) == false || Task->IsRunning() == false )
+		{
+			continue;
+		}
+
+		if ( bLateInput && Task->IsInLateInput() == false )
+		{
+			continue;
+		}
+
+		if ( Task->HandleInput(InputTag, InputPhase) )
 		{
 			return true;
 		}

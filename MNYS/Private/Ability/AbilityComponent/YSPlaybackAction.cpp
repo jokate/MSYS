@@ -6,25 +6,9 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "YSAbilitySystemComponent.h"
-#include "Ability/YSActionJudge.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/Payload/YSAbilityTriggerPayload.h"
 #include "Character/Components/YSCombatTargetComponent.h"
-
-namespace
-{
-	UYSActionJudge* FindActionJudge(const TSharedPtr<FYSPlaybackContext>& Context)
-	{
-		if ( Context.IsValid() == false || IsValid(Context->OwnerAbility) == false )
-		{
-			return nullptr;
-		}
-
-		UYSAbilitySystemComponent* ASC = Cast<UYSAbilitySystemComponent>(Context->OwnerAbility->GetAbilitySystemComponentFromActorInfo());
-
-		return IsValid(ASC) ? ASC->GetActionJudge() : nullptr;
-	}
-}
 
 void UYSPlaybackAction_SendGameplayEvent::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const
 {
@@ -114,28 +98,4 @@ void UYSPlaybackAction_ReleaseBuff::Execute(const TSharedPtr<FYSPlaybackContext>
 	{
 		ASC->RemoveActiveEffectsWithTags(BuffTags);
 	}
-}
-
-bool UYSPlaybackAction_HandOffAbility::CanExecute(const TSharedPtr<FYSPlaybackContext>& Context) const
-{
-	const UYSActionJudge* Judge = FindActionJudge(Context);
-
-	if ( IsValid(Judge) == false )
-	{
-		return false;
-	}
-
-	return Judge->CanHandOff(Context->OwnerAbility, AbilityClass, Context->Target);
-}
-
-void UYSPlaybackAction_HandOffAbility::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const
-{
-	UYSActionJudge* Judge = FindActionJudge(Context);
-
-	if ( IsValid(Judge) == false )
-	{
-		return;
-	}
-
-	Judge->HandOff(Context->OwnerAbility, AbilityClass);
 }

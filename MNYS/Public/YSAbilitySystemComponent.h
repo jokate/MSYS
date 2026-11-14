@@ -55,8 +55,6 @@ public:
 
 	UYSActionJudge* GetActionJudge();
 
-	virtual void NotifyAbilityActivated(const FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability) override;
-
 	/** 태그 계층을 보지 않은 수. Block.Input 이 Block.Input.Action 을 세지 않게 한다. */
 	int32 GetExplicitTagCount(const FGameplayTag& Tag) const { return GameplayTagCountContainer.GetExplicitTagCount(Tag); }
 

@@ -265,10 +265,6 @@ public :
 	// 0 이면 끔.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Input", meta = (DisplayName = "선입력 유지 (초)", ClampMin = "0"))
 	float InputBufferTime = 0.33f;
-
-	// 어빌리티의 '끊기면 돌아옴' 유예가 0 이하일 때 쓴다. 켜진 어빌리티가 하나도 없게 된 뒤부터 센다.
-	UPROPERTY(EditAnywhere, Config, Category = "YS | Input", meta = (DisplayName = "이어하기 유예 기본값 (초)", ClampMin = "0"))
-	float ResumeGraceTime = 0.5f;
 #pragma endregion
 
 #pragma region Sequence

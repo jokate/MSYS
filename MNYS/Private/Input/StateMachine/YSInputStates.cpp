@@ -53,7 +53,7 @@ bool UYSInputStates::ProcessInput(const FGameplayTag& InputGameplayTag, EYSInput
 	// 히스토리는 세부 태그로만 남긴다. FYSPlaybackCondition_Input 이 정확 비교라 후보를 다 넣으면 어느 것을 조건에 써야 할지 모호하다.
 	InputStateMachineComponent->RecordInputHistory(Candidates[0], InputPhase);
 
-	bool bHandled = ASC->GetActionJudge()->Judge(InputGameplayTag, Candidates, InputPhase, bBuffered);
+	bool bHandled = ASC->GetActionJudge()->Judge(Candidates, InputPhase, bBuffered);
 
 	// 창이 못 받은 입력은 창 아래 상태가 평소대로 해석한다 (스위치 창 안 공격은 늘 무언가 나간다).
 	if ( bHandled == false && WindowRule != nullptr && WindowRule->UnhandledFallThroughInputs.Contains(InputGameplayTag) )

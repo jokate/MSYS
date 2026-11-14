@@ -35,7 +35,8 @@ public :
  * 플레이백 계층 상태 기계. 평면 노드 배열 위에서 부모 번호로 계층을 본다.
  * 활성 사슬은 바깥 묶음부터 잎까지다. 잎이 지금 노드다.
  * 전이는 공통 조상 아래를 잎→부모로 끝내고 부모→목적지로 켠다. 목적지가 묶음이면 진입 경로로 자식을 고른다.
- * 이벤트는 잎 → 안쪽 묶음 → 바깥 묶음 순서로 받는다.
+ * 입력과 창 닫힘은 바깥 묶음 → 안쪽 묶음 → 잎 순서로 받는다. 묶음의 경로가 안쪽 경로보다 먼저다.
+ * 그 밖의 이벤트(적중 · 문맥 태그)는 잎부터 받는다.
  */
 struct MNYS_API FYSPlaybackMachine
 {
@@ -56,9 +57,6 @@ public :
 
 	/** 활성 사슬을 잎부터 모두 끝낸다. 모션 워프도 푼다. 전이 도중에 불려도 된다. */
 	void Stop();
-
-	/** 이어하기. 이 잎을 Play 없이 지금 노드로 두고 이 입력으로 경로를 본다. 조상은 켜지 않은 것으로 둔다. */
-	bool Resume(int32 Index, const FGameplayTag& InputTag, EYSInputPhase InputPhase);
 
 	bool HandleInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase);
 	void HandleInputWindowClosed();

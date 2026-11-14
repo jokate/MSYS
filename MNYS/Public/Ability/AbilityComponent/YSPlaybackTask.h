@@ -77,8 +77,6 @@ public :
 	/** 입력 창이 닫힌 뒤에도 입력을 받는 중인가. 행동 판정 ① 이 창 태그 없이도 이 노드에 묻는다. */
 	virtual bool IsInLateInput() const { return false; }
 
-	/** 이어하기용. 시작하지 않은 채 이 입력을 받으면 창을 기다리지 않고 경로를 본다. 경로가 없으면 멈춘다. */
-	bool ResolveInputNow(UYSAbilityPlaybackBase* InOwnerNode, const FGameplayTag& InInputTag, EYSInputPhase InInputPhase);
 	virtual bool AcceptsInput(const FGameplayTag& InInputTag, EYSInputPhase InInputPhase) const { return false; }
 	virtual void HandleHit(const TArray<FHitResult>& HitResults) {}
 	virtual void HandleContextTagChanged() {}

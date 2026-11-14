@@ -153,20 +153,6 @@ public :
 	TArray<TObjectPtr<UYSAbilityEventAction>> EventActions;
 };
 
-/** 행동 판정이 이 어빌리티를 끊을 때 자리를 남길지. 남긴 자리는 같은 어빌리티를 다시 쓸 때 이어 간다. */
-USTRUCT(BlueprintType)
-struct FYSResumeRule
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditDefaultsOnly, meta = (DisplayName = "돌아옴"))
-	bool bResume = false;
-
-	/** 0 이하면 YS Developer Settings 의 기본값. */
-	UPROPERTY(EditDefaultsOnly, meta = (DisplayName = "유예 (초)", EditCondition = "bResume"))
-	float GraceTime = 0.f;
-};
-
 UCLASS()
 class MNYS_API UYSGameplayAbility : public UGameplayAbility, public FYSPlaybackHost
 {
@@ -201,9 +187,6 @@ public:
 
 	void ActivePlayback(int32 Index);
 
-	/** 이어하기 입구. 이 노드를 몽타주 없이 켜고 이 입력으로 경로를 본다. 다음 노드로 갔으면 true, 아니면 아무것도 켜지 않고 false. */
-	bool ResumePlayback(int32 Index, const FGameplayTag& InputTag, EYSInputPhase InputPhase);
-
 	/** 지금 잎 노드. 묶음 안이면 가장 안쪽 노드다. */
 	UYSAbilityPlaybackBase* GetCurrentPlayback() const { return PlaybackMachine.GetCurrent(); }
 	int32 GetCurrentPlaybackIndex() const { return PlaybackMachine.GetCurrentIndex(); }
@@ -211,9 +194,6 @@ public:
 	/** 입력 · 히트 · 창 닫힘 · 컨텍스트 태그는 여기로 넣는다. 잎부터 바깥 묶음까지 차례로 받는다. */
 	FYSPlaybackMachine& GetPlaybackMachine() { return PlaybackMachine; }
 
-	// 지금 몽타주의 판정 구간(판정 시작 이벤트 노티파이)이 아직 안 끝났다. 이어하기가 끊긴 타를 다시 낼지 다음 타로 갈지 이것으로 정한다.
-	bool IsBeforeHitEnd() const;
-	bool HasCommitted() const { return bHasCommitted; }
 
 	const TSharedPtr<FYSAbilityHitContext>& GetHitContext() const { return HitContext; }
 	const TSharedPtr<FYSPlaybackContext>& GetAbilityPlaybackContext() const { return PlaybackContext; }
@@ -274,12 +254,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Event Actions", meta = (Categories = "Event"))
 	TMap<FGameplayTag, FYSEventPayload> EventActionMap;
 
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Resume", meta = (DisplayName = "끊기면 돌아옴"))
-	FYSResumeRule ResumeRule;
-
-	/** 판정 밖 이벤트 발동을 포함해 어떤 길로든 켜지면 남은 이어하기를 모두 지운다. */
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Resume", meta = (DisplayName = "이어하기 지움"))
-	bool bClearResumes = false;
 	
 protected :
 	/** 재생할 노드의 출처. */

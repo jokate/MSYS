@@ -281,56 +281,34 @@ void FYSPlaybackMachine::Stop()
 	}
 }
 
-bool FYSPlaybackMachine::Resume(int32 Index, const FGameplayTag& InputTag, EYSInputPhase InputPhase)
-{
-	UYSAbilityPlaybackBase* Node = GetNode(Index);
-	const TSharedPtr<FYSPlaybackContext> Context = Host != nullptr ? Host->GetPlaybackContextForMachine() : nullptr;
-
-	if ( IsValid(Node) == false || Context.IsValid() == false )
-	{
-		return false;
-	}
-
-	// 경로가 다음 노드를 켤 때 이 노드를 끝내야 하므로 지금 노드로 둔다. 조상은 켜지 않았으니 사슬에 넣지 않는다.
-	++Epoch;
-	ActiveChain.Reset();
-	ActiveChain.Add(Index);
-
-	if ( Node->Resume(Context, InputTag, InputPhase) )
-	{
-		return true;
-	}
-
-	// 노드가 스스로 끝났다.
-	if ( ActiveChain.Num() == 1 && ActiveChain[0] == Index )
-	{
-		ActiveChain.Reset();
-	}
-
-	return false;
-}
-
 bool FYSPlaybackMachine::HandleInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase)
 {
 	const TArray<int32> Chain = ActiveChain;
 	const int32 StartEpoch = Epoch;
 
-	for ( int32 i = Chain.Num() - 1; i >= 0; --i )
-	{
-		UYSAbilityPlaybackBase* Node = GetNode(Chain[i]);
+	// 늦은 입력 구간이면 창이 닫혀 있다. 그 구간인 노드만 받는다.
+	const bool bLateInput = IsInLateInput();
+	bool bHandled = false;
 
-		if ( IsValid(Node) && Node->HandleInput(InputTag, InputPhase) )
+	// 묶음의 경로가 안쪽보다 먼저다. 창이 닫힐 때 경로를 보는 입력은 모든 층이 같이 기록해야 하므로, 전이가 날 때만 멈춘다.
+	for ( const int32 Index : Chain )
+	{
+		UYSAbilityPlaybackBase* Node = GetNode(Index);
+
+		if ( IsValid(Node) == false || ( bLateInput && Node->IsInLateInput() == false ) )
 		{
-			return true;
+			continue;
 		}
+
+		bHandled = Node->HandleInput(InputTag, InputPhase) || bHandled;
 
 		if ( Epoch != StartEpoch )
 		{
-			return false;
+			return true;
 		}
 	}
 
-	return false;
+	return bHandled;
 }
 
 void FYSPlaybackMachine::HandleInputWindowClosed()
@@ -338,9 +316,10 @@ void FYSPlaybackMachine::HandleInputWindowClosed()
 	const TArray<int32> Chain = ActiveChain;
 	const int32 StartEpoch = Epoch;
 
-	for ( int32 i = Chain.Num() - 1; i >= 0; --i )
+	// 입력과 같은 순서다. 묶음의 경로를 먼저 보고, 못 타면 안쪽이 본다.
+	for ( const int32 Index : Chain )
 	{
-		UYSAbilityPlaybackBase* Node = GetNode(Chain[i]);
+		UYSAbilityPlaybackBase* Node = GetNode(Index);
 
 		if ( IsValid(Node) && Node->HandleInputWindowClosed() )
 		{

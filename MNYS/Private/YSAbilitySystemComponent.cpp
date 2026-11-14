@@ -238,16 +238,6 @@ void UYSAbilitySystemComponent::NotifyAbilityEnded(FGameplayAbilitySpecHandle Ha
 	}
 
 	Super::NotifyAbilityEnded(Handle, Ability, bWasCancelled);
-
-	// 켜진 수는 Super 가 줄인다. 그 뒤에 알려야 '켜진 어빌리티가 없다'를 바로 본다.
-	GetActionJudge()->HandleAbilityEnded(Handle, Ability, bWasCancelled);
-}
-
-void UYSAbilitySystemComponent::NotifyAbilityActivated(const FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability)
-{
-	Super::NotifyAbilityActivated(Handle, Ability);
-
-	GetActionJudge()->HandleAbilityActivated(Handle, Ability);
 }
 
 UYSActionJudge* UYSAbilitySystemComponent::GetActionJudge()
@@ -283,11 +273,6 @@ void UYSAbilitySystemComponent::AddNotifyTags(const UObject* Notify, int32 Monta
 	AddLooseGameplayTags(Tags);
 
 	UE_LOG(LogYSJudge, Log, TEXT("[노티파이 태그] t=%.3f 붙음 태그=%s 주인=%s"), GetWorld()->GetTimeSeconds(), *Tags.ToStringSimple(), *GetNameSafe(Owner ? Owner->GetClass() : nullptr));
-
-	if ( IsValid(Owner) && Tags.HasTagExact(YSTags::AcceptAbilityInput) )
-	{
-		GetActionJudge()->HandleInputWindowOpened(Owner);
-	}
 }
 
 void UYSAbilitySystemComponent::RemoveNotifyTags(const UObject* Notify, int32 MontageInstanceID)

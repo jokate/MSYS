@@ -62,28 +62,6 @@ void UYSPlaybackTask::Stop()
 	OnStop();
 }
 
-bool UYSPlaybackTask::ResolveInputNow(UYSAbilityPlaybackBase* InOwnerNode, const FGameplayTag& InInputTag, EYSInputPhase InInputPhase)
-{
-	if ( AcceptsInput(InInputTag, InInputPhase) == false )
-	{
-		return false;
-	}
-
-	OwnerNode = InOwnerNode;
-	RunningTasks.Reset();
-	bRunning = true;
-	bStartedWork = false;
-
-	const bool bResolved = TryResolve();
-
-	if ( bResolved == false )
-	{
-		Stop();
-	}
-
-	return bResolved;
-}
-
 bool UYSPlaybackTask::TryResolve(int32 OutputIndex)
 {
 	if ( bRunning == false || IsValid(OwnerNode) == false )
@@ -327,12 +305,6 @@ bool UYSPlaybackTask_WaitInput::HandleInput(const FGameplayTag& InInputTag, EYSI
 		return ResolveLateInput();
 	}
 
-	// 같은 노드의 다른 Task 가 늦은 입력 구간이라 창 밖에서 불렸다. 받아 두면 닫힘이 다시 오지 않아 입력이 사라진다.
-	if ( IsInputWindowOpen() == false )
-	{
-		return false;
-	}
-
 	// 한 창에서는 한 번만 받는다. 뒤 누름은 선입력으로 남아 다음 노드의 창이 쓴다.
 	if ( bInputReceived )
 	{
@@ -340,6 +312,9 @@ bool UYSPlaybackTask_WaitInput::HandleInput(const FGameplayTag& InInputTag, EYSI
 	}
 
 	bInputReceived = true;
+
+	// 이 창은 입력을 받았다. 앞 닫힘의 늦은 구간이 이 창이 닫힌 뒤까지 남지 않게 한다.
+	LateInputEndTime = -1.f;
 
 	// 경로 조건은 창이 닫힐 때 기록을 본다. 창 앞쪽에 받은 입력이 그 전에 만료되지 않게 붙잡는다.
 	const TSharedPtr<FYSPlaybackContext> Context = GetContext();

@@ -22,21 +22,6 @@ public :
 	virtual bool CanExecute(const TSharedPtr<FYSPlaybackContext>& Context) const { return true; }
 };
 
-// 판정 순서를 바꾸지 않고 켜진 어빌리티의 경로에서 다른 어빌리티로 넘긴다. 넘길 수 없으면 경로가 통과하지 않는다.
-UCLASS(DisplayName = "다른 어빌리티로 넘기기")
-class MNYS_API UYSPlaybackAction_HandOffAbility : public UYSPlaybackAction
-{
-	GENERATED_BODY()
-
-public :
-	virtual bool CanExecute(const TSharedPtr<FYSPlaybackContext>& Context) const override;
-	virtual void Execute(const TSharedPtr<FYSPlaybackContext>& Context) const override;
-
-public :
-	UPROPERTY(EditAnywhere, Category = "YS | HandOff", meta = (DisplayName = "넘길 어빌리티"))
-	TSubclassOf<UYSGameplayAbility> AbilityClass;
-};
-
 UCLASS(DisplayName = "게임플레이 이벤트 발행")
 class MNYS_API UYSPlaybackAction_SendGameplayEvent : public UYSPlaybackAction
 {
