@@ -33,11 +33,123 @@ namespace YSPlaybackCompile
 
 		return nullptr;
 	}
+
+	// 묶음은 상자 위치로 정한다. 묶음 노드가 플레이백을 잃었으면 부모 없음으로 둔다.
+	static int32 FindParentIndex(const UYSPlaybackGraphNode_State& State, const TMap<const UYSPlaybackGraphNode_State*, int32>& NodeToIndex)
+	{
+		const UYSPlaybackGraphNode_Group* Parent = UYSPlaybackGraphNode_Group::FindParentGroup(State);
+
+		if (Parent == nullptr)
+		{
+			return INDEX_NONE;
+		}
+
+		const int32* ParentIndex = NodeToIndex.Find(Parent);
+
+		return (ParentIndex != nullptr) ? *ParentIndex : INDEX_NONE;
+	}
+
+	// "콤보/1타" 꼴. 로그와 에디터에서 노드를 찾는 데 쓴다.
+	static FString BuildStatePath(const UYSPlaybackGraphNode_State& State)
+	{
+		FString Path = State.GetNodeTitle(ENodeTitleType::FullTitle).ToString();
+
+		for (const UYSPlaybackGraphNode_Group* Parent = UYSPlaybackGraphNode_Group::FindParentGroup(State); Parent != nullptr; Parent = UYSPlaybackGraphNode_Group::FindParentGroup(*Parent))
+		{
+			Path = Parent->GetNodeTitle(ENodeTitleType::FullTitle).ToString() / Path;
+		}
+
+		return Path;
+	}
+
+	// 묶음 입구가 여럿이면 그 화살표를 모아 우선순위로 한 번에 줄 세운다.
+	static TMap<int32, TArray<UYSPlaybackGraphNode_Transition*>> GatherEntryTransitions(const UYSPlaybackGraphAsset& Asset, const TMap<const UYSPlaybackGraphNode_State*, int32>& NodeToIndex)
+	{
+		TMap<int32, TArray<UYSPlaybackGraphNode_Transition*>> GroupToTransitions;
+
+		for (UEdGraphNode* Node : Asset.EdGraph->Nodes)
+		{
+			const UYSPlaybackGraphNode_GroupEntry* EntryNode = Cast<UYSPlaybackGraphNode_GroupEntry>(Node);
+
+			if (EntryNode == nullptr)
+			{
+				continue;
+			}
+
+			const UYSPlaybackGraphNode_Group* Group = UYSPlaybackGraphNode_Group::FindParentGroup(*EntryNode);
+
+			if (Group == nullptr)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("%s : 묶음 입구가 묶음 상자 밖에 있다. 진입 경로로 굽지 않는다."), *Asset.GetPathName());
+				continue;
+			}
+
+			const int32* GroupIndex = NodeToIndex.Find(Group);
+
+			if (GroupIndex == nullptr)
+			{
+				continue;
+			}
+
+			TArray<UYSPlaybackGraphNode_Transition*> Transitions;
+			FYSPlaybackGraphCompiler::GatherOutgoingTransitions(*EntryNode, Transitions);
+
+			GroupToTransitions.FindOrAdd(*GroupIndex).Append(Transitions);
+		}
+
+		for (TPair<int32, TArray<UYSPlaybackGraphNode_Transition*>>& Pair : GroupToTransitions)
+		{
+			Pair.Value.StableSort([](const UYSPlaybackGraphNode_Transition& A, const UYSPlaybackGraphNode_Transition& B)
+			{
+				return A.PriorityOrder > B.PriorityOrder;
+			});
+		}
+
+		return GroupToTransitions;
+	}
+
+	static void CompileEntryRoutes(UYSPlaybackGroup& CompiledGroup, const TArray<UYSPlaybackGraphNode_Transition*>& Transitions, const TMap<const UYSPlaybackGraphNode_State*, int32>& NodeToIndex)
+	{
+		for (const UYSPlaybackGraphNode_Transition* Transition : Transitions)
+		{
+			// 런타임은 바로 아래 자식으로만 들어간다. 손자로 가려면 그 사이 묶음의 입구를 거친다.
+			if (Transition->HasValidOutput() == false)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("%s : 묶음 %s 의 진입 화살표가 같은 묶음 안의 상태로 가지 않는다. 뺀다."),
+					*CompiledGroup.GetOuter()->GetPathName(), *CompiledGroup.StateName.ToString());
+				continue;
+			}
+
+			const int32* NextIndex = NodeToIndex.Find(Transition->GetNextState());
+
+			if (NextIndex == nullptr)
+			{
+				continue;
+			}
+
+			FYSPlaybackRoute Route;
+			Route.Conditions = Transition->TransitionConditions;
+			Route.Target = EYSRouteTarget::Node;
+			Route.NextNodeIndex = *NextIndex;
+
+			for (const UYSPlaybackAction* Action : Transition->Actions)
+			{
+				if (Action == nullptr)
+				{
+					continue;
+				}
+
+				Route.Actions.Add(DuplicateObject<UYSPlaybackAction>(Action, &CompiledGroup));
+			}
+
+			CompiledGroup.EntryRoutes.Add(Route);
+		}
+	}
 }
 
-void FYSPlaybackGraphCompiler::GatherOutgoingTransitions(const UYSPlaybackGraphNode_State& State, TArray<UYSPlaybackGraphNode_Transition*>& OutTransitions)
+void FYSPlaybackGraphCompiler::GatherOutgoingTransitions(const UYSPlaybackGraphNode_Base& Source, TArray<UYSPlaybackGraphNode_Transition*>& OutTransitions)
 {
-	const UEdGraphPin* OutputPin = State.GetOutputPin();
+	const UEdGraphPin* OutputPin = Source.GetOutputPin();
 
 	if (OutputPin == nullptr)
 	{
@@ -114,6 +226,15 @@ void FYSPlaybackGraphCompiler::Compile(UYSPlaybackGraphAsset* Asset)
 	for (const UYSPlaybackGraphNode_State* StateNode : StateNodes)
 	{
 		UYSAbilityPlaybackBase* Compiled = DuplicateObject<UYSAbilityPlaybackBase>(StateNode->Playback, Asset);
+		Compiled->ParentIndex = YSPlaybackCompile::FindParentIndex(*StateNode, NodeToIndex);
+		Compiled->StateName = FName(YSPlaybackCompile::BuildStatePath(*StateNode));
+
+		// 진입 경로의 출처는 묶음 입구의 화살표뿐이다.
+		if (UYSPlaybackGroup* CompiledGroup = Cast<UYSPlaybackGroup>(Compiled))
+		{
+			CompiledGroup->EntryRoutes.Reset();
+		}
+
 		Asset->Playbacks.Add(Compiled);
 	}
 
@@ -180,6 +301,37 @@ void FYSPlaybackGraphCompiler::Compile(UYSPlaybackGraphAsset* Asset)
 
 			CompiledTask->AddRoute(Transition->OutputIndex, Route);
 		}
+	}
+
+	// ── 5단계 : 묶음 입구의 화살표를 묶음의 진입 경로로 굽는다 ──────────
+	for (const TPair<int32, TArray<UYSPlaybackGraphNode_Transition*>>& Pair : YSPlaybackCompile::GatherEntryTransitions(*Asset, NodeToIndex))
+	{
+		UYSPlaybackGroup* CompiledGroup = Cast<UYSPlaybackGroup>(Asset->Playbacks[Pair.Key]);
+
+		if (CompiledGroup == nullptr)
+		{
+			continue;
+		}
+
+		YSPlaybackCompile::CompileEntryRoutes(*CompiledGroup, Pair.Value, NodeToIndex);
+	}
+
+	for (const UYSAbilityPlaybackBase* Compiled : Asset->Playbacks)
+	{
+		const UYSPlaybackGroup* CompiledGroup = Cast<UYSPlaybackGroup>(Compiled);
+
+		if (CompiledGroup == nullptr)
+		{
+			continue;
+		}
+
+		if (CompiledGroup->EntryRoutes.Num() > 0)
+		{
+			continue;
+		}
+
+		UE_LOG(LogTemp, Warning, TEXT("%s : 묶음 %s 에 진입 경로가 없다. 이 묶음으로 가는 전이는 막힌다."),
+			*Asset->GetPathName(), *CompiledGroup->StateName.ToString());
 	}
 
 	// 이미 사본을 뜬 어빌리티가 이 번호를 보고 다시 뜬다.

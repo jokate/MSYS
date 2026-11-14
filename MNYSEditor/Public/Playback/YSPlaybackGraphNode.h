@@ -19,6 +19,9 @@ public:
 	virtual UEdGraphPin* GetInputPin() const;
 	virtual UEdGraphPin* GetOutputPin() const;
 
+	// 자리가 바뀌었다. 묶음 소속이 바뀔 수 있어 그래프를 다시 굽게 알린다.
+	void NotifyLayoutChanged() const;
+
 	// 엔진 기본 구현이 비어 있어 노드가 직접 넣지 않으면 삭제조차 메뉴에 안 뜬다.
 	virtual void GetNodeContextMenuActions(UToolMenu* Menu, UGraphNodeContextMenuContext* Context) const override;
 };
@@ -49,6 +52,51 @@ public:
 	virtual FText GetTooltipText() const override;
 	virtual bool GetCanRenameNode() const override { return true; }
 	virtual void OnRenameNode(const FString& NewName) override;
+	//~ End
+};
+
+
+// 묶음 상자. 상자 안에 놓인 노드가 이 묶음의 자식이다.
+// 들어오는 화살표는 묶음 입구의 진입 경로로 자식을 고른다. 나가는 화살표는 자식 어디에 있든 이 묶음의 Task 출력으로 본다.
+UCLASS()
+class UYSPlaybackGraphNode_Group : public UYSPlaybackGraphNode_State
+{
+	GENERATED_BODY()
+
+public:
+	UYSPlaybackGraphNode_Group();
+
+	// 노드는 왼쪽 위 점으로, 묶음은 상자 전체로 본다. 담기는 묶음은 이 상자보다 작아야 한다. 같은 크기 둘이 서로를 담는 고리를 막는다.
+	bool Contains(const UEdGraphNode& Node) const;
+
+	// 이 노드를 담은 묶음 중 가장 작은 것. 없으면 nullptr.
+	static UYSPlaybackGraphNode_Group* FindParentGroup(const UEdGraphNode& Node);
+
+	// 가장 바깥 묶음이 0.
+	int32 GetNestingDepth() const;
+
+	int64 GetArea() const { return static_cast<int64>(NodeWidth) * NodeHeight; }
+
+	//~ UEdGraphNode
+	virtual void ResizeNode(const FVector2f& NewSize) override;
+	virtual FLinearColor GetNodeTitleColor() const override;
+	virtual FText GetTooltipText() const override;
+	//~ End
+};
+
+
+// 묶음 상자 안에 둔다. 여기서 나가는 화살표가 그 묶음의 진입 경로다. 같은 묶음 안의 상태로만 간다.
+UCLASS()
+class UYSPlaybackGraphNode_GroupEntry : public UYSPlaybackGraphNode_Base
+{
+	GENERATED_BODY()
+
+public:
+	//~ UEdGraphNode
+	virtual void AllocateDefaultPins() override;
+	virtual FText GetNodeTitle(ENodeTitleType::Type TitleType) const override;
+	virtual FLinearColor GetNodeTitleColor() const override;
+	virtual FText GetTooltipText() const override;
 	//~ End
 };
 
@@ -131,8 +179,11 @@ public:
 	// 인덱스가 어긋났으면 nullptr.
 	UYSPlaybackTask* GetSourceTask() const;
 
-	// 아니면 컴파일에서 빠지고 그래프에서 붉게 뜬다.
+	// 아니면 컴파일에서 빠지고 그래프에서 붉게 뜬다. 진입 경로는 같은 묶음 안의 상태로 가야 맞다.
 	bool HasValidOutput() const;
+
+	// 묶음 입구에서 나간다. Task 출력이 아니라 묶음의 진입 경로로 굽는다.
+	bool IsEntryRoute() const;
 
 	void CreateConnections(UYSPlaybackGraphNode_Base* From, UYSPlaybackGraphNode_Base* To);
 
@@ -144,6 +195,10 @@ public:
 	// 종료·유지로 가거나 연결이 없으면 nullptr.
 	UYSPlaybackGraphNode_State* GetNextState() const;
 
+	// 출발 노드. 상태 또는 묶음 입구.
+	UYSPlaybackGraphNode_Base* GetSourceNode() const;
+
+	// 묶음 입구에서 나가면 nullptr.
 	UYSPlaybackGraphNode_State* GetPreviousState() const;
 
 	//~ UEdGraphNode
@@ -159,6 +214,9 @@ public:
 	//~ End
 
 private:
+	// 진입 경로면 "진입", 아니면 Task 와 출력 이름.
+	FText GetOutputText() const;
+
 	// 1: 우선순위가 '높을수록 먼저'로 바뀜. 0 이면 로드할 때 부호를 뒤집는다.
 	static constexpr int32 CurrentDataVersion = 1;
 

@@ -78,6 +78,26 @@ void UYSPlaybackGraphSchema::GetGraphContextActions(FGraphContextMenuBuilder& Co
 		StayAction->NodeTemplate = NewObject<UYSPlaybackGraphNode_Stay>(ContextMenuBuilder.OwnerOfTemporaries);
 		ContextMenuBuilder.AddAction(StayAction);
 	}
+
+	{
+		const TSharedPtr<FEdGraphSchemaAction_NewNode> GroupAction = MakeShared<FEdGraphSchemaAction_NewNode>(
+			LOCTEXT("GroupCategory", "묶음"),
+			LOCTEXT("GroupMenuDesc", "묶음"),
+			LOCTEXT("GroupMenuTooltip", "상자 안에 놓인 노드가 자식이 된다. 들어오면 묶음 입구의 조건으로 자식을 고른다."),
+			0);
+
+		GroupAction->NodeTemplate = NewObject<UYSPlaybackGraphNode_Group>(ContextMenuBuilder.OwnerOfTemporaries);
+		ContextMenuBuilder.AddAction(GroupAction);
+
+		const TSharedPtr<FEdGraphSchemaAction_NewNode> GroupEntryAction = MakeShared<FEdGraphSchemaAction_NewNode>(
+			LOCTEXT("GroupCategory", "묶음"),
+			LOCTEXT("GroupEntryMenuDesc", "묶음 입구"),
+			LOCTEXT("GroupEntryMenuTooltip", "묶음 상자 안에 둔다. 여기서 나가는 화살표가 그 묶음의 진입 경로다."),
+			0);
+
+		GroupEntryAction->NodeTemplate = NewObject<UYSPlaybackGraphNode_GroupEntry>(ContextMenuBuilder.OwnerOfTemporaries);
+		ContextMenuBuilder.AddAction(GroupEntryAction);
+	}
 }
 
 const FPinConnectionResponse UYSPlaybackGraphSchema::CanCreateConnection(const UEdGraphPin* A, const UEdGraphPin* B) const
@@ -119,6 +139,22 @@ const FPinConnectionResponse UYSPlaybackGraphSchema::CanCreateConnection(const U
 
 	const bool bAIsTransition = A->GetOwningNode()->IsA<UYSPlaybackGraphNode_Transition>();
 	const bool bBIsTransition = B->GetOwningNode()->IsA<UYSPlaybackGraphNode_Transition>();
+
+	// 묶음 입구는 나가기만 하고 상태로만 간다. 전환 노드의 연결을 바꿀 때도 입구가 도착 끝이 되면 막는다.
+	if (B->GetOwningNode()->IsA<UYSPlaybackGraphNode_GroupEntry>() && (bAIsTransition == false || A->Direction != EGPD_Input))
+	{
+		return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, LOCTEXT("GroupEntryNoInput", "묶음 입구로 들어오는 화살표는 둘 수 없다"));
+	}
+
+	if (A->GetOwningNode()->IsA<UYSPlaybackGraphNode_GroupEntry>() && bBIsTransition && B->Direction != EGPD_Input)
+	{
+		return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, LOCTEXT("GroupEntryNoInputB", "묶음 입구로 들어오는 화살표는 둘 수 없다"));
+	}
+
+	if (A->GetOwningNode()->IsA<UYSPlaybackGraphNode_GroupEntry>() && bBIsTransition == false && B->GetOwningNode()->IsA<UYSPlaybackGraphNode_State>() == false)
+	{
+		return FPinConnectionResponse(CONNECT_RESPONSE_DISALLOW, LOCTEXT("GroupEntryNeedsState", "묶음 입구는 상태 노드에만 연결할 수 있다"));
+	}
 
 	// 전환은 입출력이 각각 하나뿐이라 새로 이으면 기존 연결을 끊는다.
 	if (bAIsTransition)

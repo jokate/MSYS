@@ -39,6 +39,7 @@ public:
 	virtual void CreatePinWidgets() override;
 	virtual void AddPin(const TSharedRef<SGraphPin>& PinToAdd) override;
 	virtual void GetNodeInfoPopups(FNodeInfoContext* Context, TArray<FGraphInformationPopupInfo>& Popups) const override {}
+	virtual void EndUserInteraction() const override;
 	//~ End
 
 protected:
@@ -54,6 +55,9 @@ protected:
 	virtual FLinearColor GetSpillColor() const;
 
 	TSharedPtr<SOverlay> PinOverlay;
+
+	// 끌기를 놓을 때 비교한다. 클릭만 해도 끌기 끝이 불린다.
+	mutable FIntPoint LastLayoutPosition = FIntPoint::ZeroValue;
 };
 
 

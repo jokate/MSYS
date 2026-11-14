@@ -106,16 +106,16 @@ void SGraphNodeYSPlaybackTransition::PerformSecondPassLayout(const TMap<UObject*
 {
 	UYSPlaybackGraphNode_Transition* TransitionNode = CastChecked<UYSPlaybackGraphNode_Transition>(GraphNode);
 
-	UYSPlaybackGraphNode_State* PrevState = TransitionNode->GetPreviousState();
+	UYSPlaybackGraphNode_Base* PrevNode = TransitionNode->GetSourceNode();
 	UYSPlaybackGraphNode_Base* NextNode = TransitionNode->GetTargetNode();
 
 	// 목적지가 종료·유지여도 선 위에 얹혀야 하므로 상태로 한정하지 않는다.
-	if (PrevState == nullptr || NextNode == nullptr)
+	if (PrevNode == nullptr || NextNode == nullptr)
 	{
 		return;
 	}
 
-	const TSharedRef<SNode>* PrevWidget = NodeToWidgetLookup.Find(PrevState);
+	const TSharedRef<SNode>* PrevWidget = NodeToWidgetLookup.Find(PrevNode);
 	const TSharedRef<SNode>* NextWidget = NodeToWidgetLookup.Find(NextNode);
 
 	if (PrevWidget == nullptr || NextWidget == nullptr)
@@ -123,13 +123,13 @@ void SGraphNodeYSPlaybackTransition::PerformSecondPassLayout(const TMap<UObject*
 		return;
 	}
 
-	const FGeometry StartGeom(FVector2D(PrevState->NodePosX, PrevState->NodePosY), FVector2D::ZeroVector, (*PrevWidget)->GetDesiredSize(), 1.f);
+	const FGeometry StartGeom(FVector2D(PrevNode->NodePosX, PrevNode->NodePosY), FVector2D::ZeroVector, (*PrevWidget)->GetDesiredSize(), 1.f);
 	const FGeometry EndGeom(FVector2D(NextNode->NodePosX, NextNode->NodePosY), FVector2D::ZeroVector, (*NextWidget)->GetDesiredSize(), 1.f);
 
 	// 같은 두 상태를 잇는 전환이 여럿이면 겹치므로 몇 번째인지 센다.
 	TArray<UYSPlaybackGraphNode_Transition*> SiblingTransitions;
 
-	if (const UEdGraphPin* PrevOutput = PrevState->GetOutputPin())
+	if (const UEdGraphPin* PrevOutput = PrevNode->GetOutputPin())
 	{
 		for (const UEdGraphPin* LinkedPin : PrevOutput->LinkedTo)
 		{
@@ -148,13 +148,13 @@ void SGraphNodeYSPlaybackTransition::PerformSecondPassLayout(const TMap<UObject*
 	const int32 SiblingCount = FMath::Max(SiblingTransitions.Num(), 1);
 
 	// 자기 루프는 사이에 낄 공간이 없어 상태 위에 얹혀 읽히지도 눌리지도 않으므로 노드 위로 빼낸다.
-	if (PrevState == NextNode)
+	if (PrevNode == NextNode)
 	{
 		const FVector2D NodeSize = (*PrevWidget)->GetDesiredSize();
 		const FVector2D PillSize = GetDesiredSize();
 
-		const double CenterX = PrevState->NodePosX + (NodeSize.X * 0.5) - (PillSize.X * 0.5);
-		const double AboveY = PrevState->NodePosY - PillSize.Y - 28.0;
+		const double CenterX = PrevNode->NodePosX + (NodeSize.X * 0.5) - (PillSize.X * 0.5);
+		const double AboveY = PrevNode->NodePosY - PillSize.Y - 28.0;
 
 		const double StackOffset = MyIndex * (PillSize.Y + 6.0);
 

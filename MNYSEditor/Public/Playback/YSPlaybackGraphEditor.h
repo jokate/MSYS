@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "EditorUndoClient.h"
 #include "GraphEditor.h"
 #include "Toolkits/AssetEditorToolkit.h"
 #include "UObject/GCObject.h"
@@ -13,7 +14,7 @@ struct FEdGraphEditAction;
 struct FPropertyChangedEvent;
 
 // FGCObject 를 같이 상속하는 이유 — 편집 중인 에셋을 강참조로 붙들어야 에디터가 열려 있는 동안 GC 에 수거되지 않는다.
-class FYSPlaybackGraphEditor : public FAssetEditorToolkit, public FGCObject
+class FYSPlaybackGraphEditor : public FAssetEditorToolkit, public FGCObject, public FSelfRegisteringEditorUndoClient
 {
 public:
 	virtual ~FYSPlaybackGraphEditor() override;
@@ -32,6 +33,12 @@ public:
 	//~ FGCObject
 	virtual void AddReferencedObjects(FReferenceCollector& Collector) override;
 	virtual FString GetReferencerName() const override;
+	//~ End
+
+	//~ FEditorUndoClient
+	virtual bool MatchesContext(const FTransactionContext& InContext, const TArray<TPair<UObject*, FTransactionObjectEvent>>& TransactionObjectContexts) const override;
+	virtual void PostUndo(bool bSuccess) override;
+	virtual void PostRedo(bool bSuccess) override;
 	//~ End
 
 private:

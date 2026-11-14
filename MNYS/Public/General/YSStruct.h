@@ -221,6 +221,9 @@ struct FYSPlaybackContext
 
 	// 이어 쓰는 누름은 짧게 누름으로 본다. 이어 쓰기 입구가 경로를 보는 동안만 켜진다.
 	bool bTapOnly = false;
+
+	// 노드가 전이를 요청하는 곳. 어빌리티가 활성마다 채운다. 발동 전 미리 보기 컨텍스트에서는 비어 있다.
+	struct FYSPlaybackMachine* Machine = nullptr;
 };
 
 /** 타겟 높이 · 방향 구간의 경계. 재생 조건이 같이 쓴다. */

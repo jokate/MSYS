@@ -36,7 +36,9 @@ public :
 	void ReleaseMotionWarp();
 
 	bool HandleInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase);
-	void HandleInputWindowClosed();
+
+	/** 이 노드의 태스크가 창 닫힘을 받았는가. 못 받았을 때 체인을 끝낼지는 상태 기계가 잎의 설정으로 정한다. */
+	bool HandleInputWindowClosed();
 	bool IsInLateInput() const;
 	void OnHit(const TArray<FHitResult>& HitResults);
 	void HandleContextTagChanged();
@@ -44,11 +46,16 @@ public :
 	/** Task 가 전환을 확정했을 때 부른다. -1 이면 체인 종료. */
 	bool RequestTransition(int32 NextNodeIndex);
 
-	/** 조건을 통과한 첫 경로로 전환한다. 통과한 경로가 없으면 아무것도 안 하고 false. */
+	/** 조건을 통과하고 목적지로 들어갈 수 있는 첫 경로로 전환한다. 그런 경로가 없으면 아무것도 안 하고 false. */
 	bool TryResolveRoutes(const TArray<FYSPlaybackRoute>& Routes);
 
-	/** 재생 전에 본다. 첫 태스크가 즉시 분기면 통과할 경로가 있어야 참. 조건을 소비하지 않는다. */
-	bool CanStartWith(const TSharedPtr<FYSPlaybackContext>& Context) const;
+	/** 묶음이면 참. 묶음은 자식이 켜져 있는 동안 함께 켜져 있고, 태스크가 없어도 체인을 끝내지 않는다. */
+	virtual bool IsGroup() const { return false; }
+
+	static bool AreConditionsSatisfied(const TArray<FInstancedStruct>& Conditions, const TSharedPtr<FYSPlaybackContext>& Context);
+	static bool AreActionsReady(const TArray<TObjectPtr<UYSPlaybackAction>>& Actions, const TSharedPtr<FYSPlaybackContext>& Context);
+	static void ConsumeConditions(const TArray<FInstancedStruct>& Conditions, const TSharedPtr<FYSPlaybackContext>& Context);
+	static void ExecuteActions(const TArray<TObjectPtr<UYSPlaybackAction>>& Actions, const TSharedPtr<FYSPlaybackContext>& Context);
 
 	const TSharedPtr<FYSPlaybackContext>& GetContext() const { return CapturedContext; }
 
@@ -92,13 +99,16 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "진입 시 커밋 (쿨다운 소모)"))
 	bool bCommitOnEnter = false;
 
+	/** 이 노드를 담은 묶음의 번호. 맨 바깥이면 -1. 컴파일러가 채운다. */
+	UPROPERTY(VisibleAnywhere, Category = "YS | Playback", meta = (DisplayName = "부모 번호"))
+	int32 ParentIndex = INDEX_NONE;
+
+	/** 바깥 묶음부터의 경로 이름(예: 콤보/1타). 로그 · 에디터용. 컴파일러가 채운다. */
+	UPROPERTY(VisibleAnywhere, Category = "YS | Playback", meta = (DisplayName = "경로 이름"))
+	FName StateName;
+
 	/** 마지막 Play 에서 일이 실제로 시작됐는가. 진입 행동이 있거나 일이 시작된 태스크가 하나라도 있으면 참. 몽타주 재생이 실패한 노드는 거짓. */
 	bool DidWork() const { return bDidWork; }
-
-protected :
-	static bool AreConditionsSatisfied(const TArray<FInstancedStruct>& Conditions, const TSharedPtr<FYSPlaybackContext>& Context);
-	static bool AreActionsReady(const TArray<TObjectPtr<UYSPlaybackAction>>& Actions, const TSharedPtr<FYSPlaybackContext>& Context);
-	void ConsumeConditions(const TArray<FInstancedStruct>& Conditions) const;
 
 protected :
 	TSharedPtr<FYSPlaybackContext> CapturedContext;
@@ -108,4 +118,21 @@ private :
 	int32 PlaySerial = 0;
 
 	bool bDidWork = false;
+};
+
+/**
+ * 묶음. 자식 노드를 담는 상태다. 들어오면 진입 경로로 자식 하나를 고른다.
+ * 묶음의 태스크는 자식이 바뀌어도 계속 돈다. 그 경로는 자식의 경로 다음 순서로 본다.
+ */
+UCLASS(DisplayName = "묶음", HideDropdown)
+class MNYS_API UYSPlaybackGroup : public UYSAbilityPlaybackBase
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool IsGroup() const override { return true; }
+
+	// 배열 순서가 우선순위. 조건을 통과한 첫 경로의 자식으로 들어간다. 바로 아래 자식만 고를 수 있다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "진입 경로"))
+	TArray<FYSPlaybackRoute> EntryRoutes;
 };

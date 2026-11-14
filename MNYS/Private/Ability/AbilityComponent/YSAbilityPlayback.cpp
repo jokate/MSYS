@@ -9,6 +9,7 @@
 #include "YSAbilitySystemComponent.h"
 #include "Ability/AbilityComponent/YSPlaybackAction.h"
 #include "Ability/AbilityComponent/YSPlaybackCondition.h"
+#include "Ability/AbilityComponent/YSPlaybackMachine.h"
 #include "Ability/AbilityComponent/YSPlaybackTask.h"
 
 void UYSAbilityPlaybackBase::Play(const TSharedPtr<FYSPlaybackContext>& Context)
@@ -25,7 +26,8 @@ void UYSAbilityPlaybackBase::Play(const TSharedPtr<FYSPlaybackContext>& Context)
 		}
 	}
 	
-	if ( Tasks.Num() == 0 )
+	// 묶음은 자식을 담으려고 켜진다. 태스크가 없어도 끝나지 않는다.
+	if ( Tasks.Num() == 0 && IsGroup() == false )
 	{
 		RequestTransition(INDEX_NONE);
 		return;
@@ -146,25 +148,22 @@ bool UYSAbilityPlaybackBase::HandleInput(const FGameplayTag& InputTag, EYSInputP
 	return false;
 }
 
-void UYSAbilityPlaybackBase::HandleInputWindowClosed()
+bool UYSAbilityPlaybackBase::HandleInputWindowClosed()
 {
 	if ( CapturedContext.IsValid() == false )
 	{
-		return;
+		return false;
 	}
 
 	for ( UYSPlaybackTask* Task : Tasks )
 	{
 		if ( IsValid(Task) && Task->IsRunning() && Task->HandleInputWindowClosed() )
 		{
-			return;
+			return true;
 		}
 	}
 
-	if ( bEndChainOnUnmatchedInput )
-	{
-		RequestTransition(INDEX_NONE);
-	}
+	return false;
 }
 
 bool UYSAbilityPlaybackBase::IsInLateInput() const
@@ -238,23 +237,21 @@ void UYSAbilityPlaybackBase::HandleContextTagChanged()
 
 bool UYSAbilityPlaybackBase::RequestTransition(int32 NextNodeIndex)
 {
-	UYSGameplayAbility* Ability = GetCurrentPlaybackOwningAbility();
+	FYSPlaybackMachine* Machine = CapturedContext.IsValid() ? CapturedContext->Machine : nullptr;
 
-	if ( IsValid(Ability) == false )
+	if ( Machine == nullptr )
 	{
 		return false;
 	}
 
-	// ActivePlayback 이 이 노드의 EndPlay(모든 EndTask)를 다음 노드의 Play 보다 먼저 부른다.
 	if ( NextNodeIndex == INDEX_NONE )
 	{
-		Ability->NotifyPlaybackChainFinished();
-	}
-	else
-	{
-		Ability->ActivePlayback(NextNodeIndex);
+		Machine->Finish();
+		return true;
 	}
 
+	// 상태 기계가 끝낼 노드의 EndPlay(모든 EndTask)를 켤 노드의 Play 보다 먼저 부른다.
+	Machine->Transition(NextNodeIndex);
 	return true;
 }
 
@@ -264,6 +261,8 @@ bool UYSAbilityPlaybackBase::TryResolveRoutes(const TArray<FYSPlaybackRoute>& Ro
 	{
 		return false;
 	}
+
+	const FYSPlaybackMachine* Machine = CapturedContext->Machine;
 
 	for ( const FYSPlaybackRoute& Route : Routes )
 	{
@@ -278,22 +277,23 @@ bool UYSAbilityPlaybackBase::TryResolveRoutes(const TArray<FYSPlaybackRoute>& Ro
 			continue;
 		}
 
+		// 들어갈 수 없는 목적지(진입 경로를 못 고르는 묶음)는 입력을 먹기 전에 건너뛴다.
+		if ( Route.Target == EYSRouteTarget::Node && Machine != nullptr && Machine->CanEnter(Route.NextNodeIndex) == false )
+		{
+			continue;
+		}
+
 		// 전환이 확정된 시점에만 부른다 — 여기서 입력이 소비된다.
-		ConsumeConditions(Route.Conditions);
+		ConsumeConditions(Route.Conditions, CapturedContext);
 
 		// 행동은 전환보다 먼저 돈다. 체인이 끝나면 어빌리티의 이벤트 대기 Task 가 함께 죽어 이벤트를 받을 곳이 없다.
 		const int32 Serial = PlaySerial;
+		const int32 Epoch = Machine != nullptr ? Machine->GetEpoch() : 0;
 
-		for ( const UYSPlaybackAction* Action : Route.Actions )
-		{
-			if ( IsValid(Action) )
-			{
-				Action->Execute(CapturedContext);
-			}
-		}
+		ExecuteActions(Route.Actions, CapturedContext);
 
-		// 행동이 일으킨 이벤트가 이미 이 노드를 끝냈다.
-		if ( PlaySerial != Serial )
+		// 행동이 일으킨 이벤트가 이미 전이했다. 묶음은 자식만 바뀌어도 여기서 멈춘다.
+		if ( PlaySerial != Serial || ( Machine != nullptr && Machine->GetEpoch() != Epoch ) )
 		{
 			return true;
 		}
@@ -306,31 +306,6 @@ bool UYSAbilityPlaybackBase::TryResolveRoutes(const TArray<FYSPlaybackRoute>& Ro
 			return RequestTransition(Route.NextNodeIndex);
 		default :
 			return RequestTransition(INDEX_NONE);
-		}
-	}
-
-	return false;
-}
-
-bool UYSAbilityPlaybackBase::CanStartWith(const TSharedPtr<FYSPlaybackContext>& Context) const
-{
-	const UYSPlaybackTask_Branch* Branch = Tasks.Num() > 0 ? Cast<UYSPlaybackTask_Branch>(Tasks[0]) : nullptr;
-
-	if ( Branch == nullptr )
-	{
-		return true;
-	}
-
-	if ( Context.IsValid() == false || Branch->OutputRoutes.IsValidIndex(0) == false )
-	{
-		return false;
-	}
-
-	for ( const FYSPlaybackRoute& Route : Branch->OutputRoutes[0].Routes )
-	{
-		if ( AreConditionsSatisfied(Route.Conditions, Context) && AreActionsReady(Route.Actions, Context) )
-		{
-			return true;
 		}
 	}
 
@@ -371,13 +346,24 @@ bool UYSAbilityPlaybackBase::AreConditionsSatisfied(const TArray<FInstancedStruc
 	return true;
 }
 
-void UYSAbilityPlaybackBase::ConsumeConditions(const TArray<FInstancedStruct>& Conditions) const
+void UYSAbilityPlaybackBase::ConsumeConditions(const TArray<FInstancedStruct>& Conditions, const TSharedPtr<FYSPlaybackContext>& Context)
 {
 	for ( const FInstancedStruct& InstancedStruct : Conditions )
 	{
 		if ( const FYSPlaybackCondition* Condition = InstancedStruct.GetPtr<FYSPlaybackCondition>() )
 		{
-			Condition->OnConditionEvaluatedComplete(CapturedContext);
+			Condition->OnConditionEvaluatedComplete(Context);
+		}
+	}
+}
+
+void UYSAbilityPlaybackBase::ExecuteActions(const TArray<TObjectPtr<UYSPlaybackAction>>& Actions, const TSharedPtr<FYSPlaybackContext>& Context)
+{
+	for ( const UYSPlaybackAction* Action : Actions )
+	{
+		if ( IsValid(Action) )
+		{
+			Action->Execute(Context);
 		}
 	}
 }

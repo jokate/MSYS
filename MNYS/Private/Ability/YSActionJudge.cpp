@@ -72,10 +72,8 @@ UYSGameplayAbility* UYSActionJudge::JudgeActive(const FGameplayTag& Intent, EYSI
 			continue;
 		}
 
-		// 창이 닫혀 있으면 늦은 입력 구간인 노드만 묻는다.
-		const UYSAbilityPlaybackBase* Playback = Ability->GetCurrentPlayback();
-
-		if ( bWindowOpen == false && ( IsValid(Playback) == false || Playback->IsInLateInput() == false ) )
+		// 창이 닫혀 있으면 늦은 입력 구간인 노드만 묻는다. 잎과 그 묶음 중 하나라도 그 구간이면 묻는다.
+		if ( bWindowOpen == false && Ability->GetPlaybackMachine().IsInLateInput() == false )
 		{
 			continue;
 		}
@@ -293,12 +291,13 @@ void UYSActionJudge::HandleInputWindowClosed()
 	for ( const TWeakObjectPtr<UYSGameplayAbility>& WeakAbility : ActiveAbilities )
 	{
 		UYSGameplayAbility* Ability = WeakAbility.Get();
-		UYSAbilityPlaybackBase* Playback = IsValid(Ability) && Ability->IsActive() ? Ability->GetCurrentPlayback() : nullptr;
 
-		if ( IsValid(Playback) )
+		if ( IsValid(Ability) == false || Ability->IsActive() == false )
 		{
-			Playback->HandleInputWindowClosed();
+			continue;
 		}
+
+		Ability->GetPlaybackMachine().HandleInputWindowClosed();
 	}
 }
 

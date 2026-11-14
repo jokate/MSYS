@@ -4,6 +4,7 @@
 #include "Playback/YSPlaybackGraphNode.h"
 
 #include "Ability/AbilityComponent/YSPlaybackTask.h"
+#include "EdGraph/EdGraph.h"
 #include "Framework/Commands/GenericCommands.h"
 #include "GraphEditorActions.h"
 #include "Playback/YSPlaybackGraphSchema.h"
@@ -36,6 +37,19 @@ UEdGraphPin* UYSPlaybackGraphNode_Base::GetOutputPin() const
 	}
 
 	return nullptr;
+}
+
+void UYSPlaybackGraphNode_Base::NotifyLayoutChanged() const
+{
+	UEdGraph* Graph = GetGraph();
+
+	if (Graph == nullptr)
+	{
+		return;
+	}
+
+	// 기본 종류로 알리면 그래프 화면 전체를 다시 만든다. 노드 하나만 새로 그리는 종류로 알린다.
+	Graph->NotifyNodeChanged(this);
 }
 
 
@@ -96,6 +110,9 @@ void UYSPlaybackGraphNode_State::OnRenameNode(const FString& NewName)
 {
 	Modify();
 	StateName = NewName;
+
+	// 경로 이름에 들어가므로 다시 굽는다.
+	NotifyLayoutChanged();
 }
 
 FLinearColor UYSPlaybackGraphNode_State::GetNodeTitleColor() const
@@ -106,6 +123,128 @@ FLinearColor UYSPlaybackGraphNode_State::GetNodeTitleColor() const
 FText UYSPlaybackGraphNode_State::GetTooltipText() const
 {
 	return LOCTEXT("StateTooltip", "플레이백 노드. 몽타주 또는 시퀀스를 재생한다.");
+}
+
+
+UYSPlaybackGraphNode_Group::UYSPlaybackGraphNode_Group()
+{
+	PlaybackClass = UYSPlaybackGroup::StaticClass();
+
+	bCanResizeNode = true;
+	NodeWidth = 640;
+	NodeHeight = 400;
+}
+
+bool UYSPlaybackGraphNode_Group::Contains(const UEdGraphNode& Node) const
+{
+	if (&Node == this)
+	{
+		return false;
+	}
+
+	const int32 Right = NodePosX + NodeWidth;
+	const int32 Bottom = NodePosY + NodeHeight;
+
+	if (const UYSPlaybackGraphNode_Group* Group = Cast<UYSPlaybackGraphNode_Group>(&Node))
+	{
+		const bool bInside = Group->NodePosX >= NodePosX && Group->NodePosY >= NodePosY
+			&& Group->NodePosX + Group->NodeWidth <= Right && Group->NodePosY + Group->NodeHeight <= Bottom;
+
+		return bInside && Group->GetArea() < GetArea();
+	}
+
+	return Node.NodePosX >= NodePosX && Node.NodePosX < Right && Node.NodePosY >= NodePosY && Node.NodePosY < Bottom;
+}
+
+UYSPlaybackGraphNode_Group* UYSPlaybackGraphNode_Group::FindParentGroup(const UEdGraphNode& Node)
+{
+	const UEdGraph* Graph = Node.GetGraph();
+
+	if (Graph == nullptr)
+	{
+		return nullptr;
+	}
+
+	UYSPlaybackGraphNode_Group* Smallest = nullptr;
+
+	for (UEdGraphNode* Candidate : Graph->Nodes)
+	{
+		UYSPlaybackGraphNode_Group* Group = Cast<UYSPlaybackGraphNode_Group>(Candidate);
+
+		if (Group == nullptr)
+		{
+			continue;
+		}
+
+		if (Group->Contains(Node) == false)
+		{
+			continue;
+		}
+
+		if (Smallest != nullptr && Smallest->GetArea() <= Group->GetArea())
+		{
+			continue;
+		}
+
+		Smallest = Group;
+	}
+
+	return Smallest;
+}
+
+int32 UYSPlaybackGraphNode_Group::GetNestingDepth() const
+{
+	int32 Depth = 0;
+
+	// 부모는 늘 자식보다 넓어서 고리가 없다.
+	for (const UYSPlaybackGraphNode_Group* Parent = FindParentGroup(*this); Parent != nullptr; Parent = FindParentGroup(*Parent))
+	{
+		++Depth;
+	}
+
+	return Depth;
+}
+
+void UYSPlaybackGraphNode_Group::ResizeNode(const FVector2f& NewSize)
+{
+	// 엔진 기본 구현은 크기를 저장하지 않는다.
+	Modify();
+
+	NodeWidth = FMath::RoundToInt(NewSize.X);
+	NodeHeight = FMath::RoundToInt(NewSize.Y);
+}
+
+FLinearColor UYSPlaybackGraphNode_Group::GetNodeTitleColor() const
+{
+	return FLinearColor(0.20f, 0.30f, 0.45f);
+}
+
+FText UYSPlaybackGraphNode_Group::GetTooltipText() const
+{
+	return LOCTEXT("GroupTooltip",
+		"묶음. 상자 안에 놓인 노드가 자식이다.\n"
+		"들어오면 묶음 입구의 조건 순서대로 자식 하나를 고른다. 나가는 화살표는 자식 어디에 있든 이 묶음의 Task 로 본다.");
+}
+
+
+void UYSPlaybackGraphNode_GroupEntry::AllocateDefaultPins()
+{
+	CreatePin(EGPD_Output, UYSPlaybackGraphSchema::PC_Transition, TEXT("Entry"));
+}
+
+FText UYSPlaybackGraphNode_GroupEntry::GetNodeTitle(ENodeTitleType::Type TitleType) const
+{
+	return LOCTEXT("GroupEntryTitle", "묶음 입구");
+}
+
+FLinearColor UYSPlaybackGraphNode_GroupEntry::GetNodeTitleColor() const
+{
+	return FLinearColor(0.10f, 0.45f, 0.15f);
+}
+
+FText UYSPlaybackGraphNode_GroupEntry::GetTooltipText() const
+{
+	return LOCTEXT("GroupEntryTooltip", "묶음 상자 안에 둔다. 여기서 나가는 화살표가 묶음의 진입 경로다. 우선순위 순서로 조건을 보고 처음 맞는 자식으로 간다.");
 }
 
 
@@ -210,6 +349,14 @@ UYSPlaybackTask* UYSPlaybackGraphNode_Transition::GetSourceTask() const
 
 bool UYSPlaybackGraphNode_Transition::HasValidOutput() const
 {
+	if (IsEntryRoute())
+	{
+		const UYSPlaybackGraphNode_State* NextState = GetNextState();
+		const UYSPlaybackGraphNode_Group* Group = UYSPlaybackGraphNode_Group::FindParentGroup(*GetSourceNode());
+
+		return NextState != nullptr && Group != nullptr && UYSPlaybackGraphNode_Group::FindParentGroup(*NextState) == Group;
+	}
+
 	const UYSPlaybackTask* Task = GetSourceTask();
 
 	return Task != nullptr && OutputIndex >= 0 && OutputIndex < Task->GetOutputCount();
@@ -266,7 +413,14 @@ UYSPlaybackGraphNode_State* UYSPlaybackGraphNode_Transition::GetNextState() cons
 	return Cast<UYSPlaybackGraphNode_State>(GetTargetNode());
 }
 
-UYSPlaybackGraphNode_State* UYSPlaybackGraphNode_Transition::GetPreviousState() const
+bool UYSPlaybackGraphNode_Transition::IsEntryRoute() const
+{
+	const UYSPlaybackGraphNode_Base* Source = GetSourceNode();
+
+	return Source != nullptr && Source->IsA<UYSPlaybackGraphNode_GroupEntry>();
+}
+
+UYSPlaybackGraphNode_Base* UYSPlaybackGraphNode_Transition::GetSourceNode() const
 {
 	const UEdGraphPin* MyInput = GetInputPin();
 
@@ -275,24 +429,22 @@ UYSPlaybackGraphNode_State* UYSPlaybackGraphNode_Transition::GetPreviousState() 
 		return nullptr;
 	}
 
-	return Cast<UYSPlaybackGraphNode_State>(MyInput->LinkedTo[0]->GetOwningNode());
+	return Cast<UYSPlaybackGraphNode_Base>(MyInput->LinkedTo[0]->GetOwningNode());
+}
+
+UYSPlaybackGraphNode_State* UYSPlaybackGraphNode_Transition::GetPreviousState() const
+{
+	return Cast<UYSPlaybackGraphNode_State>(GetSourceNode());
 }
 
 FText UYSPlaybackGraphNode_Transition::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	// 같은 종류의 Task 가 여럿일 수 있어 인덱스를 붙인다.
-	const UYSPlaybackTask* Task = GetSourceTask();
-
-	if (Task == nullptr || HasValidOutput() == false)
+	if (HasValidOutput() == false)
 	{
-		return LOCTEXT("InvalidOutput", "출력 없음");
+		return IsEntryRoute() ? LOCTEXT("InvalidEntry", "진입 대상 없음") : LOCTEXT("InvalidOutput", "출력 없음");
 	}
 
-	const FText OutputText = FText::Format(
-		LOCTEXT("TransitionTitle", "[{0}] {1} · {2}"),
-		FText::AsNumber(TaskIndex),
-		Task->GetClass()->GetDisplayNameText(),
-		Task->GetOutputDisplayName(OutputIndex));
+	const FText OutputText = GetOutputText();
 
 	if (Actions.Num() > 0)
 	{
@@ -300,6 +452,28 @@ FText UYSPlaybackGraphNode_Transition::GetNodeTitle(ENodeTitleType::Type TitleTy
 	}
 
 	return OutputText;
+}
+
+FText UYSPlaybackGraphNode_Transition::GetOutputText() const
+{
+	if (IsEntryRoute())
+	{
+		return LOCTEXT("EntryRouteTitle", "진입");
+	}
+
+	const UYSPlaybackTask* Task = GetSourceTask();
+
+	if (Task == nullptr)
+	{
+		return LOCTEXT("InvalidOutput", "출력 없음");
+	}
+
+	// 같은 종류의 Task 가 여럿일 수 있어 인덱스를 붙인다.
+	return FText::Format(
+		LOCTEXT("TransitionTitle", "[{0}] {1} · {2}"),
+		FText::AsNumber(TaskIndex),
+		Task->GetClass()->GetDisplayNameText(),
+		Task->GetOutputDisplayName(OutputIndex));
 }
 
 FLinearColor UYSPlaybackGraphNode_Transition::GetNodeTitleColor() const

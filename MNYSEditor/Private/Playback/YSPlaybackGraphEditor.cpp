@@ -7,6 +7,7 @@
 #include "Framework/Commands/GenericCommands.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "GraphEditorActions.h"
+#include "Misc/TransactionObjectEvent.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Modules/ModuleManager.h"
 #include "Playback/YSPlaybackGraph.h"
@@ -235,15 +236,13 @@ void FYSPlaybackGraphEditor::DeleteSelectedNodes()
 
 		NodesToRemove.Add(Node);
 
-		// 상태에 붙어 있던 전환은 남기면 그래프에 떠다니고 컴파일에서 조용히 무시되므로 같이 지운다.
-		const UYSPlaybackGraphNode_State* StateNode = Cast<UYSPlaybackGraphNode_State>(Node);
-
-		if (StateNode == nullptr)
+		// 상태 · 묶음 입구에 붙어 있던 전환은 남기면 그래프에 떠다니고 컴파일에서 조용히 무시되므로 같이 지운다.
+		if (Node->IsA<UYSPlaybackGraphNode_State>() == false && Node->IsA<UYSPlaybackGraphNode_GroupEntry>() == false)
 		{
 			continue;
 		}
 
-		for (const UEdGraphPin* Pin : StateNode->Pins)
+		for (const UEdGraphPin* Pin : Node->Pins)
 		{
 			if (Pin == nullptr)
 			{
@@ -344,6 +343,47 @@ void FYSPlaybackGraphEditor::ImportFromSourceAbility()
 void FYSPlaybackGraphEditor::OnGraphChanged(const FEdGraphEditAction& Action)
 {
 	FYSPlaybackGraphCompiler::Compile(EditedAsset);
+}
+
+bool FYSPlaybackGraphEditor::MatchesContext(const FTransactionContext& InContext, const TArray<TPair<UObject*, FTransactionObjectEvent>>& TransactionObjectContexts) const
+{
+	if (IsValid(EditedAsset) == false)
+	{
+		return false;
+	}
+
+	const UPackage* Package = EditedAsset->GetPackage();
+
+	for (const TPair<UObject*, FTransactionObjectEvent>& ObjectContext : TransactionObjectContexts)
+	{
+		if (ObjectContext.Key != nullptr && ObjectContext.Key->GetPackage() == Package)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void FYSPlaybackGraphEditor::PostUndo(bool bSuccess)
+{
+	if (bSuccess == false || IsValid(EditedAsset) == false || EditedAsset->EdGraph == nullptr)
+	{
+		return;
+	}
+
+	if (GraphEditorWidget.IsValid())
+	{
+		GraphEditorWidget->ClearSelectionSet();
+	}
+
+	// 굽기는 이동 · 크기 트랜잭션 밖에서 돌고, 묶음 위젯은 되돌린 크기를 모른다. 위젯을 다시 만들면 다시 굽는다.
+	EditedAsset->EdGraph->NotifyGraphChanged();
+}
+
+void FYSPlaybackGraphEditor::PostRedo(bool bSuccess)
+{
+	PostUndo(bSuccess);
 }
 
 void FYSPlaybackGraphEditor::OnFinishedChangingProperties(const FPropertyChangedEvent& PropertyChangedEvent)

@@ -93,6 +93,8 @@ void SGraphNodeYSPlaybackState::UpdateGraphNode()
 	RightNodeBox.Reset();
 	LeftNodeBox.Reset();
 
+	LastLayoutPosition = FIntPoint(GraphNode->NodePosX, GraphNode->NodePosY);
+
 	// 노드 자체는 히트 테스트에서 빠진다. 클릭은 위에 덮인 핀이 받는다.
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 
@@ -218,6 +220,28 @@ void SGraphNodeYSPlaybackState::AddPin(const TSharedRef<SGraphPin>& PinToAdd)
 	default:
 		break;
 	}
+}
+
+void SGraphNodeYSPlaybackState::EndUserInteraction() const
+{
+	const UYSPlaybackGraphNode_Base* Node = Cast<UYSPlaybackGraphNode_Base>(GraphNode);
+
+	if (Node == nullptr)
+	{
+		return;
+	}
+
+	// 자리가 그대로면 다시 굽지 않는다. 굽기는 에셋을 더럽힌다.
+	const FIntPoint Position(Node->NodePosX, Node->NodePosY);
+
+	if (Position == LastLayoutPosition)
+	{
+		return;
+	}
+
+	// 끌어 놓은 자리에 따라 묶음 소속이 바뀐다.
+	LastLayoutPosition = Position;
+	Node->NotifyLayoutChanged();
 }
 
 bool SGraphNodeYSPlaybackState::OnVerifyNameTextChanged(const FText& InText, FText& OutErrorMessage)

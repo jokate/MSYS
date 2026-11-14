@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
+#include "Ability/AbilityComponent/YSPlaybackMachine.h"
 #include "Data/YSDataStruct.h"
 #include "General/YSEnum.h"
 #include "General/YSMacros.h"
@@ -167,7 +168,7 @@ struct FYSResumeRule
 };
 
 UCLASS()
-class MNYS_API UYSGameplayAbility : public UGameplayAbility
+class MNYS_API UYSGameplayAbility : public UGameplayAbility, public FYSPlaybackHost
 {
 	GENERATED_BODY()
 
@@ -203,8 +204,12 @@ public:
 	/** 이어하기 입구. 이 노드를 몽타주 없이 켜고 이 입력으로 경로를 본다. 다음 노드로 갔으면 true, 아니면 아무것도 켜지 않고 false. */
 	bool ResumePlayback(int32 Index, const FGameplayTag& InputTag, EYSInputPhase InputPhase);
 
-	UYSAbilityPlaybackBase* GetCurrentPlayback() const { return CurrentPlayback.Get(); }
-	int32 GetCurrentPlaybackIndex() const { return CurrentPlaybackIndex; }
+	/** 지금 잎 노드. 묶음 안이면 가장 안쪽 노드다. */
+	UYSAbilityPlaybackBase* GetCurrentPlayback() const { return PlaybackMachine.GetCurrent(); }
+	int32 GetCurrentPlaybackIndex() const { return PlaybackMachine.GetCurrentIndex(); }
+
+	/** 입력 · 히트 · 창 닫힘 · 컨텍스트 태그는 여기로 넣는다. 잎부터 바깥 묶음까지 차례로 받는다. */
+	FYSPlaybackMachine& GetPlaybackMachine() { return PlaybackMachine; }
 
 	// 지금 몽타주의 판정 구간(판정 시작 이벤트 노티파이)이 아직 안 끝났다. 이어하기가 끊긴 타를 다시 낼지 다음 타로 갈지 이것으로 정한다.
 	bool IsBeforeHitEnd() const;
@@ -237,6 +242,12 @@ protected:
 	const FYSSkillInfo* GetSkillInfo() const;
 
 	bool HasCommitOnEnterNode();
+
+	virtual const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& GetPlaybackNodes() override { return GetPlaybackArray(); }
+	virtual TSharedPtr<FYSPlaybackContext> GetPlaybackContextForMachine() const override { return PlaybackContext; }
+	virtual void OnPlaybackEntering(UYSAbilityPlaybackBase& Node) override;
+	virtual void OnPlaybackEntered(UYSAbilityPlaybackBase& Node) override;
+	virtual void OnPlaybackChainFinished() override { NotifyPlaybackChainFinished(); }
 
 private :
 	UFUNCTION()
@@ -290,13 +301,8 @@ private:
 	void EnsureRuntimePlaybacks();
 
 protected:
-	
-	UPROPERTY(VisibleAnywhere)
-	TWeakObjectPtr<UYSAbilityPlaybackBase> CurrentPlayback = nullptr;
-	
-	UPROPERTY()
-	int32 CurrentPlaybackIndex;
-	
+	FYSPlaybackMachine PlaybackMachine;
+
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Buff", meta = (Categories = "Buff"))
 	FGameplayTagContainer BuffTags;
 

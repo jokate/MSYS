@@ -40,10 +40,7 @@ void FYSAbilityHitContext::ReportHit(UObject* HitObject, const TArray<FHitResult
 		UpdateHitResult(HitObject, HitResult);
 	}
 
-	if ( UYSAbilityPlaybackBase* Playback = Ability->GetCurrentPlayback() )
-	{
-		Playback->OnHit(HitResults);
-	}
+	Ability->GetPlaybackMachine().OnHit(HitResults);
 }
 
 void FYSAbilityHitContext::OnOwnerEnded()
@@ -66,6 +63,7 @@ float FYSAbilityHitContext::GetEffectScale() const
 UYSGameplayAbility::UYSGameplayAbility()
 {
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+	PlaybackMachine.SetHost(this);
 }
 
 void UYSGameplayAbility::AddRuntimeEffectSpecHandle(const FActiveGameplayEffectHandle& Handle)
@@ -81,38 +79,30 @@ void UYSGameplayAbility::AddRuntimeEffectSpecHandle(const FActiveGameplayEffectH
 
 void UYSGameplayAbility::ActivePlayback(int32 Index)
 {
-	const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& PlaybackArray = GetPlaybackArray();
+	PlaybackMachine.Transition(Index);
+}
 
-	UYSAbilityPlaybackBase* Playback = PlaybackArray.IsValidIndex(Index) ? PlaybackArray[Index].Get() : nullptr;
-
-	// 범위 밖 · null 은 데이터 오류다. 그냥 돌려보내면 체인을 이어갈 주체가 없어 어빌리티가 켜진 채 남는다.
-	if ( IsValid(Playback) == false )
+void UYSGameplayAbility::OnPlaybackEntering(UYSAbilityPlaybackBase& Node)
+{
+	// 조준하다 취소해도 쿨다운이 돌지 않게, 시전이 확정되는 노드까지 커밋을 미룰 수 있다.
+	if ( Node.bCommitOnEnter == false || bHasCommitted )
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Playback] %s: 노드 %d 를 켤 수 없다(범위 밖 또는 null, 노드 %d개). 어빌리티를 종료한다."),
-			*GetName(), Index, PlaybackArray.Num());
-		NotifyPlaybackChainFinished();
 		return;
 	}
 
-	if ( IsValid(CurrentPlayback.Get()))
+	bHasCommitted = true;
+	CommitAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo);
+}
+
+void UYSGameplayAbility::OnPlaybackEntered(UYSAbilityPlaybackBase& Node)
+{
+	// 묶음은 자식을 담을 뿐이다. 일은 잎이 한다.
+	if ( Node.IsGroup() )
 	{
-		CurrentPlayback->EndPlay();
+		return;
 	}
 
-	CurrentPlayback = Playback;
-	CurrentPlaybackIndex = Index;
-
-	// 조준하다 취소해도 쿨다운이 돌지 않게, 시전이 확정되는 노드까지 커밋을 미룰 수 있다.
-	if ( Playback->bCommitOnEnter && bHasCommitted == false )
-	{
-		bHasCommitted = true;
-		CommitAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo);
-	}
-
-	CurrentPlayback->Play(PlaybackContext);
-
-	// 일이 시작됐는지는 Play 가 끝난 뒤에 안다. 몽타주 재생 실패처럼 Play 안에서 체인이 끝나도 이 노드의 몫은 센다.
-	bPlaybackDidWork |= Playback->DidWork();
+	bPlaybackDidWork |= Node.DidWork();
 }
 
 bool UYSGameplayAbility::IsBeforeHitEnd() const
@@ -147,24 +137,7 @@ bool UYSGameplayAbility::IsBeforeHitEnd() const
 
 bool UYSGameplayAbility::ResumePlayback(int32 Index, const FGameplayTag& InputTag, EYSInputPhase InputPhase)
 {
-	UYSAbilityPlaybackBase* Playback = GetPlaybackNode(Index);
-
-	if ( IsValid(Playback) == false || PlaybackContext.IsValid() == false )
-	{
-		return false;
-	}
-
-	// 경로가 다음 노드를 켤 때 ActivePlayback 이 이 노드를 끝내야 하므로 지금 노드로 둔다.
-	CurrentPlayback = Playback;
-	CurrentPlaybackIndex = Index;
-
-	if ( Playback->Resume(PlaybackContext, InputTag, InputPhase) )
-	{
-		return true;
-	}
-
-	CurrentPlayback = nullptr;
-	return false;
+	return PlaybackMachine.Resume(Index, InputTag, InputPhase);
 }
 
 bool UYSGameplayAbility::CheckCooldown(const FGameplayAbilitySpecHandle Handle,
@@ -323,12 +296,7 @@ void UYSGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, con
 		}
 	}
 
-	if ( IsValid(CurrentPlayback.Get()) )
-	{
-		CurrentPlayback.Get()->ReleaseMotionWarp();
-		// 시퀀스 플레이어는 어빌리티가 끝나도 스스로 멈추지 않는다. 안 끊으면 OnFinished 가 null 컨텍스트로 돌아오거나 bPauseAtEnd 로 굳는다.
-		CurrentPlayback.Get()->EndPlay();
-	}
+	PlaybackMachine.Stop();
 	
 	if ( bBlockMovementDuringAbility )
 	{
@@ -372,15 +340,8 @@ void UYSGameplayAbility::CancelAbility(const FGameplayAbilitySpecHandle Handle, 
 
 bool UYSGameplayAbility::TryTransition(const FGameplayTag& InputGameplayTag, EYSInputPhase InputPhase)
 {
-	UYSAbilityPlaybackBase* AbilityPlaybackBase = CurrentPlayback.Get();
-	if ( IsValid(AbilityPlaybackBase) == false )
-	{
-		return false;
-	}
-	
-	
 	// 입력 처리 여부를 TryTransition 의 반환으로 알린다 (예: 콤보 입력이 처리됐는지 무시됐는지 구분).
-	return	AbilityPlaybackBase->HandleInput(InputGameplayTag, InputPhase);
+	return PlaybackMachine.HandleInput(InputGameplayTag, InputPhase);
 }
 
 
@@ -429,9 +390,12 @@ void UYSGameplayAbility::EnsureRuntimePlaybacks()
 bool UYSGameplayAbility::CanStartPlayback(const TSharedPtr<FYSPlaybackContext>& Context) const
 {
 	// 사본이 아니라 그래프 원본을 본다. 발동 전이라 사본이 없을 수 있고, 조건만 읽는다.
-	const UYSAbilityPlaybackBase* First = IsValid(PlaybackGraph) && PlaybackGraph->Playbacks.Num() > 0 ? PlaybackGraph->Playbacks[0].Get() : nullptr;
+	if ( IsValid(PlaybackGraph) == false )
+	{
+		return false;
+	}
 
-	return IsValid(First) && First->CanStartWith(Context);
+	return FYSPlaybackMachine::CanEnter(PlaybackGraph->Playbacks, 0, Context);
 }
 
 const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& UYSGameplayAbility::GetPlaybackArray()
@@ -521,6 +485,7 @@ void UYSGameplayAbility::SetupPlayBack(const FGameplayEventData* TriggerEventDat
 
 	PlaybackContext->OwnerAbility = this;
 	PlaybackContext->Instigator = GetOwningActorFromActorInfo();
+	PlaybackContext->Machine = &PlaybackMachine;
 
 	UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 

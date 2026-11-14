@@ -110,10 +110,7 @@ bool UYSAbilityEventAction_HitContextTarget::Execute_Implementation(UYSGameplayA
 		HitContext->UpdateHitResult(this, HitResult);
 	}
 
-	if ( UYSAbilityPlaybackBase* Playback = OwningAbility->GetCurrentPlayback() )
-	{
-		Playback->OnHit(HitResults);
-	}
+	OwningAbility->GetPlaybackMachine().OnHit(HitResults);
 
 	return true;
 }
@@ -356,13 +353,13 @@ bool UYSAbilityEventAction_CheckContextTag::Execute_Implementation(UYSGameplayAb
 	if ( IsValid(OwningAbility) == false )
 		return false;
 
-	UYSAbilityPlaybackBase* PlaybackBase = const_cast<UYSAbilityPlaybackBase*>(OwningAbility->GetCurrentPlayback());
-	
-	if (IsValid(PlaybackBase) == false)
+	if ( IsValid(OwningAbility->GetCurrentPlayback()) == false )
+	{
 		return false;
-	
-	PlaybackBase->HandleContextTagChanged();
-	
+	}
+
+	OwningAbility->GetPlaybackMachine().HandleContextTagChanged();
+
 	return true;
 }
 

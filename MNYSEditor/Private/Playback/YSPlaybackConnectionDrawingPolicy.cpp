@@ -67,15 +67,15 @@ void FYSPlaybackConnectionDrawingPolicy::DetermineLinkGeometry(FArrangedChildren
 	// 상태 → 전환 연결의 양 끝을 이전 상태와 다음 상태로 바꿔치기해야 두 연결이 선 하나로 합쳐진다.
 	if (const UYSPlaybackGraphNode_Transition* TransitionNode = Cast<UYSPlaybackGraphNode_Transition>(InputPin->GetOwningNode()))
 	{
-		UYSPlaybackGraphNode_State* PrevState = TransitionNode->GetPreviousState();
+		UYSPlaybackGraphNode_Base* PrevNode = TransitionNode->GetSourceNode();
 		UYSPlaybackGraphNode_Base* NextNode = TransitionNode->GetTargetNode();
 
-		if (PrevState == nullptr || NextNode == nullptr)
+		if (PrevNode == nullptr || NextNode == nullptr)
 		{
 			return;
 		}
 
-		const int32* PrevIndex = NodeWidgetMap.Find(PrevState);
+		const int32* PrevIndex = NodeWidgetMap.Find(PrevNode);
 		const int32* NextIndex = NodeWidgetMap.Find(NextNode);
 
 		if (PrevIndex != nullptr && NextIndex != nullptr)

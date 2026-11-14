@@ -37,13 +37,19 @@ namespace YSPlaybackGraphJson
 		TArray<FString> Errors;
 		TArray<FString> Warnings;
 
-		// 그래프에서는 화살표만이 경로의 출처라 상태 쪽 경로 칸은 쓰지도 받지도 않는다. 컴파일 산출물을 볼 때만 끈다.
+		// 그래프에서는 화살표만이 경로의 출처라 상태 · 묶음 쪽 경로 칸은 쓰지도 받지도 않는다. 컴파일 산출물을 볼 때만 끈다.
 		bool bSkipTaskRoutes = true;
 	};
 
-	static bool IsTaskRoutes(const FProperty* Property)
+	// 화살표에서 구워지는 칸. Task 출력 경로와 묶음 진입 경로.
+	static bool IsBakedRoutes(const FProperty* Property)
 	{
-		return Property->GetFName() == GET_MEMBER_NAME_CHECKED(UYSPlaybackTask, OutputRoutes) && Property->GetOwnerClass() == UYSPlaybackTask::StaticClass();
+		if (Property->GetFName() == GET_MEMBER_NAME_CHECKED(UYSPlaybackTask, OutputRoutes) && Property->GetOwnerClass() == UYSPlaybackTask::StaticClass())
+		{
+			return true;
+		}
+
+		return Property->GetFName() == GET_MEMBER_NAME_CHECKED(UYSPlaybackGroup, EntryRoutes) && Property->GetOwnerClass() == UYSPlaybackGroup::StaticClass();
 	}
 
 	static bool IsInstancedObject(const FProperty* Property)
@@ -120,7 +126,7 @@ namespace YSPlaybackGraphJson
 		{
 			const FProperty* Property = *It;
 
-			if (Property->HasAnyPropertyFlags(CPF_Transient | CPF_Deprecated) || (Context.bSkipTaskRoutes && IsTaskRoutes(Property)))
+			if (Property->HasAnyPropertyFlags(CPF_Transient | CPF_Deprecated) || (Context.bSkipTaskRoutes && IsBakedRoutes(Property)))
 			{
 				continue;
 			}
@@ -229,7 +235,7 @@ namespace YSPlaybackGraphJson
 				continue;
 			}
 
-			if (IsTaskRoutes(Property))
+			if (IsBakedRoutes(Property))
 			{
 				Context.Errors.Add(FString::Printf(TEXT("%s : 경로는 transitions 로 넣는다"), *FieldPath));
 				continue;
@@ -389,18 +395,23 @@ namespace YSPlaybackGraphJson
 		return { MakeShared<FJsonValueNumber>(Node.NodePosX), MakeShared<FJsonValueNumber>(Node.NodePosY) };
 	}
 
-	static bool ReadPosition(const FJsonObject& In, int32& OutX, int32& OutY)
+	static bool ReadPair(const FJsonObject& In, const TCHAR* Field, int32& OutX, int32& OutY)
 	{
-		const TArray<TSharedPtr<FJsonValue>>* Position = nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* Pair = nullptr;
 
-		if (In.TryGetArrayField(TEXT("pos"), Position) == false || Position->Num() != 2)
+		if (In.TryGetArrayField(Field, Pair) == false || Pair->Num() != 2)
 		{
 			return false;
 		}
 
-		OutX = static_cast<int32>((*Position)[0]->AsNumber());
-		OutY = static_cast<int32>((*Position)[1]->AsNumber());
+		OutX = static_cast<int32>((*Pair)[0]->AsNumber());
+		OutY = static_cast<int32>((*Pair)[1]->AsNumber());
 		return true;
+	}
+
+	static bool ReadPosition(const FJsonObject& In, int32& OutX, int32& OutY)
+	{
+		return ReadPair(In, TEXT("pos"), OutX, OutY);
 	}
 
 	static const FArrayProperty* TransitionArrayProperty(FName Name)
@@ -455,7 +466,7 @@ namespace YSPlaybackGraphJson
 		}
 
 		const TArray<UYSPlaybackGraphNode_State*> StateNodes = GatherStatesInCompileOrder(*Asset.EdGraph);
-		TMap<const UYSPlaybackGraphNode_State*, FString> Names;
+		TMap<const UYSPlaybackGraphNode_Base*, FString> Names;
 		TSet<FString> UsedNames = { EndName, StayName };
 		TArray<TSharedPtr<FJsonValue>> States;
 
@@ -480,17 +491,53 @@ namespace YSPlaybackGraphJson
 			State->SetField(TEXT("playback"), StateNode->Playback != nullptr
 				? StaticCastSharedRef<FJsonValue>(MakeShared<FJsonValueObject>(ExportObject(StateNode->Playback, Context)))
 				: MakeShared<FJsonValueNull>());
+
+			if (StateNode->IsA<UYSPlaybackGraphNode_Group>())
+			{
+				State->SetArrayField(TEXT("size"), { MakeShared<FJsonValueNumber>(StateNode->NodeWidth), MakeShared<FJsonValueNumber>(StateNode->NodeHeight) });
+			}
+
 			States.Add(MakeShared<FJsonValueObject>(State));
+		}
+
+		// 묶음 입구는 이름이 없어 순서대로 붙인다. 소속은 pos 로 정해진다.
+		TArray<const UYSPlaybackGraphNode_Base*> Sources(StateNodes);
+		TArray<TSharedPtr<FJsonValue>> Entries;
+
+		for (const UEdGraphNode* Node : Asset.EdGraph->Nodes)
+		{
+			const UYSPlaybackGraphNode_GroupEntry* EntryNode = Cast<UYSPlaybackGraphNode_GroupEntry>(Node);
+
+			if (EntryNode == nullptr)
+			{
+				continue;
+			}
+
+			FString Name = FString::Printf(TEXT("Entry%d"), Entries.Num());
+
+			if (UsedNames.Contains(Name))
+			{
+				Name = FString::Printf(TEXT("Entry%d_%d"), Entries.Num(), StateNodes.Num());
+			}
+
+			UsedNames.Add(Name);
+			Names.Add(EntryNode, Name);
+			Sources.Add(EntryNode);
+
+			TSharedPtr<FJsonObject> Entry = MakeShared<FJsonObject>();
+			Entry->SetStringField(TEXT("name"), Name);
+			Entry->SetArrayField(TEXT("pos"), ToJsonPosition(*EntryNode));
+			Entries.Add(MakeShared<FJsonValueObject>(Entry));
 		}
 
 		const FArrayProperty* ConditionsProperty = TransitionArrayProperty(GET_MEMBER_NAME_CHECKED(UYSPlaybackGraphNode_Transition, TransitionConditions));
 		const FArrayProperty* ActionsProperty = TransitionArrayProperty(GET_MEMBER_NAME_CHECKED(UYSPlaybackGraphNode_Transition, Actions));
 		TArray<TSharedPtr<FJsonValue>> Transitions;
 
-		for (const UYSPlaybackGraphNode_State* StateNode : StateNodes)
+		for (const UYSPlaybackGraphNode_Base* SourceNode : Sources)
 		{
 			TArray<UYSPlaybackGraphNode_Transition*> Outgoing;
-			FYSPlaybackGraphCompiler::GatherOutgoingTransitions(*StateNode, Outgoing);
+			FYSPlaybackGraphCompiler::GatherOutgoingTransitions(*SourceNode, Outgoing);
 
 			for (const UYSPlaybackGraphNode_Transition* TransitionNode : Outgoing)
 			{
@@ -507,7 +554,7 @@ namespace YSPlaybackGraphJson
 				}
 
 				TSharedPtr<FJsonObject> Transition = MakeShared<FJsonObject>();
-				Transition->SetStringField(TEXT("from"), Names.FindRef(StateNode));
+				Transition->SetStringField(TEXT("from"), Names.FindRef(SourceNode));
 				Transition->SetNumberField(TEXT("task"), TransitionNode->TaskIndex);
 				Transition->SetNumberField(TEXT("output"), TransitionNode->OutputIndex);
 				Transition->SetStringField(TEXT("to"), To);
@@ -520,6 +567,7 @@ namespace YSPlaybackGraphJson
 		}
 
 		Root->SetArrayField(TEXT("states"), States);
+		Root->SetArrayField(TEXT("entries"), Entries);
 		Root->SetArrayField(TEXT("transitions"), Transitions);
 		return Root;
 	}
@@ -527,6 +575,7 @@ namespace YSPlaybackGraphJson
 	static void WriteCompileResult(const UYSPlaybackGraphAsset& Asset, FJsonObject& Out)
 	{
 		int32 Routes = 0;
+		int32 EntryRoutes = 0;
 		int32 Conditions = 0;
 		int32 Actions = 0;
 
@@ -562,12 +611,27 @@ namespace YSPlaybackGraphJson
 					}
 				}
 			}
+
+			const UYSPlaybackGroup* Group = Cast<UYSPlaybackGroup>(Playback);
+
+			if (Group == nullptr)
+			{
+				continue;
+			}
+
+			for (const FYSPlaybackRoute& Route : Group->EntryRoutes)
+			{
+				++EntryRoutes;
+				Conditions += Route.Conditions.Num();
+				Actions += Route.Actions.Num();
+			}
 		}
 
 		Compiled->SetArrayField(TEXT("nodes"), Nodes);
 
 		Out.SetNumberField(TEXT("nodes"), Asset.Playbacks.Num());
 		Out.SetNumberField(TEXT("routes"), Routes);
+		Out.SetNumberField(TEXT("entry_routes"), EntryRoutes);
 		Out.SetNumberField(TEXT("conditions"), Conditions);
 		Out.SetNumberField(TEXT("actions"), Actions);
 		Out.SetNumberField(TEXT("compile_serial"), Asset.CompileSerial);
@@ -578,6 +642,10 @@ namespace YSPlaybackGraphJson
 	struct FParsedTransition
 	{
 		int32 From = INDEX_NONE;
+
+		// 묶음 입구에서 나가면 From 대신 이 번호를 쓴다.
+		int32 FromEntry = INDEX_NONE;
+
 		int32 To = INDEX_NONE;
 		bool bStay = false;
 		int32 TaskIndex = 0;
@@ -596,10 +664,59 @@ namespace YSPlaybackGraphJson
 		bool bHasPosition = false;
 		int32 PosX = 0;
 		int32 PosY = 0;
+		bool bHasSize = false;
+		int32 Width = 0;
+		int32 Height = 0;
 		TObjectPtr<UYSAbilityPlaybackBase> Playback;
 	};
 
-	static void ParseGraph(const FJsonObject& Root, TArray<FParsedState>& OutStates, TArray<FParsedTransition>& OutTransitions, FContext& Context)
+	struct FParsedEntry
+	{
+		FString Name;
+		int32 PosX = 0;
+		int32 PosY = 0;
+	};
+
+	// 묶음 입구는 자리로 소속이 정해져서 pos 가 꼭 있어야 한다.
+	static void ParseEntries(const FJsonObject& Root, TSet<FString>& UsedNames, TArray<FParsedEntry>& OutEntries, FContext& Context)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+
+		if (Root.TryGetArrayField(TEXT("entries"), Entries) == false)
+		{
+			return;
+		}
+
+		for (int32 Index = 0; Index < Entries->Num(); ++Index)
+		{
+			const FString Path = FString::Printf(TEXT("entries[%d]"), Index);
+			const TSharedPtr<FJsonObject>* In = nullptr;
+			FParsedEntry Entry;
+
+			if ((*Entries)[Index]->TryGetObject(In) == false || (*In)->TryGetStringField(TEXT("name"), Entry.Name) == false || Entry.Name.IsEmpty())
+			{
+				Context.Errors.Add(FString::Printf(TEXT("%s : name 이 있는 오브젝트여야 한다"), *Path));
+				continue;
+			}
+
+			if (UsedNames.Contains(Entry.Name))
+			{
+				Context.Errors.Add(FString::Printf(TEXT("%s : 이름 '%s' 가 겹치거나 예약어(End · Stay)다"), *Path, *Entry.Name));
+				continue;
+			}
+
+			if (ReadPosition(**In, Entry.PosX, Entry.PosY) == false)
+			{
+				Context.Errors.Add(FString::Printf(TEXT("%s : pos 가 있어야 묶음 소속이 정해진다"), *Path));
+				continue;
+			}
+
+			UsedNames.Add(Entry.Name);
+			OutEntries.Add(Entry);
+		}
+	}
+
+	static void ParseGraph(const FJsonObject& Root, TArray<FParsedState>& OutStates, TArray<FParsedEntry>& OutEntries, TArray<FParsedTransition>& OutTransitions, FContext& Context)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* States = nullptr;
 
@@ -631,6 +748,7 @@ namespace YSPlaybackGraphJson
 
 			NameToIndex.Add(State.Name, Index);
 			State.bHasPosition = ReadPosition(**In, State.PosX, State.PosY);
+			State.bHasSize = ReadPair(**In, TEXT("size"), State.Width, State.Height);
 
 			const TSharedPtr<FJsonValue> PlaybackJson = (*In)->TryGetField(TEXT("playback"));
 
@@ -638,6 +756,28 @@ namespace YSPlaybackGraphJson
 			{
 				State.Playback = Cast<UYSAbilityPlaybackBase>(ImportObject(PlaybackJson, UYSAbilityPlaybackBase::StaticClass(), GetTransientPackage(), Path + TEXT(".playback"), Context));
 			}
+
+			// 기본 배치로 놓으면 묶음 상자가 옆 상태를 덮어 소속이 멋대로 생긴다.
+			if (State.Playback != nullptr && State.Playback->IsGroup() && (State.bHasPosition == false || State.bHasSize == false))
+			{
+				Context.Errors.Add(FString::Printf(TEXT("%s : 묶음은 pos 와 size 가 있어야 한다"), *Path));
+			}
+		}
+
+		TSet<FString> UsedNames = { EndName, StayName };
+
+		for (const TPair<FString, int32>& Pair : NameToIndex)
+		{
+			UsedNames.Add(Pair.Key);
+		}
+
+		ParseEntries(Root, UsedNames, OutEntries, Context);
+
+		TMap<FString, int32> EntryToIndex;
+
+		for (int32 Index = 0; Index < OutEntries.Num(); ++Index)
+		{
+			EntryToIndex.Add(OutEntries[Index].Name, Index);
 		}
 
 		const FArrayProperty* ConditionsProperty = TransitionArrayProperty(GET_MEMBER_NAME_CHECKED(UYSPlaybackGraphNode_Transition, TransitionConditions));
@@ -674,9 +814,19 @@ namespace YSPlaybackGraphJson
 			{
 				Transition.From = *FromIndex;
 			}
+			else if (const int32* FromEntry = EntryToIndex.Find(From))
+			{
+				Transition.FromEntry = *FromEntry;
+			}
 			else
 			{
-				Context.Errors.Add(FString::Printf(TEXT("%s.from : 상태 '%s' 가 없다"), *Path, *From));
+				Context.Errors.Add(FString::Printf(TEXT("%s.from : 상태나 묶음 입구 '%s' 가 없다"), *Path, *From));
+			}
+
+			// 진입 경로는 Task 출력이 아니다. 같은 묶음 안의 상태인지는 컴파일러가 본다.
+			if (Transition.FromEntry != INDEX_NONE && NameToIndex.Contains(To) == false)
+			{
+				Context.Errors.Add(FString::Printf(TEXT("%s.to : 묶음 입구에서는 상태로만 간다"), *Path));
 			}
 
 			if (To == StayName)
@@ -733,7 +883,39 @@ namespace YSPlaybackGraphJson
 		return Node;
 	}
 
-	static void RebuildGraph(UYSPlaybackGraphAsset& Asset, const TArray<FParsedState>& States, const TArray<FParsedTransition>& Transitions)
+	// 묶음이면 묶음 노드로 만든다. 묶음인지는 플레이백 클래스로 안다.
+	template <typename NodeType>
+	static NodeType* CreateStateNode(UEdGraph& Graph, const FParsedState& State, int32 Index)
+	{
+		FGraphNodeCreator<NodeType> Creator(Graph);
+		NodeType* StateNode = Creator.CreateNode(false);
+		StateNode->NodePosX = Index * StateSpacingX;
+		StateNode->NodePosY = 0;
+		StateNode->StateName = State.Name;
+
+		if (State.bHasPosition)
+		{
+			StateNode->NodePosX = State.PosX;
+			StateNode->NodePosY = State.PosY;
+		}
+
+		if (State.bHasSize)
+		{
+			StateNode->NodeWidth = State.Width;
+			StateNode->NodeHeight = State.Height;
+		}
+
+		if (State.Playback != nullptr)
+		{
+			StateNode->Playback = DuplicateObject<UYSAbilityPlaybackBase>(State.Playback, StateNode);
+			StateNode->PlaybackClass = State.Playback->GetClass();
+		}
+
+		Creator.Finalize();
+		return StateNode;
+	}
+
+	static void RebuildGraph(UYSPlaybackGraphAsset& Asset, const TArray<FParsedState>& States, const TArray<FParsedEntry>& Entries, const TArray<FParsedTransition>& Transitions)
 	{
 		UEdGraph& Graph = *Asset.EdGraph;
 		Graph.Modify();
@@ -763,20 +945,21 @@ namespace YSPlaybackGraphJson
 		for (int32 Index = 0; Index < States.Num(); ++Index)
 		{
 			const FParsedState& State = States[Index];
-			FGraphNodeCreator<UYSPlaybackGraphNode_State> Creator(Graph);
-			UYSPlaybackGraphNode_State* StateNode = Creator.CreateNode(false);
-			StateNode->NodePosX = State.bHasPosition ? State.PosX : Index * StateSpacingX;
-			StateNode->NodePosY = State.bHasPosition ? State.PosY : 0;
-			StateNode->StateName = State.Name;
 
-			if (State.Playback != nullptr)
+			if (State.Playback != nullptr && State.Playback->IsGroup())
 			{
-				StateNode->Playback = DuplicateObject<UYSAbilityPlaybackBase>(State.Playback, StateNode);
-				StateNode->PlaybackClass = State.Playback->GetClass();
+				StateNodes.Add(CreateStateNode<UYSPlaybackGraphNode_Group>(Graph, State, Index));
+				continue;
 			}
 
-			Creator.Finalize();
-			StateNodes.Add(StateNode);
+			StateNodes.Add(CreateStateNode<UYSPlaybackGraphNode_State>(Graph, State, Index));
+		}
+
+		TArray<UYSPlaybackGraphNode_GroupEntry*> EntryNodes;
+
+		for (const FParsedEntry& Entry : Entries)
+		{
+			EntryNodes.Add(PlaceNode<UYSPlaybackGraphNode_GroupEntry>(Graph, Entry.PosX, Entry.PosY));
 		}
 
 		if (EntryNode != nullptr && EntryNode->GetOutputPin() != nullptr && StateNodes[0]->GetInputPin() != nullptr)
@@ -792,8 +975,21 @@ namespace YSPlaybackGraphJson
 
 		for (const FParsedTransition& Transition : Transitions)
 		{
-			UYSPlaybackGraphNode_State* FromNode = StateNodes[Transition.From];
-			int32& RouteCount = RouteCounts.FindOrAdd(Transition.From);
+			UYSPlaybackGraphNode_Base* FromNode = nullptr;
+			int32 FromKey = Transition.From;
+
+			// 묶음 입구는 상태 번호 뒤에 이어 센다. 화살표 자리를 나눠 쓰는 열쇠일 뿐이다.
+			if (Transition.FromEntry != INDEX_NONE)
+			{
+				FromNode = EntryNodes[Transition.FromEntry];
+				FromKey = States.Num() + Transition.FromEntry;
+			}
+			else
+			{
+				FromNode = StateNodes[Transition.From];
+			}
+
+			int32& RouteCount = RouteCounts.FindOrAdd(FromKey);
 
 			FGraphNodeCreator<UYSPlaybackGraphNode_Transition> Creator(Graph);
 			UYSPlaybackGraphNode_Transition* TransitionNode = Creator.CreateNode(false);
@@ -910,8 +1106,9 @@ FString UYSPlaybackGraphScript::ApplyGraphJson(UYSPlaybackGraphAsset* Asset, con
 	}
 
 	TArray<FParsedState> States;
+	TArray<FParsedEntry> Entries;
 	TArray<FParsedTransition> Transitions;
-	ParseGraph(*Root, States, Transitions, Context);
+	ParseGraph(*Root, States, Entries, Transitions, Context);
 
 	if (Context.Errors.Num() > 0)
 	{
@@ -929,7 +1126,7 @@ FString UYSPlaybackGraphScript::ApplyGraphJson(UYSPlaybackGraphAsset* Asset, con
 	{
 		const FScopedTransaction Transaction(LOCTEXT("ApplyGraphJson", "JSON 으로 플레이백 그래프 다시 쓰기"));
 		Asset->Modify();
-		RebuildGraph(*Asset, States, Transitions);
+		RebuildGraph(*Asset, States, Entries, Transitions);
 	}
 
 	Result->SetStringField(TEXT("backup"), BackupPath);
@@ -949,6 +1146,25 @@ FString UYSPlaybackGraphScript::GetCompileResult(UYSPlaybackGraphAsset* Asset)
 		Context.Errors.Add(TEXT("그래프 애셋이 아니다"));
 		return Finish(Result, Context);
 	}
+
+	WriteCompileResult(*Asset, *Result);
+	return Finish(Result, Context);
+}
+
+FString UYSPlaybackGraphScript::CompileGraph(UYSPlaybackGraphAsset* Asset)
+{
+	using namespace YSPlaybackGraphJson;
+
+	FContext Context;
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	if (IsValid(Asset) == false || Asset->EdGraph == nullptr)
+	{
+		Context.Errors.Add(TEXT("그래프가 있는 그래프 애셋이 아니다"));
+		return Finish(Result, Context);
+	}
+
+	FYSPlaybackGraphCompiler::Compile(Asset);
 
 	WriteCompileResult(*Asset, *Result);
 	return Finish(Result, Context);

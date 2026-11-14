@@ -269,7 +269,7 @@ public :
 	float DelayTime = 0.f;
 };
 
-/** 시작하자마자 경로 조건으로 다음 노드를 고른다. 통과한 경로가 없으면 체인을 끝낸다. 첫 노드에 두면 발동 전에 미리 볼 수 있다(CanStartWith). */
+/** 시작하자마자 경로 조건으로 다음 노드를 고른다. 통과한 경로가 없으면 체인을 끝낸다. 첫 노드에 두면 발동 전에 미리 볼 수 있다(상태 기계 CanEnter). */
 UCLASS(DisplayName = "즉시 분기")
 class MNYS_API UYSPlaybackTask_Branch : public UYSPlaybackTask
 {
