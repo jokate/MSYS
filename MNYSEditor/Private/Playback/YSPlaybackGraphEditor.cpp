@@ -24,6 +24,7 @@
 
 const FName FYSPlaybackGraphEditor::GraphCanvasTabId(TEXT("YSPlaybackGraphEditor_GraphCanvas"));
 const FName FYSPlaybackGraphEditor::DetailsTabId(TEXT("YSPlaybackGraphEditor_Details"));
+const FName FYSPlaybackGraphEditor::ToolkitName(TEXT("YSPlaybackGraphEditor"));
 
 FYSPlaybackGraphEditor::~FYSPlaybackGraphEditor()
 {
@@ -468,7 +469,7 @@ FString FYSPlaybackGraphEditor::GetReferencerName() const
 
 FName FYSPlaybackGraphEditor::GetToolkitFName() const
 {
-	return FName(TEXT("YSPlaybackGraphEditor"));
+	return ToolkitName;
 }
 
 FText FYSPlaybackGraphEditor::GetBaseToolkitName() const

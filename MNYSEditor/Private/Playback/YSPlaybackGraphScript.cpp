@@ -9,14 +9,20 @@
 #include "Ability/AbilityComponent/YSPlaybackTask.h"
 #include "Dom/JsonObject.h"
 #include "EdGraph/EdGraph.h"
+#include "Editor.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GraphEditor.h"
+#include "ImageUtils.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/OutputDeviceNull.h"
 #include "Misc/Paths.h"
 #include "Misc/SecureHash.h"
 #include "Playback/YSPlaybackGraphCompiler.h"
+#include "Playback/YSPlaybackGraphEditor.h"
 #include "Playback/YSPlaybackGraphNode.h"
 #include "ScopedTransaction.h"
+#include "Subsystems/AssetEditorSubsystem.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "StructUtils/InstancedStruct.h"
@@ -409,6 +415,46 @@ namespace YSPlaybackGraphJson
 		return true;
 	}
 
+	static TOptional<FIntPoint> ReadPoint(const FJsonObject& In, const TCHAR* Field)
+	{
+		FIntPoint Point;
+
+		if (ReadPair(In, Field, Point.X, Point.Y) == false)
+		{
+			return TOptional<FIntPoint>();
+		}
+
+		return Point;
+	}
+
+	// 종료 · 유지 노드는 이름이 없어 출발 상태에 자리를 매단다. 출발 상태마다 하나씩이라 처음 만난 것을 쓴다.
+	static void WriteFlowNodePositions(const UYSPlaybackGraphNode_Base& Source, FJsonObject& Out)
+	{
+		TArray<UYSPlaybackGraphNode_Transition*> Outgoing;
+		FYSPlaybackGraphCompiler::GatherOutgoingTransitions(Source, Outgoing);
+
+		for (const UYSPlaybackGraphNode_Transition* TransitionNode : Outgoing)
+		{
+			const UYSPlaybackGraphNode_Base* Target = TransitionNode->GetTargetNode();
+
+			if (Target == nullptr)
+			{
+				continue;
+			}
+
+			if (Target->IsA<UYSPlaybackGraphNode_Exit>() && Out.HasField(TEXT("exit_pos")) == false)
+			{
+				Out.SetArrayField(TEXT("exit_pos"), ToJsonPosition(*Target));
+				continue;
+			}
+
+			if (Target->IsA<UYSPlaybackGraphNode_Stay>() && Out.HasField(TEXT("stay_pos")) == false)
+			{
+				Out.SetArrayField(TEXT("stay_pos"), ToJsonPosition(*Target));
+			}
+		}
+	}
+
 	static bool ReadPosition(const FJsonObject& In, int32& OutX, int32& OutY)
 	{
 		return ReadPair(In, TEXT("pos"), OutX, OutY);
@@ -497,6 +543,7 @@ namespace YSPlaybackGraphJson
 				State->SetArrayField(TEXT("size"), { MakeShared<FJsonValueNumber>(StateNode->NodeWidth), MakeShared<FJsonValueNumber>(StateNode->NodeHeight) });
 			}
 
+			WriteFlowNodePositions(*StateNode, *State);
 			States.Add(MakeShared<FJsonValueObject>(State));
 		}
 
@@ -667,6 +714,8 @@ namespace YSPlaybackGraphJson
 		bool bHasSize = false;
 		int32 Width = 0;
 		int32 Height = 0;
+		TOptional<FIntPoint> ExitPosition;
+		TOptional<FIntPoint> StayPosition;
 		TObjectPtr<UYSAbilityPlaybackBase> Playback;
 	};
 
@@ -749,6 +798,8 @@ namespace YSPlaybackGraphJson
 			NameToIndex.Add(State.Name, Index);
 			State.bHasPosition = ReadPosition(**In, State.PosX, State.PosY);
 			State.bHasSize = ReadPair(**In, TEXT("size"), State.Width, State.Height);
+			State.ExitPosition = ReadPoint(**In, TEXT("exit_pos"));
+			State.StayPosition = ReadPoint(**In, TEXT("stay_pos"));
 
 			const TSharedPtr<FJsonValue> PlaybackJson = (*In)->TryGetField(TEXT("playback"));
 
@@ -1020,13 +1071,15 @@ namespace YSPlaybackGraphJson
 			else if (Transition.bStay)
 			{
 				UYSPlaybackGraphNode_Base*& Stay = StayNodes.FindOrAdd(Transition.From);
-				Stay = Stay != nullptr ? Stay : PlaceNode<UYSPlaybackGraphNode_Stay>(Graph, FromNode->NodePosX + 120, FromNode->NodePosY - 220);
+				const FIntPoint Position = States[Transition.From].StayPosition.Get(FIntPoint(FromNode->NodePosX + 120, FromNode->NodePosY - 220));
+				Stay = Stay != nullptr ? Stay : PlaceNode<UYSPlaybackGraphNode_Stay>(Graph, Position.X, Position.Y);
 				TargetNode = Stay;
 			}
 			else
 			{
 				UYSPlaybackGraphNode_Base*& Exit = ExitNodes.FindOrAdd(Transition.From);
-				Exit = Exit != nullptr ? Exit : PlaceNode<UYSPlaybackGraphNode_Exit>(Graph, FromNode->NodePosX + 120, FromNode->NodePosY + 320);
+				const FIntPoint Position = States[Transition.From].ExitPosition.Get(FIntPoint(FromNode->NodePosX + 120, FromNode->NodePosY + 320));
+				Exit = Exit != nullptr ? Exit : PlaceNode<UYSPlaybackGraphNode_Exit>(Graph, Position.X, Position.Y);
 				TargetNode = Exit;
 			}
 
@@ -1167,6 +1220,117 @@ FString UYSPlaybackGraphScript::CompileGraph(UYSPlaybackGraphAsset* Asset)
 	FYSPlaybackGraphCompiler::Compile(Asset);
 
 	WriteCompileResult(*Asset, *Result);
+	return Finish(Result, Context);
+}
+
+namespace YSPlaybackGraphView
+{
+	static TSharedPtr<SGraphEditor> FindGraphEditor(UYSPlaybackGraphAsset& Asset)
+	{
+		if (GEditor == nullptr)
+		{
+			return nullptr;
+		}
+
+		UAssetEditorSubsystem* Subsystem = GEditor->GetEditorSubsystem<UAssetEditorSubsystem>();
+
+		if (Subsystem == nullptr)
+		{
+			return nullptr;
+		}
+
+		IAssetEditorInstance* Instance = Subsystem->FindEditorForAsset(&Asset, false);
+
+		if (Instance == nullptr || Instance->GetEditorName() != FYSPlaybackGraphEditor::ToolkitName)
+		{
+			return nullptr;
+		}
+
+		return static_cast<FYSPlaybackGraphEditor*>(Instance)->GetGraphEditor();
+	}
+}
+
+FString UYSPlaybackGraphScript::FocusGraph(UYSPlaybackGraphAsset* Asset)
+{
+	using namespace YSPlaybackGraphJson;
+
+	FContext Context;
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	if (IsValid(Asset) == false || GEditor == nullptr)
+	{
+		Context.Errors.Add(TEXT("그래프 애셋이 아니거나 에디터가 없다"));
+		return Finish(Result, Context);
+	}
+
+	// 막 연 에디터는 패널 크기가 아직 없어 맞춤이 빠진다.
+	if (YSPlaybackGraphView::FindGraphEditor(*Asset).IsValid() == false)
+	{
+		Context.Warnings.Add(TEXT("에디터를 막 열었다. 맞춤이 빠질 수 있으니 한 번 더 부른다"));
+	}
+
+	GEditor->GetEditorSubsystem<UAssetEditorSubsystem>()->OpenEditorForAsset(Asset);
+
+	const TSharedPtr<SGraphEditor> GraphEditor = YSPlaybackGraphView::FindGraphEditor(*Asset);
+
+	if (GraphEditor.IsValid() == false)
+	{
+		Context.Errors.Add(TEXT("그래프 에디터를 찾지 못했다"));
+		return Finish(Result, Context);
+	}
+
+	GraphEditor->ZoomToFit(false);
+	return Finish(Result, Context);
+}
+
+FString UYSPlaybackGraphScript::CaptureGraph(UYSPlaybackGraphAsset* Asset, const FString& FilePath)
+{
+	using namespace YSPlaybackGraphJson;
+
+	FContext Context;
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	if (IsValid(Asset) == false || FilePath.IsEmpty())
+	{
+		Context.Errors.Add(TEXT("그래프 애셋과 저장 경로가 있어야 한다"));
+		return Finish(Result, Context);
+	}
+
+	const TSharedPtr<SGraphEditor> GraphEditor = YSPlaybackGraphView::FindGraphEditor(*Asset);
+
+	if (GraphEditor.IsValid() == false)
+	{
+		Context.Errors.Add(TEXT("열린 그래프 에디터가 없다. FocusGraph 를 먼저 부른다"));
+		return Finish(Result, Context);
+	}
+
+	TArray<FColor> Pixels;
+	FIntVector Size;
+
+	if (FSlateApplication::Get().TakeScreenshot(GraphEditor.ToSharedRef(), Pixels, Size) == false)
+	{
+		Context.Errors.Add(TEXT("그래프 패널을 찍지 못했다. 탭이 가려져 있으면 FocusGraph 를 다시 부른다"));
+		return Finish(Result, Context);
+	}
+
+	// 창 버퍼의 알파는 0 일 수 있어 그대로 저장하면 투명한 그림이 된다.
+	for (FColor& Pixel : Pixels)
+	{
+		Pixel.A = 255;
+	}
+
+	TArray64<uint8> Png;
+	FImageUtils::PNGCompressImageArray(Size.X, Size.Y, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
+
+	if (FFileHelper::SaveArrayToFile(Png, *FilePath) == false)
+	{
+		Context.Errors.Add(FString::Printf(TEXT("%s 에 저장하지 못했다"), *FilePath));
+		return Finish(Result, Context);
+	}
+
+	Result->SetStringField(TEXT("path"), FilePath);
+	Result->SetNumberField(TEXT("width"), Size.X);
+	Result->SetNumberField(TEXT("height"), Size.Y);
 	return Finish(Result, Context);
 }
 

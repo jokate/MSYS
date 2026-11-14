@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Playback/SGraphNodeYSPlaybackState.h"
 #include "SGraphNodeResizable.h"
 
 class SOverlay;
@@ -56,6 +57,5 @@ private:
 	// 끄는 동안 같이 옮길 노드. 끌기를 시작할 때 한 번 고르고, 트랜잭션에 남기는 이동에서 비운다.
 	TOptional<TArray<TWeakObjectPtr<UEdGraphNode>>> DragNodesInside;
 
-	// 끌기를 놓을 때 비교한다. 클릭만 해도 끌기 끝이 불린다.
-	mutable FIntPoint LastLayoutPosition = FIntPoint::ZeroValue;
+	FYSPlaybackLayoutWatch LayoutWatch;
 };

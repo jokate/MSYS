@@ -92,7 +92,7 @@ void UYSPlaybackGraphSchema::GetGraphContextActions(FGraphContextMenuBuilder& Co
 		const TSharedPtr<FEdGraphSchemaAction_NewNode> GroupEntryAction = MakeShared<FEdGraphSchemaAction_NewNode>(
 			LOCTEXT("GroupCategory", "묶음"),
 			LOCTEXT("GroupEntryMenuDesc", "묶음 입구"),
-			LOCTEXT("GroupEntryMenuTooltip", "묶음 상자 안에 둔다. 여기서 나가는 화살표가 그 묶음의 진입 경로다."),
+			LOCTEXT("GroupEntryMenuTooltip", "묶음 상자 안에 하나만 둔다. 여기서 나가는 화살표가 그 묶음의 진입 경로다."),
 			0);
 
 		GroupEntryAction->NodeTemplate = NewObject<UYSPlaybackGraphNode_GroupEntry>(ContextMenuBuilder.OwnerOfTemporaries);

@@ -25,6 +25,17 @@ protected:
 	const FSlateBrush* GetPinBorder() const;
 };
 
+// 끌기를 놓을 때 자리가 바뀐 노드만 다시 굽는다. 클릭만 해도 끌기 끝이 불리고, 굽기는 에셋을 더럽힌다.
+class FYSPlaybackLayoutWatch
+{
+public:
+	void Reset(const UEdGraphNode& Node);
+	void NotifyIfMoved(const UEdGraphNode* Node) const;
+
+private:
+	mutable FIntPoint LastPosition = FIntPoint::ZeroValue;
+};
+
 
 class SGraphNodeYSPlaybackState : public SGraphNode
 {
@@ -56,8 +67,7 @@ protected:
 
 	TSharedPtr<SOverlay> PinOverlay;
 
-	// 끌기를 놓을 때 비교한다. 클릭만 해도 끌기 끝이 불린다.
-	mutable FIntPoint LastLayoutPosition = FIntPoint::ZeroValue;
+	FYSPlaybackLayoutWatch LayoutWatch;
 };
 
 

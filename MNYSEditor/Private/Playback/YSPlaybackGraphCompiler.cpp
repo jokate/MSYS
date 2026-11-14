@@ -62,10 +62,11 @@ namespace YSPlaybackCompile
 		return Path;
 	}
 
-	// 묶음 입구가 여럿이면 그 화살표를 모아 우선순위로 한 번에 줄 세운다.
+	// 묶음마다 입구는 하나다. 둘 이상이면 안쪽 묶음을 지울 때 경로가 소리 없이 합쳐지므로, 그 묶음의 진입 경로를 굽지 않는다.
 	static TMap<int32, TArray<UYSPlaybackGraphNode_Transition*>> GatherEntryTransitions(const UYSPlaybackGraphAsset& Asset, const TMap<const UYSPlaybackGraphNode_State*, int32>& NodeToIndex)
 	{
-		TMap<int32, TArray<UYSPlaybackGraphNode_Transition*>> GroupToTransitions;
+		TMap<int32, const UYSPlaybackGraphNode_GroupEntry*> GroupToEntry;
+		TSet<int32> DuplicatedGroups;
 
 		for (UEdGraphNode* Node : Asset.EdGraph->Nodes)
 		{
@@ -91,21 +92,52 @@ namespace YSPlaybackCompile
 				continue;
 			}
 
-			TArray<UYSPlaybackGraphNode_Transition*> Transitions;
-			FYSPlaybackGraphCompiler::GatherOutgoingTransitions(*EntryNode, Transitions);
+			if (GroupToEntry.Contains(*GroupIndex))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("%s : 묶음 %s 에 묶음 입구가 둘 이상이다. 하나만 둔다. 이 묶음의 진입 경로를 굽지 않는다."),
+					*Asset.GetPathName(), *Group->GetNodeTitle(ENodeTitleType::FullTitle).ToString());
+				DuplicatedGroups.Add(*GroupIndex);
+				continue;
+			}
 
-			GroupToTransitions.FindOrAdd(*GroupIndex).Append(Transitions);
+			GroupToEntry.Add(*GroupIndex, EntryNode);
 		}
 
-		for (TPair<int32, TArray<UYSPlaybackGraphNode_Transition*>>& Pair : GroupToTransitions)
+		TMap<int32, TArray<UYSPlaybackGraphNode_Transition*>> GroupToTransitions;
+
+		for (const TPair<int32, const UYSPlaybackGraphNode_GroupEntry*>& Pair : GroupToEntry)
 		{
-			Pair.Value.StableSort([](const UYSPlaybackGraphNode_Transition& A, const UYSPlaybackGraphNode_Transition& B)
+			if (DuplicatedGroups.Contains(Pair.Key))
 			{
-				return A.PriorityOrder > B.PriorityOrder;
-			});
+				continue;
+			}
+
+			TArray<UYSPlaybackGraphNode_Transition*> Transitions;
+			FYSPlaybackGraphCompiler::GatherOutgoingTransitions(*Pair.Value, Transitions);
+
+			GroupToTransitions.Add(Pair.Key, MoveTemp(Transitions));
 		}
 
 		return GroupToTransitions;
+	}
+
+	// 전환 노드는 쿠킹 때 사라지므로 조건과 행동을 산출물 쪽에 옮긴다. 갈 곳은 부르는 쪽이 정한다.
+	static FYSPlaybackRoute MakeRoute(const UYSPlaybackGraphNode_Transition& Transition, UObject* ActionOuter)
+	{
+		FYSPlaybackRoute Route;
+		Route.Conditions = Transition.TransitionConditions;
+
+		for (const UYSPlaybackAction* Action : Transition.Actions)
+		{
+			if (Action == nullptr)
+			{
+				continue;
+			}
+
+			Route.Actions.Add(DuplicateObject<UYSPlaybackAction>(Action, ActionOuter));
+		}
+
+		return Route;
 	}
 
 	static void CompileEntryRoutes(UYSPlaybackGroup& CompiledGroup, const TArray<UYSPlaybackGraphNode_Transition*>& Transitions, const TMap<const UYSPlaybackGraphNode_State*, int32>& NodeToIndex)
@@ -127,20 +159,9 @@ namespace YSPlaybackCompile
 				continue;
 			}
 
-			FYSPlaybackRoute Route;
-			Route.Conditions = Transition->TransitionConditions;
+			FYSPlaybackRoute Route = MakeRoute(*Transition, &CompiledGroup);
 			Route.Target = EYSRouteTarget::Node;
 			Route.NextNodeIndex = *NextIndex;
-
-			for (const UYSPlaybackAction* Action : Transition->Actions)
-			{
-				if (Action == nullptr)
-				{
-					continue;
-				}
-
-				Route.Actions.Add(DuplicateObject<UYSPlaybackAction>(Action, &CompiledGroup));
-			}
 
 			CompiledGroup.EntryRoutes.Add(Route);
 		}
@@ -265,8 +286,7 @@ void FYSPlaybackGraphCompiler::Compile(UYSPlaybackGraphAsset* Asset)
 			UYSPlaybackTask* CompiledTask = Compiled->Tasks[Transition->TaskIndex];
 			const UYSPlaybackGraphNode_Base* Target = Transition->GetTargetNode();
 
-			FYSPlaybackRoute Route;
-			Route.Conditions = Transition->TransitionConditions;
+			FYSPlaybackRoute Route = YSPlaybackCompile::MakeRoute(*Transition, CompiledTask);
 
 			// 종료 노드로 갔거나 아무 데도 안 닿은 경우. 런타임 결과는 같다.
 			Route.Target = EYSRouteTarget::End;
@@ -287,15 +307,6 @@ void FYSPlaybackGraphCompiler::Compile(UYSPlaybackGraphAsset* Asset)
 				{
 					UE_LOG(LogTemp, Warning, TEXT("%s : 한 번만 나는 출력(%s)이 유지로 간다. 노드가 멈춘 채 남는다."),
 						*Asset->GetPathName(), *CompiledTask->GetClass()->GetName());
-				}
-			}
-
-			// 전환 노드는 쿠킹 때 사라지므로 행동을 산출물 쪽에 복제한다.
-			for (const UYSPlaybackAction* Action : Transition->Actions)
-			{
-				if (Action != nullptr)
-				{
-					Route.Actions.Add(DuplicateObject<UYSPlaybackAction>(Action, CompiledTask));
 				}
 			}
 

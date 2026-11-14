@@ -42,7 +42,7 @@ void SGraphNodeYSPlaybackGroup::UpdateGraphNode()
 	RightNodeBox.Reset();
 	LeftNodeBox.Reset();
 
-	LastLayoutPosition = FIntPoint(GraphNode->NodePosX, GraphNode->NodePosY);
+	LayoutWatch.Reset(*GraphNode);
 
 	ContentScale.Bind(this, &SGraphNode::GetContentScale);
 
@@ -240,23 +240,7 @@ TArray<TWeakObjectPtr<UEdGraphNode>> SGraphNodeYSPlaybackGroup::GatherNodesInsid
 
 void SGraphNodeYSPlaybackGroup::EndUserInteraction() const
 {
-	const UYSPlaybackGraphNode_Base* Node = Cast<UYSPlaybackGraphNode_Base>(GraphNode);
-
-	if (Node == nullptr)
-	{
-		return;
-	}
-
-	// 자리가 그대로면 다시 굽지 않는다. 굽기는 에셋을 더럽힌다.
-	const FIntPoint Position(Node->NodePosX, Node->NodePosY);
-
-	if (Position == LastLayoutPosition)
-	{
-		return;
-	}
-
-	LastLayoutPosition = Position;
-	Node->NotifyLayoutChanged();
+	LayoutWatch.NotifyIfMoved(GraphNode);
 }
 
 FReply SGraphNodeYSPlaybackGroup::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)

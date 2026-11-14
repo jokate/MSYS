@@ -21,6 +21,11 @@ public:
 
 	void InitEditor(const EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InitToolkitHost, UYSPlaybackGraphAsset* InAsset);
 
+	// 스크립트 층이 화면 맞춤 · 캡처에 쓴다.
+	TSharedPtr<SGraphEditor> GetGraphEditor() const { return GraphEditorWidget; }
+
+	static const FName ToolkitName;
+
 	//~ FAssetEditorToolkit
 	virtual void RegisterTabSpawners(const TSharedRef<FTabManager>& InTabManager) override;
 	virtual void UnregisterTabSpawners(const TSharedRef<FTabManager>& InTabManager) override;

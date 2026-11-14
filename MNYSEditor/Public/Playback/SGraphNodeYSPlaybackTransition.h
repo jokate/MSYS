@@ -5,9 +5,10 @@
 #include "CoreMinimal.h"
 #include "SGraphNode.h"
 
+class UYSPlaybackGraphNode_Base;
 class UYSPlaybackGraphNode_Transition;
 
-// 두 상태 노드의 최종 위치가 정해진 뒤(2차 배치)에야 그 사이에 끼어들어, 화살표 위에 얹힌 라벨처럼 보인다.
+// 두 상태 노드의 최종 위치가 정해진 뒤(2차 배치)에 화살표 옆, 출발 노드 가까이에 얹힌 라벨처럼 보인다.
 class SGraphNodeYSPlaybackTransition : public SGraphNode
 {
 public:
@@ -37,7 +38,11 @@ public:
 	//~ End
 
 private:
-	void PositionBetweenTwoNodes(const FGeometry& StartGeom, const FGeometry& EndGeom, int32 NodeIndex, int32 MaxNodes) const;
+	// 자기 루프는 사이에 낄 공간이 없어 노드 위로 빼낸다.
+	void PositionAboveNode(const UYSPlaybackGraphNode_Base& Node, const FVector2D& NodeSize) const;
+
+	// 출발 노드에서 나가는 전환을 핀 순서대로 놓아 이 전환의 자리를 찾는다. 앞 라벨 · 양 끝 노드와 겹치지 않는 첫 자리를 선을 따라 찾는다.
+	bool FindLabelCorner(UYSPlaybackGraphNode_Base& Source, const TMap<UObject*, TSharedRef<SNode>>& NodeToWidgetLookup, FVector2D& OutCorner) const;
 
 	FText GetTransitionTitle() const;
 

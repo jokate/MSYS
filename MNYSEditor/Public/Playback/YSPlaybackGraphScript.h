@@ -17,6 +17,7 @@ class UYSPlaybackGraphScript : public UBlueprintFunctionLibrary
 public:
 	// 칸 이름은 C++ 이름이고 기본값과 다른 칸만 쓴다. 첫 상태가 시작 상태다.
 	// 묶음은 플레이백이 묶음인 상태이고 size 를 갖는다. 소속은 pos · size 로 정해진다. 묶음 입구는 entries 에 있고 transitions 의 from 이 될 수 있다.
+	// 종료 · 유지 노드는 출발 상태마다 하나이고, 그 자리는 출발 상태의 exit_pos · stay_pos 다. 없으면 출발 상태 아래 · 위에 놓는다.
 	UFUNCTION(BlueprintCallable, Category = "YS | Playback Graph")
 	static FString ExportGraphJson(UYSPlaybackGraphAsset* Asset);
 
@@ -31,4 +32,12 @@ public:
 	// 그래프 에디터를 열지 않고 다시 굽는다. 결과는 GetCompileResult 와 같은 꼴이다. 에셋이 더러워지고 저장은 하지 않는다.
 	UFUNCTION(BlueprintCallable, Category = "YS | Playback Graph")
 	static FString CompileGraph(UYSPlaybackGraphAsset* Asset);
+
+	// 그래프 에디터를 열고 그래프 전체가 보이게 맞춘다. 맞춤은 다음 프레임에 적용되므로 CaptureGraph 는 다음 호출에서 부른다.
+	UFUNCTION(BlueprintCallable, Category = "YS | Playback Graph")
+	static FString FocusGraph(UYSPlaybackGraphAsset* Asset);
+
+	// 열려 있는 그래프 에디터의 그래프 패널만 PNG 로 찍는다. 결과에 path · width · height 가 있다.
+	UFUNCTION(BlueprintCallable, Category = "YS | Playback Graph")
+	static FString CaptureGraph(UYSPlaybackGraphAsset* Asset, const FString& FilePath);
 };

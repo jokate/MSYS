@@ -102,6 +102,90 @@ FSlateColor SGraphNodeYSPlaybackTransition::GetTransitionColor() const
 		: FLinearColor(0.75f, 0.75f, 0.75f);
 }
 
+namespace YSTransitionLabel
+{
+	// 선이 라벨을 관통하지 않게 선 옆으로 띄우는 거리.
+	static constexpr double Lift = 24.0;
+
+	static constexpr double Step = 12.0;
+	static constexpr double Padding = 4.0;
+
+	// 라벨이 도착 쪽으로 넘어가 다른 출발의 라벨과 섞이지 않게 선 길이의 이 비율까지만 민다.
+	static constexpr double MaxAlong = 0.75;
+
+	static constexpr int32 MaxRows = 4;
+
+	static FGeometry MakeNodeGeometry(const UEdGraphNode& Node, const SNodePanel::SNode& Widget)
+	{
+		return FGeometry(FVector2D(Node.NodePosX, Node.NodePosY), FVector2D::ZeroVector, Widget.GetDesiredSize(), 1.f);
+	}
+
+	static FBox2D MakeBox(const FVector2D& Corner, const FVector2D& Size)
+	{
+		return FBox2D(Corner - FVector2D(Padding), Corner + Size + FVector2D(Padding));
+	}
+
+	static bool Overlaps(const FBox2D& Box, const TArray<FBox2D>& Obstacles)
+	{
+		for (const FBox2D& Obstacle : Obstacles)
+		{
+			if (Box.Intersect(Obstacle))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	static FVector2D PlaceAlongLine(const FGeometry& StartGeom, const FGeometry& EndGeom, const FVector2D& LabelSize, const TArray<FBox2D>& PlacedLabels)
+	{
+		// 선 그리기와 같은 앵커를 쓴다. 상자 중심끼리 이으면 선이 상자 안으로 파고든다.
+		const FVector2D SeedPoint = (FGeometryHelper::CenterOf(StartGeom) + FGeometryHelper::CenterOf(EndGeom)) * 0.5;
+		const FVector2D StartAnchor = FGeometryHelper::FindClosestPointOnGeom(StartGeom, SeedPoint);
+		const FVector2D EndAnchor = FGeometryHelper::FindClosestPointOnGeom(EndGeom, SeedPoint);
+
+		const FVector2D Delta = EndAnchor - StartAnchor;
+		const double Length = Delta.Size();
+
+		// 두 앵커가 붙어 있으면 방향을 지어 준다.
+		FVector2D Direction(1.0, 0.0);
+
+		if (Length > UE_KINDA_SMALL_NUMBER)
+		{
+			Direction = Delta / Length;
+		}
+
+		const FVector2D Normal(Direction.Y, -Direction.X);
+		const FVector2D Origin = StartAnchor + (Normal * Lift) - (LabelSize * 0.5);
+
+		TArray<FBox2D> Obstacles = PlacedLabels;
+		Obstacles.Add(FBox2D(FVector2D(StartGeom.GetAbsolutePosition()), FVector2D(StartGeom.GetAbsolutePosition() + StartGeom.GetAbsoluteSize())));
+		Obstacles.Add(FBox2D(FVector2D(EndGeom.GetAbsolutePosition()), FVector2D(EndGeom.GetAbsolutePosition() + EndGeom.GetAbsoluteSize())));
+
+		// 선을 따라 빈자리가 없으면 선에서 한 줄씩 더 띄워 다시 찾는다. 짧은 선에 라벨이 여럿이면 옆으로 쌓인다.
+		for (int32 Row = 0; Row < MaxRows; ++Row)
+		{
+			const FVector2D RowOrigin = Origin + (Normal * Row * (LabelSize.Y + Padding * 2.0));
+
+			for (double Along = 0.0; Along <= Length * MaxAlong; Along += Step)
+			{
+				const FVector2D Corner = RowOrigin + (Direction * Along);
+
+				if (Overlaps(MakeBox(Corner, LabelSize), Obstacles))
+				{
+					continue;
+				}
+
+				return Corner;
+			}
+		}
+
+		// 그래도 없으면 가운데에 둔다.
+		return Origin + (Direction * Length * 0.5);
+	}
+}
+
 void SGraphNodeYSPlaybackTransition::PerformSecondPassLayout(const TMap<UObject*, TSharedRef<SNode>>& NodeToWidgetLookup) const
 {
 	UYSPlaybackGraphNode_Transition* TransitionNode = CastChecked<UYSPlaybackGraphNode_Transition>(GraphNode);
@@ -109,99 +193,135 @@ void SGraphNodeYSPlaybackTransition::PerformSecondPassLayout(const TMap<UObject*
 	UYSPlaybackGraphNode_Base* PrevNode = TransitionNode->GetSourceNode();
 	UYSPlaybackGraphNode_Base* NextNode = TransitionNode->GetTargetNode();
 
-	// 목적지가 종료·유지여도 선 위에 얹혀야 하므로 상태로 한정하지 않는다.
+	// 목적지가 종료·유지여도 선 옆에 얹혀야 하므로 상태로 한정하지 않는다.
 	if (PrevNode == nullptr || NextNode == nullptr)
 	{
 		return;
 	}
 
 	const TSharedRef<SNode>* PrevWidget = NodeToWidgetLookup.Find(PrevNode);
-	const TSharedRef<SNode>* NextWidget = NodeToWidgetLookup.Find(NextNode);
 
-	if (PrevWidget == nullptr || NextWidget == nullptr)
+	if (PrevWidget == nullptr)
 	{
 		return;
 	}
 
-	const FGeometry StartGeom(FVector2D(PrevNode->NodePosX, PrevNode->NodePosY), FVector2D::ZeroVector, (*PrevWidget)->GetDesiredSize(), 1.f);
-	const FGeometry EndGeom(FVector2D(NextNode->NodePosX, NextNode->NodePosY), FVector2D::ZeroVector, (*NextWidget)->GetDesiredSize(), 1.f);
-
-	// 같은 두 상태를 잇는 전환이 여럿이면 겹치므로 몇 번째인지 센다.
-	TArray<UYSPlaybackGraphNode_Transition*> SiblingTransitions;
-
-	if (const UEdGraphPin* PrevOutput = PrevNode->GetOutputPin())
+	if (PrevNode == NextNode)
 	{
-		for (const UEdGraphPin* LinkedPin : PrevOutput->LinkedTo)
-		{
-			UYSPlaybackGraphNode_Transition* Sibling = (LinkedPin != nullptr)
-				? Cast<UYSPlaybackGraphNode_Transition>(LinkedPin->GetOwningNode())
-				: nullptr;
+		PositionAboveNode(*PrevNode, (*PrevWidget)->GetDesiredSize());
+		return;
+	}
 
-			if (Sibling != nullptr && Sibling->GetTargetNode() == NextNode)
-			{
-				SiblingTransitions.Add(Sibling);
-			}
+	FVector2D Corner;
+
+	if (FindLabelCorner(*PrevNode, NodeToWidgetLookup, Corner) == false)
+	{
+		return;
+	}
+
+	GraphNode->NodePosX = static_cast<int32>(Corner.X);
+	GraphNode->NodePosY = static_cast<int32>(Corner.Y);
+}
+
+void SGraphNodeYSPlaybackTransition::PositionAboveNode(const UYSPlaybackGraphNode_Base& Node, const FVector2D& NodeSize) const
+{
+	const UEdGraphPin* OutputPin = Node.GetOutputPin();
+
+	if (OutputPin == nullptr)
+	{
+		return;
+	}
+
+	// 같은 노드의 자기 루프가 여럿이면 핀 순서대로 위로 쌓는다.
+	int32 MyIndex = 0;
+
+	for (const UEdGraphPin* LinkedPin : OutputPin->LinkedTo)
+	{
+		if (LinkedPin == nullptr)
+		{
+			continue;
+		}
+
+		if (LinkedPin->GetOwningNode() == GraphNode)
+		{
+			break;
+		}
+
+		const UYSPlaybackGraphNode_Transition* Sibling = Cast<UYSPlaybackGraphNode_Transition>(LinkedPin->GetOwningNode());
+
+		if (Sibling != nullptr && Sibling->GetTargetNode() == &Node)
+		{
+			++MyIndex;
 		}
 	}
 
-	const int32 MyIndex = FMath::Max(SiblingTransitions.IndexOfByKey(TransitionNode), 0);
-	const int32 SiblingCount = FMath::Max(SiblingTransitions.Num(), 1);
+	const FVector2D PillSize = GetDesiredSize();
 
-	// 자기 루프는 사이에 낄 공간이 없어 상태 위에 얹혀 읽히지도 눌리지도 않으므로 노드 위로 빼낸다.
-	if (PrevNode == NextNode)
-	{
-		const FVector2D NodeSize = (*PrevWidget)->GetDesiredSize();
-		const FVector2D PillSize = GetDesiredSize();
+	const double CenterX = Node.NodePosX + (NodeSize.X * 0.5) - (PillSize.X * 0.5);
+	const double AboveY = Node.NodePosY - PillSize.Y - 28.0;
 
-		const double CenterX = PrevNode->NodePosX + (NodeSize.X * 0.5) - (PillSize.X * 0.5);
-		const double AboveY = PrevNode->NodePosY - PillSize.Y - 28.0;
-
-		const double StackOffset = MyIndex * (PillSize.Y + 6.0);
-
-		GraphNode->NodePosX = static_cast<int32>(CenterX);
-		GraphNode->NodePosY = static_cast<int32>(AboveY - StackOffset);
-
-		return;
-	}
-
-	PositionBetweenTwoNodes(StartGeom, EndGeom, MyIndex, SiblingCount);
+	GraphNode->NodePosX = static_cast<int32>(CenterX);
+	GraphNode->NodePosY = static_cast<int32>(AboveY - MyIndex * (PillSize.Y + 6.0));
 }
 
-void SGraphNodeYSPlaybackTransition::PositionBetweenTwoNodes(const FGeometry& StartGeom, const FGeometry& EndGeom, int32 NodeIndex, int32 MaxNodes) const
+bool SGraphNodeYSPlaybackTransition::FindLabelCorner(UYSPlaybackGraphNode_Base& Source, const TMap<UObject*, TSharedRef<SNode>>& NodeToWidgetLookup, FVector2D& OutCorner) const
 {
-	// 상자 중심끼리 이으면 선이 상자 안으로 파고들어 라벨이 묻히므로, 중간점에서 가장 가까운 지점을 쓴다.
-	const FVector2D StartCenter = FGeometryHelper::CenterOf(StartGeom);
-	const FVector2D EndCenter = FGeometryHelper::CenterOf(EndGeom);
-	const FVector2D SeedPoint = (StartCenter + EndCenter) * 0.5f;
+	const UEdGraphPin* OutputPin = Source.GetOutputPin();
+	const TSharedRef<SNode>* SourceWidget = NodeToWidgetLookup.Find(&Source);
 
-	const FVector2D StartAnchor = FGeometryHelper::FindClosestPointOnGeom(StartGeom, SeedPoint);
-	const FVector2D EndAnchor = FGeometryHelper::FindClosestPointOnGeom(EndGeom, SeedPoint);
-
-	FVector2D DeltaPos(EndAnchor - StartAnchor);
-
-	// 자기 루프는 두 앵커가 같은 점이라 방향을 지어준다.
-	if (DeltaPos.IsNearlyZero())
+	if (OutputPin == nullptr || SourceWidget == nullptr)
 	{
-		DeltaPos = FVector2D(10.f, 0.f);
+		return false;
 	}
 
-	// 선 위에 정확히 얹으면 선이 라벨을 관통해 수직으로 띄운다.
-	const float LiftHeight = 24.f;
-	const FVector2D Normal = FVector2D(DeltaPos.Y, -DeltaPos.X).GetSafeNormal();
-	const FVector2D NewCenter = StartAnchor + (0.5f * DeltaPos) + (LiftHeight * Normal);
+	const FGeometry SourceGeom = YSTransitionLabel::MakeNodeGeometry(Source, **SourceWidget);
 
-	const FVector2D DesiredNodeSize = GetDesiredSize();
-	const FVector2D Direction = DeltaPos.GetSafeNormal();
+	TArray<FBox2D> PlacedLabels;
 
-	// 형제 전환들을 선 방향으로 한 칸씩 밀어 겹침을 푼다.
-	const float Step = 1.f;
-	const float StartOffset = -((MaxNodes - 1) * Step) * 0.5f;
-	const float MyOffset = StartOffset + (NodeIndex * Step);
+	for (const UEdGraphPin* LinkedPin : OutputPin->LinkedTo)
+	{
+		if (LinkedPin == nullptr)
+		{
+			continue;
+		}
 
-	const FVector2D NewCorner = NewCenter - (0.5f * DesiredNodeSize) + (Direction * MyOffset * DesiredNodeSize.X);
+		UYSPlaybackGraphNode_Transition* Sibling = Cast<UYSPlaybackGraphNode_Transition>(LinkedPin->GetOwningNode());
 
-	GraphNode->NodePosX = static_cast<int32>(NewCorner.X);
-	GraphNode->NodePosY = static_cast<int32>(NewCorner.Y);
+		if (Sibling == nullptr)
+		{
+			continue;
+		}
+
+		// 자기 루프는 노드 위에 따로 놓는다.
+		UYSPlaybackGraphNode_Base* Target = Sibling->GetTargetNode();
+
+		if (Target == nullptr || Target == &Source)
+		{
+			continue;
+		}
+
+		const TSharedRef<SNode>* TargetWidget = NodeToWidgetLookup.Find(Target);
+		const TSharedRef<SNode>* LabelWidget = NodeToWidgetLookup.Find(Sibling);
+
+		if (TargetWidget == nullptr || LabelWidget == nullptr)
+		{
+			continue;
+		}
+
+		const FVector2D LabelSize = (*LabelWidget)->GetDesiredSize();
+		const FGeometry TargetGeom = YSTransitionLabel::MakeNodeGeometry(*Target, **TargetWidget);
+		const FVector2D Corner = YSTransitionLabel::PlaceAlongLine(SourceGeom, TargetGeom, LabelSize, PlacedLabels);
+
+		if (Sibling == GraphNode)
+		{
+			OutCorner = Corner;
+			return true;
+		}
+
+		PlacedLabels.Add(YSTransitionLabel::MakeBox(Corner, LabelSize));
+	}
+
+	return false;
 }
 
 int32 SGraphNodeYSPlaybackTransition::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
