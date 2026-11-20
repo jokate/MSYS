@@ -19,6 +19,9 @@ namespace YSInputTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputDown);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputAim);
 
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputSpecial);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputDeploy);
+
 	/** 스킬 입력은 기술이 아니라 "슬롯"을 가리킨다. 기술 이름으로 태그를 파면 6인 × 기술 수 × State 12종으로 조합이 불어나서, 6인이 슬롯 태그를 공유하고 어느 기술을 넣을지는 FYSGrantedAbilityData::InputTag 가 정한다. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputSkill1);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputSkill2);

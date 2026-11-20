@@ -22,3 +22,21 @@ void UYSCombatHUDWidget::SetInteractPrompt(const FText& Key, const FText& Prompt
 		InteractPrompt->SetVisibility(Prompt.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 }
+
+void UYSCombatHUDWidget::SetSpecialSkill(const FText& Key, const FText& SkillName, bool bAvailable)
+{
+	if ( IsValid(SpecialSkillKeyText) )
+	{
+		SpecialSkillKeyText->SetText(Key);
+	}
+
+	if ( IsValid(SpecialSkillNameText) )
+	{
+		SpecialSkillNameText->SetText(SkillName);
+	}
+
+	if ( IsValid(SpecialSkill) )
+	{
+		SpecialSkill->SetRenderOpacity(bAvailable ? 1.f : SpecialSkillDimOpacity);
+	}
+}

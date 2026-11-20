@@ -51,6 +51,10 @@ struct MNYS_API FYSInputStateDefinition : public FTableRowBase
 	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "분류"))
 	TArray<FString> CategoryNames = { TEXT("Grounded"), TEXT("Actionable"), TEXT("Alive") };
 
+	// 끄면 "행이름.Input.X" 태그를 만들지도 찾지도 않고 분류로만 푼다. 태그 생성기도 이 칸을 읽는다.
+	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "상태 이름 태그"))
+	bool bHasStateInputTags = true;
+
 	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "창"))
 	bool bIsWindow = false;
 

@@ -125,7 +125,7 @@ public :
 	int32 HeightMask = 0;
 };
 
-/** 기준 정면에서 본 타겟 방향 구간. 타겟은 재생 타겟, 없으면 전투 타겟. 타겟이 없으면 실패. */
+/** 기준 정면에서 본 상대 방향 구간. 기준이 타겟 정면이면 상대는 나다. 타겟은 재생 타겟, 없으면 전투 타겟. 타겟이 없으면 실패. */
 USTRUCT(DisplayName = "타겟 방향")
 struct MNYS_API FYSPlaybackCondition_TargetDirection : public FYSPlaybackCondition
 {

@@ -164,6 +164,14 @@ bool FYSPlaybackCondition_TargetDirection::Evaluate(const TSharedPtr<FYSPlayback
 		return false;
 	}
 
+	if ( Reference == EYSForwardReference::Target )
+	{
+		const FVector ToInstigator = Instigator->GetActorLocation() - Target->GetActorLocation();
+		const EYSTargetDirectionBand TargetSide = GetDefault<UYSDeveloperSettings>()->TargetBandRules.ResolveDirection(Target->GetActorForwardVector(), ToInstigator);
+
+		return MaskAccepts(DirectionMask, static_cast<uint8>(TargetSide));
+	}
+
 	FVector Forward = Instigator->GetActorForwardVector();
 
 	// 수동 전환 직후 캐릭터가 이미 새 타겟 쪽으로 돌기 시작하므로 전환 때 남긴 정면을 쓴다.

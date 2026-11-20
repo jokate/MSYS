@@ -29,6 +29,9 @@ public :
 	/** 상호작용 안내 한 줄. 안내가 비면 줄을 숨긴다. */
 	void SetInteractPrompt(const FText& Key, const FText& Prompt);
 
+	/** 우클릭 기술 한 칸. 나갈 기술이 없으면 칸을 흐리게 한다. */
+	void SetSpecialSkill(const FText& Key, const FText& SkillName, bool bAvailable);
+
 protected :
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UYSTargetMarkerWidget> TargetMarker;
@@ -54,4 +57,17 @@ protected :
 
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> InteractPromptText;
+
+	// 키 글자와 기술 이름을 담은 칸. 이 칸의 불투명도로 흐림을 보인다.
+	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> SpecialSkill;
+
+	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SpecialSkillKeyText;
+
+	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SpecialSkillNameText;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 기술 흐릴 때 불투명도", ClampMin = "0", ClampMax = "1"))
+	float SpecialSkillDimOpacity = 0.35f;
 };

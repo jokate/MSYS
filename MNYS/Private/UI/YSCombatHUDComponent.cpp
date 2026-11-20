@@ -5,12 +5,19 @@
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
+#include "TimerManager.h"
+#include "YSAbilitySystemComponent.h"
+#include "Ability/YSActionJudge.h"
+#include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Character/AttributeSet/YSGroggyAttributeSet.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "General/YSGameplayTag.h"
+#include "General/YSInputGameplayTags.h"
+#include "Input/StateMachine/YSInputStateMachineComponent.h"
+#include "Input/StateMachine/YSInputStates.h"
 #include "Subsystem/YSSquadSubsystem.h"
 #include "UI/YSGroggyGaugeWidget.h"
 #include "UI/YSCombatHUDWidget.h"
@@ -31,6 +38,14 @@ namespace
 UYSCombatHUDComponent::UYSCombatHUDComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+
+	SpecialKeyLabel = NSLOCTEXT("YSCombatHUD", "SpecialKey", "우클릭 / △");
+	SpecialSkillNames.Add(TEXT("NB3_Issen"), NSLOCTEXT("YSCombatHUD", "SpecialIssen", "처형 일섬"));
+	SpecialSkillNames.Add(TEXT("NB2_Rising"), NSLOCTEXT("YSCombatHUD", "SpecialRising", "라이징"));
+	SpecialSkillNames.Add(TEXT("NB1_Back"), NSLOCTEXT("YSCombatHUD", "SpecialBack", "뒤 찌르기"));
+	SpecialSkillNames.Add(TEXT("DashAttack"), NSLOCTEXT("YSCombatHUD", "SpecialDash", "대시"));
+	SpecialSkillNames.Add(TEXT("NB1_Sweep"), NSLOCTEXT("YSCombatHUD", "SpecialSweep", "휩쓸기"));
+	SpecialSkillNames.Add(TEXT("StartDash"), NSLOCTEXT("YSCombatHUD", "SpecialStartDash", "시작 돌진"));
 }
 
 void UYSCombatHUDComponent::BeginPlay()
@@ -83,6 +98,11 @@ void UYSCombatHUDComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	UnbindPawnASC();
 	UnbindTargetASC();
 
+	if ( UWorld* World = GetWorld() )
+	{
+		World->GetTimerManager().ClearTimer(SpecialPreviewTimer);
+	}
+
 	if ( APlayerController* PC = Cast<APlayerController>(GetOwner()) )
 	{
 		PC->OnPossessedPawnChanged.RemoveDynamic(this, &UYSCombatHUDComponent::HandlePossessedPawnChanged);
@@ -114,6 +134,7 @@ void UYSCombatHUDComponent::HandlePossessedPawnChanged(APawn* OldPawn, APawn* Ne
 {
 	UnbindPawnASC();
 	BindPawnASC(NewPawn);
+	RefreshSpecialPreview();
 }
 
 void UYSCombatHUDComponent::HandleTargetChanged(AActor* OldTarget, AActor* NewTarget, EYSTargetChangeReason Reason)
@@ -143,6 +164,8 @@ void UYSCombatHUDComponent::HandleTargetChanged(AActor* OldTarget, AActor* NewTa
 		const UYSSquadSubsystem* Squad = GetSquad(GetWorld());
 		Row->StartAbuseCooldown(Squad ? Squad->GetSwitchAbuseCooldownRemaining(NewTarget) : 0.f);
 	}
+
+	UpdateSpecialPreviewTimer(IsValid(NewTarget));
 }
 
 void UYSCombatHUDComponent::HandleNearbyEnemiesChanged(const TArray<AActor*>& NearbyEnemies)
@@ -326,4 +349,81 @@ void UYSCombatHUDComponent::RefreshGauge()
 
 	Gauge->SetGroggy(ASC->GetNumericAttribute(UYSGroggyAttributeSet::GetGroggyAttribute()), ASC->GetNumericAttribute(UYSGroggyAttributeSet::GetMaxGroggyAttribute()));
 	Gauge->SetGaugeState(bTargetBroken ? EYSGroggyGaugeState::Broken : EYSGroggyGaugeState::Gauge);
+}
+
+void UYSCombatHUDComponent::UpdateSpecialPreviewTimer(bool bHasTarget)
+{
+	UWorld* World = GetWorld();
+
+	if ( IsValid(World) == false )
+	{
+		return;
+	}
+
+	// 거리 · 방향 · 높이는 계속 변하는데 알림이 없어 주기로 본다. 우클릭 경로 조건은 모두 타겟을 보므로 타겟이 없으면 멈춘다.
+	if ( bHasTarget == false )
+	{
+		World->GetTimerManager().ClearTimer(SpecialPreviewTimer);
+		RefreshSpecialPreview();
+		return;
+	}
+
+	if ( World->GetTimerManager().IsTimerActive(SpecialPreviewTimer) == false )
+	{
+		World->GetTimerManager().SetTimer(SpecialPreviewTimer, this, &UYSCombatHUDComponent::RefreshSpecialPreview, SpecialPreviewInterval, true);
+	}
+
+	RefreshSpecialPreview();
+}
+
+void UYSCombatHUDComponent::RefreshSpecialPreview()
+{
+	if ( IsValid(HUDWidget) == false )
+	{
+		return;
+	}
+
+	const UYSAbilityPlaybackBase* Node = FindSpecialPreview();
+	const FName NodeName = IsValid(Node) ? Node->StateName : NAME_None;
+
+	if ( bSpecialShown && NodeName == ShownSpecialNode )
+	{
+		return;
+	}
+
+	bSpecialShown = true;
+	ShownSpecialNode = NodeName;
+
+	// 경로 이름은 묶음/잎(예: 상황/NB3_Issen)이다. 노드를 다른 묶음으로 옮겨도 이름표가 맞도록 잎 이름으로 찾는다.
+	const FString PathName = NodeName.ToString();
+	FString LeafName = PathName;
+	PathName.Split(TEXT("/"), nullptr, &LeafName, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+
+	const FText* Listed = SpecialSkillNames.Find(FName(*LeafName));
+	FText SkillName = NSLOCTEXT("YSCombatHUD", "SpecialNone", "—");
+
+	if ( NodeName.IsNone() == false )
+	{
+		SkillName = Listed != nullptr ? *Listed : FText::FromName(NodeName);
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[우클릭 미리 보기] 노드=%s 이름=%s"), *NodeName.ToString(), *SkillName.ToString());
+	HUDWidget->SetSpecialSkill(SpecialKeyLabel, SkillName, NodeName.IsNone() == false);
+}
+
+const UYSAbilityPlaybackBase* UYSCombatHUDComponent::FindSpecialPreview() const
+{
+	const APlayerController* PC = Cast<APlayerController>(GetOwner());
+	UYSAbilitySystemComponent* ASC = Cast<UYSAbilitySystemComponent>(PawnASC.Get());
+	UYSInputStateMachineComponent* InputStateMachine = PC != nullptr ? UYSInputStateMachineComponent::Get(PC->GetPawn()) : nullptr;
+
+	if ( IsValid(ASC) == false || IsValid(InputStateMachine) == false || IsValid(InputStateMachine->CurrentInputState) == false )
+	{
+		return nullptr;
+	}
+
+	TArray<FGameplayTag> Intents;
+	InputStateMachine->CurrentInputState->ResolveIntents(YSInputTags::InputSpecial, Intents);
+
+	return ASC->GetActionJudge()->Preview(Intents);
 }

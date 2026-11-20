@@ -10,13 +10,14 @@
 #include "YSCombatHUDComponent.generated.h"
 
 class UAbilitySystemComponent;
+class UYSAbilityPlaybackBase;
 class UYSCombatHUDWidget;
 struct FActiveGameplayEffect;
 struct FGameplayEffectSpec;
 struct FGameplayEventData;
 struct FOnAttributeChangeData;
 
-/** 전투 HUD. 이벤트 구독을 전부 여기 한 곳에 둔다. 컨트롤러에 두는 것은 타겟 컴포넌트와 같은 이유로, 폰이 바뀌어도 HUD 가 이어져야 해서다. 폰 교대 · 타겟 변경 때 구독할 ASC 를 갈아끼우고 받은 값을 위젯에 내리기만 하며 폴링하지 않는다. */
+/** 전투 HUD. 이벤트 구독을 전부 여기 한 곳에 둔다. 컨트롤러에 두는 것은 타겟 컴포넌트와 같은 이유로, 폰이 바뀌어도 HUD 가 이어져야 해서다. 폰 교대 · 타겟 변경 때 구독할 ASC 를 갈아끼우고 받은 값을 위젯에 내리기만 하며 폴링하지 않는다 (우클릭 기술 칸만 예외). */
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MNYS_API UYSCombatHUDComponent : public UActorComponent
 {
@@ -61,9 +62,28 @@ private :
 	void HandleGroggyBroken(const FGameplayEventData* Payload);
 	void RefreshGauge();
 
+	// 우클릭 기술 칸: 행동 판정의 미리 보기를 받아 보인다.
+	void UpdateSpecialPreviewTimer(bool bHasTarget);
+	void RefreshSpecialPreview();
+	const UYSAbilityPlaybackBase* FindSpecialPreview() const;
+
 private :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "전투 HUD 위젯"))
 	TSubclassOf<UYSCombatHUDWidget> HUDWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 키 글자"))
+	FText SpecialKeyLabel;
+
+	// 키는 플레이백 노드의 잎 이름(묶음/잎 의 잎). 표에 없는 노드는 노드 이름을 그대로 보인다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 기술 이름표"))
+	TMap<FName, FText> SpecialSkillNames;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 기술 갱신 주기", ToolTip = "초.", ClampMin = "0.02"))
+	float SpecialPreviewInterval = 0.1f;
+
+	FTimerHandle SpecialPreviewTimer;
+	FName ShownSpecialNode;
+	bool bSpecialShown = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UYSCombatHUDWidget> HUDWidget;

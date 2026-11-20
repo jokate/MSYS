@@ -9,7 +9,9 @@
 #include "YSActionJudge.generated.h"
 
 class UGameplayAbility;
+class UYSAbilityPlaybackBase;
 class UYSAbilitySystemComponent;
+struct FGameplayAbilitySpecHandle;
 class UYSGameplayAbility;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogYSJudge, Log, All);
@@ -33,11 +35,17 @@ public :
 	/** 이 의도 중 하나라도 묶인 어빌리티가 있는가. 발동 가능 여부는 보지 않는다. */
 	bool HasAbilityFor(const TArray<FGameplayTag>& Intents) const;
 
+	/** 이 의도를 지금 누르면 들어갈 플레이백 노드. Judge 와 같은 ① → ② 순서로 보되 아무것도 켜거나 소비하지 않는다. 아무것도 안 나가면 null. */
+	const UYSAbilityPlaybackBase* Preview(const TArray<FGameplayTag>& Intents) const;
+
 private :
 	UYSAbilitySystemComponent* GetOwnerASC() const;
 
 	UYSGameplayAbility* JudgeActive(const FGameplayTag& Intent, EYSInputPhase InputPhase) const;
 	UGameplayAbility* JudgeStart(const TArray<FGameplayTag>& Intents);
+
+	/** ② 에서 이 스펙을 켤 수 있는가. 판정과 미리 보기가 같이 쓴다. 켤 수 있으면 시작 조건을 본 인스턴스. */
+	const UGameplayAbility* FindStartable(const FGameplayAbilitySpecHandle& AbilitySpecHandle, const FGameplayTag& Intent, bool bAirborne) const;
 
 	void CutAnimatingAbility();
 	void CutAbility(UGameplayAbility* Previous);

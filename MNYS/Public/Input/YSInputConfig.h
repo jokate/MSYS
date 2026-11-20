@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "Engine/DataAsset.h"
+#include "InputTriggers.h"
 #include "YSInputConfig.generated.h"
 
 class UInputAction;
@@ -19,6 +20,10 @@ public:
  
 	UPROPERTY(EditDefaultsOnly, Meta = (Categories = "InputTag"))
 	FGameplayTag InputTag;
+
+	/** 누름으로 보낼 이벤트. Tap · Hold 트리거를 쓰는 IA 는 Triggered 로 둔다 (Hold 는 Is One Shot 을 켠다). */
+	UPROPERTY(EditDefaultsOnly, Meta = (ValidEnumValues = "Started, Triggered"))
+	ETriggerEvent PressEvent = ETriggerEvent::Started;
 };
 
 UCLASS()

@@ -124,7 +124,7 @@ enum class EYSTargetHeightBand : uint8
 	Above	UMETA(DisplayName = "위"),
 };
 
-// 기준 정면과 타겟 방향의 각. 경계는 UYSDeveloperSettings 의 타겟 구간 경계.
+// 기준 정면과 상대 방향의 각. 경계는 UYSDeveloperSettings 의 타겟 구간 경계.
 UENUM(BlueprintType)
 enum class EYSTargetDirectionBand : uint8
 {
@@ -138,6 +138,7 @@ enum class EYSForwardReference : uint8
 {
 	Current		UMETA(DisplayName = "지금 정면"),
 	PreSwitch	UMETA(DisplayName = "전환 직전 정면"),
+	Target		UMETA(DisplayName = "타겟 정면", ToolTip = "타겟 정면 기준으로 내가 어느 구간에 있나"),
 };
 
 // 타겟이 바뀐 까닭. 락온 카메라가 따라갈지를 이것으로 정한다.

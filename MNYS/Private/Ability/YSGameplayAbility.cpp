@@ -19,6 +19,109 @@
 #include "Library/YSBlueprintFunctionLibrary.h"
 #include "Subsystem/YSWorldTagSubsystem.h"
 
+namespace YSPlaybackPreview
+{
+	// 누르기 전이라 입력 기록이 없다. 이 의도의 누름 조건만 참으로 보고 나머지는 그래프 조건 그대로 평가한다. 소비(OnConditionEvaluatedComplete)는 부르지 않는다.
+	bool AreConditionsSatisfied(const TArray<FInstancedStruct>& Conditions, const TSharedPtr<FYSPlaybackContext>& Context, const FGameplayTag& Intent)
+	{
+		for ( const FInstancedStruct& InstancedStruct : Conditions )
+		{
+			const FYSPlaybackCondition* Condition = InstancedStruct.GetPtr<FYSPlaybackCondition>();
+
+			if ( Condition == nullptr )
+			{
+				continue;
+			}
+
+			const FYSPlaybackCondition_Input* InputCondition = InstancedStruct.GetPtr<FYSPlaybackCondition_Input>();
+
+			if ( InputCondition != nullptr && InputCondition->bInvert == false && InputCondition->InputHistory.InputTag == Intent && InputCondition->InputHistory.InputPhase == EYSInputPhase::Pressed )
+			{
+				continue;
+			}
+
+			if ( Condition->Evaluate(Context) == false )
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	// 경로 고르기(UYSAbilityPlaybackBase::TryResolveRoutes)와 같은 순서 · 같은 거르기로 통과한 첫 경로.
+	const FYSPlaybackRoute* FindRoute(const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& Nodes, const TArray<FYSPlaybackRoute>& Routes, const TSharedPtr<FYSPlaybackContext>& Context, const FGameplayTag& Intent)
+	{
+		for ( const FYSPlaybackRoute& Route : Routes )
+		{
+			if ( AreConditionsSatisfied(Route.Conditions, Context, Intent) == false )
+			{
+				continue;
+			}
+
+			if ( UYSAbilityPlaybackBase::AreActionsReady(Route.Actions, Context) == false )
+			{
+				continue;
+			}
+
+			if ( Route.Target == EYSRouteTarget::Node && FYSPlaybackMachine::CanEnter(Nodes, Route.NextNodeIndex, Context) == false )
+			{
+				continue;
+			}
+
+			return &Route;
+		}
+
+		return nullptr;
+	}
+
+	const UYSAbilityPlaybackBase* GetDestination(const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& Nodes, const FYSPlaybackRoute* Route)
+	{
+		if ( Route == nullptr || Route->Target != EYSRouteTarget::Node || Nodes.IsValidIndex(Route->NextNodeIndex) == false )
+		{
+			return nullptr;
+		}
+
+		return Nodes[Route->NextNodeIndex];
+	}
+
+	// 묶음은 진입 경로로, 즉시 분기는 그 경로로 내려가 실제로 재생할 노드까지 간다. 상태 기계의 진입 경로 고르기와 같은 깊이 한도.
+	const UYSAbilityPlaybackBase* Descend(const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& Nodes, const UYSAbilityPlaybackBase* Node, const TSharedPtr<FYSPlaybackContext>& Context, const FGameplayTag& Intent)
+	{
+		for ( int32 Depth = 0; Depth < FYSPlaybackMachine::MaxDepth; ++Depth )
+		{
+			if ( IsValid(Node) == false )
+			{
+				return nullptr;
+			}
+
+			const TArray<FYSPlaybackRoute>* Routes = nullptr;
+
+			if ( const UYSPlaybackGroup* Group = Cast<UYSPlaybackGroup>(Node) )
+			{
+				Routes = &Group->EntryRoutes;
+			}
+			else if ( const UYSPlaybackTask_Branch* Branch = Node->Tasks.Num() > 0 ? Cast<UYSPlaybackTask_Branch>(Node->Tasks[0]) : nullptr )
+			{
+				Routes = Branch->OutputRoutes.IsValidIndex(0) ? &Branch->OutputRoutes[0].Routes : nullptr;
+			}
+			else
+			{
+				return Node;
+			}
+
+			if ( Routes == nullptr )
+			{
+				return nullptr;
+			}
+
+			Node = GetDestination(Nodes, FindRoute(Nodes, *Routes, Context, Intent));
+		}
+
+		return nullptr;
+	}
+}
+
 FYSAbilityHitContext::FYSAbilityHitContext(AActor* Instigator, UYSGameplayAbility* InOwningAbility)
 	: InstigatorActor(Instigator), OwningAbility(InOwningAbility)
 {
@@ -358,6 +461,69 @@ bool UYSGameplayAbility::CanStartPlayback(const TSharedPtr<FYSPlaybackContext>& 
 	}
 
 	return FYSPlaybackMachine::CanEnter(PlaybackGraph->Playbacks, 0, Context);
+}
+
+bool UYSGameplayAbility::PreviewInput(const FGameplayTag& Intent, const UYSAbilityPlaybackBase*& OutNode)
+{
+	OutNode = nullptr;
+
+	if ( PlaybackContext.IsValid() == false )
+	{
+		return false;
+	}
+
+	const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& Nodes = GetPlaybackArray();
+	bool bAccepted = false;
+
+	// 상태 기계가 입력 · 창 닫힘을 받는 순서(바깥 묶음 → 잎)와 노드의 태스크 순서를 따른다.
+	for ( const int32 Index : PlaybackMachine.GetActiveChain() )
+	{
+		const UYSAbilityPlaybackBase* Node = Nodes.IsValidIndex(Index) ? Nodes[Index].Get() : nullptr;
+
+		if ( IsValid(Node) == false )
+		{
+			continue;
+		}
+
+		for ( const UYSPlaybackTask* Task : Node->Tasks )
+		{
+			const UYSPlaybackTask_WaitInput* WaitInput = Cast<UYSPlaybackTask_WaitInput>(Task);
+
+			if ( IsValid(WaitInput) == false || WaitInput->IsRunning() == false || WaitInput->AcceptsInput(Intent, EYSInputPhase::Pressed) == false )
+			{
+				continue;
+			}
+
+			const FYSPlaybackRoute* Route = WaitInput->OutputRoutes.IsValidIndex(0) ? YSPlaybackPreview::FindRoute(Nodes, WaitInput->OutputRoutes[0].Routes, PlaybackContext, Intent) : nullptr;
+
+			if ( Route != nullptr )
+			{
+				OutNode = YSPlaybackPreview::Descend(Nodes, YSPlaybackPreview::GetDestination(Nodes, Route), PlaybackContext, Intent);
+				return true;
+			}
+
+			// 창이 닫힐 때 고르는 대기는 경로가 없어도 누름을 받는다. 그 누름은 새 어빌리티로 넘어가지 않는다.
+			bAccepted = bAccepted || WaitInput->bWaitInputWindowClose;
+		}
+	}
+
+	return bAccepted;
+}
+
+const UYSAbilityPlaybackBase* UYSGameplayAbility::PreviewStart(const FGameplayTag& Intent, AActor* Instigator) const
+{
+	// 발동 전이라 사본이 없을 수 있다. CanStartPlayback 처럼 그래프 원본의 조건만 읽는다.
+	if ( IsValid(PlaybackGraph) == false || PlaybackGraph->Playbacks.IsValidIndex(0) == false )
+	{
+		return nullptr;
+	}
+
+	const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& Nodes = PlaybackGraph->Playbacks;
+	const TSharedPtr<FYSPlaybackContext> Context = MakeShared<FYSPlaybackContext>();
+	Context->OwnerAbility = const_cast<UYSGameplayAbility*>(this);
+	Context->Instigator = Instigator;
+
+	return YSPlaybackPreview::Descend(Nodes, Nodes[0], Context, Intent);
 }
 
 const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& UYSGameplayAbility::GetPlaybackArray()

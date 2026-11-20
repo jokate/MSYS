@@ -94,26 +94,19 @@ UGameplayAbility* UYSActionJudge::JudgeStart(const TArray<FGameplayTag>& Intents
 	{
 		for ( const FGameplayAbilitySpecHandle& AbilitySpecHandle : ASC->AbilitySpecHandles )
 		{
-			FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromHandle(AbilitySpecHandle);
-
-			if ( AbilitySpec == nullptr || AbilitySpec->Ability == nullptr || AbilitySpec->IsActive() )
-				continue;
-
-			if ( AbilitySpec->GetDynamicSpecSourceTags().HasTagExact(Intent) == false )
-				continue;
-
-			if ( bAirborne && ASC->AirUsedHandles.Contains(AbilitySpecHandle) )
-				continue;
-
-			// 이전 어빌리티가 켜진 채로 시작 조건을 본다. 끊은 뒤에 보면 이전 어빌리티가 막던 발동이 새어 나간다.
-			const UGameplayAbility* Source = AbilitySpec->GetPrimaryInstance() ? AbilitySpec->GetPrimaryInstance() : AbilitySpec->Ability.Get();
-
-			if ( Source->CanActivateAbility(AbilitySpecHandle, ASC->AbilityActorInfo.Get()) == false )
+			if ( FindStartable(AbilitySpecHandle, Intent, bAirborne) == nullptr )
 			{
 				continue;
 			}
 
 			CutAnimatingAbility();
+
+			FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromHandle(AbilitySpecHandle);
+
+			if ( AbilitySpec == nullptr )
+			{
+				continue;
+			}
 
 			if ( ASC->TryActivateAbility(AbilitySpecHandle) )
 			{
@@ -121,6 +114,85 @@ UGameplayAbility* UYSActionJudge::JudgeStart(const TArray<FGameplayTag>& Intents
 			}
 
 			UE_LOG(LogYSJudge, Warning, TEXT("[판정] %s 시작 조건은 맞았는데 발동하지 못했다."), *GetNameSafe(AbilitySpec->Ability));
+		}
+	}
+
+	return nullptr;
+}
+
+const UGameplayAbility* UYSActionJudge::FindStartable(const FGameplayAbilitySpecHandle& AbilitySpecHandle, const FGameplayTag& Intent, bool bAirborne) const
+{
+	UYSAbilitySystemComponent* ASC = GetOwnerASC();
+	const FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromHandle(AbilitySpecHandle);
+
+	if ( AbilitySpec == nullptr || AbilitySpec->Ability == nullptr || AbilitySpec->IsActive() )
+	{
+		return nullptr;
+	}
+
+	if ( AbilitySpec->GetDynamicSpecSourceTags().HasTagExact(Intent) == false )
+	{
+		return nullptr;
+	}
+
+	if ( bAirborne && ASC->AirUsedHandles.Contains(AbilitySpecHandle) )
+	{
+		return nullptr;
+	}
+
+	// 이전 어빌리티가 켜진 채로 시작 조건을 본다. 끊은 뒤에 보면 이전 어빌리티가 막던 발동이 새어 나간다.
+	const UGameplayAbility* Source = AbilitySpec->GetPrimaryInstance() ? AbilitySpec->GetPrimaryInstance() : AbilitySpec->Ability.Get();
+
+	if ( Source->CanActivateAbility(AbilitySpecHandle, ASC->AbilityActorInfo.Get()) == false )
+	{
+		return nullptr;
+	}
+
+	return Source;
+}
+
+const UYSAbilityPlaybackBase* UYSActionJudge::Preview(const TArray<FGameplayTag>& Intents) const
+{
+	UYSAbilitySystemComponent* ASC = GetOwnerASC();
+
+	if ( Intents.Num() == 0 || IsValid(ASC) == false )
+	{
+		return nullptr;
+	}
+
+	// ① 입력 창 열림 · 늦은 입력은 보지 않는다. 창 밖 누름은 선입력으로 남았다가 창이 열리면 ① 로 들어간다.
+	for ( const FGameplayAbilitySpecHandle& AbilitySpecHandle : ASC->AbilitySpecHandles )
+	{
+		const FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromHandle(AbilitySpecHandle);
+		UYSGameplayAbility* Ability = AbilitySpec != nullptr ? Cast<UYSGameplayAbility>(AbilitySpec->GetPrimaryInstance()) : nullptr;
+
+		if ( IsValid(Ability) == false || Ability->IsActive() == false )
+		{
+			continue;
+		}
+
+		const UYSAbilityPlaybackBase* Node = nullptr;
+
+		if ( Ability->PreviewInput(Intents[0], Node) )
+		{
+			return Node;
+		}
+	}
+
+	// ②
+	const UYSCharacterMovementComponent* Movement = UYSCharacterMovementComponent::Get(ASC->GetOwner());
+	const bool bAirborne = IsValid(Movement) && Movement->IsFalling();
+
+	for ( const FGameplayTag& Intent : Intents )
+	{
+		for ( const FGameplayAbilitySpecHandle& AbilitySpecHandle : ASC->AbilitySpecHandles )
+		{
+			const UYSGameplayAbility* Ability = Cast<UYSGameplayAbility>(FindStartable(AbilitySpecHandle, Intent, bAirborne));
+
+			if ( IsValid(Ability) )
+			{
+				return Ability->PreviewStart(Intent, ASC->GetOwner());
+			}
 		}
 	}
 

@@ -124,7 +124,11 @@ void UYSInputStates::ResolveStateTags(const FGameplayTag& InputGameplayTag, TArr
 	}
 
 	TArray<FString> Scopes;
-	Scopes.Add(StateName.ToString());
+	if ( Definition.bHasStateInputTags )
+	{
+		Scopes.Add(StateName.ToString());
+	}
+
 	Scopes.Append(Definition.CategoryNames);
 
 	TArray<FGameplayTag> Resolved;

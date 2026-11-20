@@ -95,7 +95,7 @@ void AYSCharacterPlayer::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 			}
 			else
 			{
-				EnhancedInputComponent->BindActionByTag(InputConfig, InputAction.InputTag, ETriggerEvent::Started, this,
+				EnhancedInputComponent->BindActionByTag(InputConfig, InputAction.InputTag, InputAction.PressEvent, this,
 					&AYSCharacterPlayer::ProcessInput, InputAction.InputTag, EYSInputPhase::Pressed);
 
 				EnhancedInputComponent->BindActionByTag(InputConfig, InputAction.InputTag, ETriggerEvent::Completed, this,
@@ -104,7 +104,7 @@ void AYSCharacterPlayer::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 				EnhancedInputComponent->BindActionByTag(InputConfig, InputAction.InputTag, ETriggerEvent::Canceled, this,
 					&AYSCharacterPlayer::ProcessInput, InputAction.InputTag, EYSInputPhase::Canceled);
 
-				// 홀드 바인딩은 없다. 시간 기반 트리거가 없는 Boolean IA 는 Ongoing 을 거치지 않으므로, "지금 눌려 있는가"는 Pressed/Released 로부터 UYSInputStateMachineComponent 가 유도한다.
+				// 홀드 바인딩은 없다. "지금 눌려 있는가"는 Pressed/Released 로부터 UYSInputStateMachineComponent 가 유도한다. PressEvent=Triggered(Tap · Hold) 입력은 뗌이 누른 채 오거나 누름 없이 취소가 오므로 이 유도에 쓸 수 없다.
 			}
 		}
 	}

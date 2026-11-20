@@ -53,7 +53,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "YS | CombatTarget")
 	AActor* RefreshTarget();
 
-	/** 수동 전환. 후보를 화면 왼쪽→오른쪽으로 세워 다음/이전으로 넘기고 끝에서 처음으로 돈다. 고를 후보가 없으면 아무것도 하지 않는다. @return 타겟이 바뀌었으면 true */
+	/** 수동 전환. 후보는 레이더와 같은 주변 적이다. 지금 타겟(없으면 카메라 정면)에서 다음(E)은 반시계 방향, 이전(Q)은 시계 방향으로 가장 가까운 적으로 넘긴다. 고를 후보가 없으면 아무것도 하지 않는다. @return 타겟이 바뀌었으면 true */
 	UFUNCTION(BlueprintCallable, Category = "YS | CombatTarget")
 	bool CycleTarget(bool bNext);
 
@@ -69,8 +69,8 @@ public:
 	/** 강제 락온 전의 타겟 · 락온 여부로 돌아간다. 그 타겟이 그 사이 죽었으면 자동으로 고른다. */
 	void ReleaseForcedLockOn();
 
-	/** 대상까지의 거리 구간. 지금 타겟이면 이력(떨림 방지)을 적용한다. */
-	EYSTargetDistanceBand GetDistanceBand(const AActor* Target);
+	/** 대상까지의 거리 구간. 지금 타겟이면 이력(떨림 방지)을 적용한다. 이력은 읽기만 한다. */
+	EYSTargetDistanceBand GetDistanceBand(const AActor* Target) const;
 
 	const UYSCombatProfile* GetActiveProfile() const { return ActiveProfile.Get(); }
 
@@ -135,6 +135,9 @@ private:
 
 	/** 자동 전환. 타겟이 죽거나 조건을 벗어나면 유지 시간을 본 뒤 차선으로 넘긴다. */
 	void MaintainTarget();
+
+	/** 거리 구간 이력은 여기서만 쓴다. 묻는 쪽이 몇 번 묻든 결과가 같도록. */
+	void UpdateDistanceBand();
 
 	bool IsJustAvoidWindowActive() const;
 

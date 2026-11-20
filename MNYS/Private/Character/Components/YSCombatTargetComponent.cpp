@@ -73,6 +73,7 @@ void UYSCombatTargetComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 
 	ScanNearbyEnemies();
 	MaintainTarget();
+	UpdateDistanceBand();
 }
 
 void UYSCombatTargetComponent::HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
@@ -465,54 +466,58 @@ bool UYSCombatTargetComponent::CycleTarget(bool bNext)
 	}
 
 	const APlayerController* PC = Cast<APlayerController>(GetOwner());
+	const APawn* Pawn = GetOwnerPawn();
 
-	if ( IsValid(PC) == false )
+	if ( IsValid(PC) == false || IsValid(Pawn) == false )
 	{
 		return false;
 	}
 
-	TArray<AActor*> Candidates;
-	GatherCandidates(Candidates);
+	// 레이더와 같은 방위각이다(위에서 볼 때 시계 방향으로 커진다). 기준이 카메라가 아니라 지금 타겟이라 카메라가 돌아도 순서가 그대로다.
+	const FVector Origin = Pawn->GetActorLocation();
+	auto AzimuthOf = [&Origin](const AActor* Actor)
+	{
+		const FVector ToActor = Actor->GetActorLocation() - Origin;
+		return FMath::RadiansToDegrees(FMath::Atan2(ToActor.Y, ToActor.X));
+	};
 
 	AActor* Current = CurrentTarget.Get();
+	const float ReferenceYaw = IsValid(Current) ? AzimuthOf(Current) : PC->GetControlRotation().Yaw;
 
-	if ( Candidates.Num() == 0 || ( Candidates.Num() == 1 && Candidates[0] == Current ) )
+	AActor* NewTarget = nullptr;
+	float BestDelta = BIG_NUMBER;
+
+	for ( AActor* Candidate : GetNearbyEnemies() )
+	{
+		if ( Candidate == Current || IsExcluded(Candidate) )
+		{
+			continue;
+		}
+
+		const float Yaw = AzimuthOf(Candidate);
+		// 다음(E)은 반시계, 이전(Q)은 시계 방향이다.
+		float Delta = FRotator::ClampAxis(bNext ? ReferenceYaw - Yaw : Yaw - ReferenceYaw);
+
+		// 지금 타겟과 같은 방향의 적은 0 이 아니라 한 바퀴 끝으로 본다.
+		if ( IsValid(Current) && Delta < KINDA_SMALL_NUMBER )
+		{
+			Delta += 360.f;
+		}
+
+		if ( Delta < BestDelta )
+		{
+			NewTarget = Candidate;
+			BestDelta = Delta;
+		}
+	}
+
+	if ( IsValid(NewTarget) == false )
 	{
 		return false;
 	}
 
-	// 화면 왼쪽 → 오른쪽. 화면 밖으로 투영되지 않는 후보는 시야각에서 이미 걸러졌다.
-	TArray<TPair<float, AActor*>> Ordered;
-	Ordered.Reserve(Candidates.Num());
-
-	for ( AActor* Candidate : Candidates )
-	{
-		FVector2D ScreenPosition = FVector2D::ZeroVector;
-		PC->ProjectWorldLocationToScreen(Candidate->GetActorLocation(), ScreenPosition);
-		Ordered.Emplace(ScreenPosition.X, Candidate);
-	}
-
-	Ordered.Sort([](const TPair<float, AActor*>& A, const TPair<float, AActor*>& B) { return A.Key < B.Key; });
-
-	const int32 CurrentIndex = Ordered.IndexOfByPredicate([Current](const TPair<float, AActor*>& Entry) { return Entry.Value == Current; });
-	const int32 Count = Ordered.Num();
-
-	int32 NextIndex;
-
-	if ( CurrentIndex == INDEX_NONE )
-	{
-		NextIndex = bNext ? 0 : Count - 1;
-	}
-	else
-	{
-		NextIndex = ( CurrentIndex + ( bNext ? 1 : -1 ) + Count ) % Count;
-	}
-
-	AActor* NewTarget = Ordered[NextIndex].Value;
-
-	const APawn* Pawn = GetOwnerPawn();
 	ManualSwitchSnapshot.Target = NewTarget;
-	ManualSwitchSnapshot.PreSwitchForward = IsValid(Pawn) ? Pawn->GetActorForwardVector() : FVector::ForwardVector;
+	ManualSwitchSnapshot.PreSwitchForward = Pawn->GetActorForwardVector();
 	ManualSwitchSnapshot.Time = GetWorld()->GetTimeSeconds();
 	ManualSwitchSnapshot.bFirstGrab = Current == nullptr;
 
@@ -531,7 +536,7 @@ void UYSCombatTargetComponent::ClearTarget()
 	SetTarget(nullptr, EYSTargetChangeReason::Auto);
 }
 
-EYSTargetDistanceBand UYSCombatTargetComponent::GetDistanceBand(const AActor* Target)
+EYSTargetDistanceBand UYSCombatTargetComponent::GetDistanceBand(const AActor* Target) const
 {
 	const APawn* Pawn = GetOwnerPawn();
 	const UYSCombatProfile* Profile = ActiveProfile.Get();
@@ -550,10 +555,26 @@ EYSTargetDistanceBand UYSCombatTargetComponent::GetDistanceBand(const AActor* Ta
 	}
 
 	const EYSTargetDistanceBand Previous = bHasLastBand ? LastBand : Profile->RawBand(Distance);
-	LastBand = Profile->ResolveDistanceBand(Distance, Previous);
-	bHasLastBand = true;
+	return Profile->ResolveDistanceBand(Distance, Previous);
+}
 
-	return LastBand;
+void UYSCombatTargetComponent::UpdateDistanceBand()
+{
+	const AActor* Target = CurrentTarget.Get();
+
+	if ( IsValid(Target) == false )
+	{
+		bHasLastBand = false;
+		return;
+	}
+
+	if ( IsValid(GetOwnerPawn()) == false || ActiveProfile.IsValid() == false )
+	{
+		return;
+	}
+
+	LastBand = GetDistanceBand(Target);
+	bHasLastBand = true;
 }
 
 void UYSCombatTargetComponent::MaintainTarget()

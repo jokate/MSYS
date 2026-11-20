@@ -201,6 +201,12 @@ public:
 	/** 그래프 첫 노드가 이 컨텍스트로 시작할 수 있는가. 그래프가 없으면 거짓. */
 	bool CanStartPlayback(const TSharedPtr<FYSPlaybackContext>& Context) const;
 
+	/** 켜져 있는 동안 이 의도를 지금 누르면 들어갈 노드를 OutNode 로 낸다. 입력 기록 · 노드 상태는 바꾸지 않는다. 받는 입력 대기가 없으면 거짓 — 행동 판정이 새 어빌리티로 넘긴다. */
+	bool PreviewInput(const FGameplayTag& Intent, const UYSAbilityPlaybackBase*& OutNode);
+
+	/** 이 의도로 새로 켜면 들어갈 노드. 묶음 · 즉시 분기는 경로를 따라 잎까지 내려가고, 통과한 경로가 없으면 null. */
+	const UYSAbilityPlaybackBase* PreviewStart(const FGameplayTag& Intent, AActor* Instigator) const;
+
 	/** 이 어빌리티의 피해 · 그로기 피해에 곱하는 배율. 확정 히트 · 트레이스가 피해 함수에 넘긴다. */
 	virtual float GetEffectScale() const { return 1.f; }
 
