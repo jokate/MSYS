@@ -67,7 +67,24 @@ class MNYS_API UYSAIAbilityScoreFunction_Hp : public UYSAIAbilityScoreFunctionBa
 protected : 
 	virtual bool GetInputValue(const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const override;
 	
-public : 
+public :
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI")
 	EYSScoreObjectType Subject = EYSScoreObjectType::Owner;
+};
+
+/** 전투 지휘자가 이 종류의 허락을 주지 않았으면 0. 이 함수가 붙은 어빌리티가 곧 그 종류의 공격이다. */
+UCLASS(DisplayName = "전투 지휘자 허락")
+class MNYS_API UYSAIAbilityScoreFunction_ConductorPermit : public UYSAIAbilityScoreFunctionBase
+{
+	GENERATED_BODY()
+
+public :
+	static bool IsRequiredBy(const class UGameplayAbility* Ability, EYSConductorPermit InPermit);
+
+protected :
+	virtual bool GetInputValue(const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const override;
+
+public :
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "종류"))
+	EYSConductorPermit Permit = EYSConductorPermit::Beat;
 };

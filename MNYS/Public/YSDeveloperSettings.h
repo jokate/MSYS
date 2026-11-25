@@ -234,6 +234,12 @@ public :
 	TSubclassOf<class UGameplayEffect> TagSwapEnterEffect;
 #pragma endregion
 
+#pragma region AI
+	// 비어 있으면 손잡이 클래스 기본값을 쓴다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | AI", meta = (DisplayName = "전투 지휘자 손잡이"))
+	TSoftObjectPtr<class UYSConductorTuning> ConductorTuning;
+#pragma endregion
+
 #pragma region Echo
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Echo", meta = (DisplayName = "분신 캡슐 콜리전 프로필"))
 	FName EchoCollisionProfile = TEXT("EchoBody");

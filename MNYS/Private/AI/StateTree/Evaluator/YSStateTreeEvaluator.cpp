@@ -9,6 +9,7 @@
 #include "General/YSStruct.h"
 #include "YSAbilitySystemComponent.h"
 #include "Ability/AIAbility/YSGameplayAbility_AIBase.h"
+#include "Subsystem/YSConductorSubsystem.h"
 
 void FYSStateTreeEvaluatorTarget::Tick(FStateTreeExecutionContext& Context, float DeltaTime) const
 {
@@ -59,4 +60,55 @@ void FYSStateTreeEvaluatorAbilityActivation::Tick(FStateTreeExecutionContext& Co
 	InstanceData.bIsEnableActivateAbility = true;
 	InstanceData.BestAbilitySpecHandle = Best->Handle;
 	InstanceData.EnvQueryInstance = Best->Ability->GetQueryToReposition();
+}
+
+namespace
+{
+	APawn* GetControlledPawn(const FStateTreeExecutionContext& Context)
+	{
+		const AController* Controller = Cast<AController>(Context.GetOwner());
+		return IsValid(Controller) ? Controller->GetPawn() : nullptr;
+	}
+}
+
+void FYSStateTreeEvaluatorConductorSlot::TreeStart(FStateTreeExecutionContext& Context) const
+{
+	const FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+
+	if ( IsValid(Conductor) == false )
+	{
+		return;
+	}
+
+	Conductor->Register(GetControlledPawn(Context), InstanceData.WeightOverride);
+}
+
+void FYSStateTreeEvaluatorConductorSlot::TreeStop(FStateTreeExecutionContext& Context) const
+{
+	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+
+	if ( IsValid(Conductor) == false )
+	{
+		return;
+	}
+
+	Conductor->Unregister(GetControlledPawn(Context));
+}
+
+void FYSStateTreeEvaluatorConductorSlot::Tick(FStateTreeExecutionContext& Context, float DeltaTime) const
+{
+	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	const UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+	const APawn* Pawn = GetControlledPawn(Context);
+
+	if ( IsValid(Conductor) == false || IsValid(Pawn) == false )
+	{
+		InstanceData.bHasSlot = false;
+		return;
+	}
+
+	// 명단 밖이거나 플레이어가 없으면 제자리에서 기다린다.
+	InstanceData.WaitLocation = Pawn->GetActorLocation();
+	InstanceData.bHasSlot = Conductor->GetWaitLocation(Pawn, InstanceData.WaitLocation);
 }

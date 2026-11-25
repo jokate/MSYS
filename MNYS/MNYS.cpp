@@ -4,6 +4,7 @@
 
 #include "General/YSDefine.h"
 
+#include "Ability/AIAbility/GameplayDebuggerCategory_Conductor.h"
 #include "Ability/AIAbility/GameplayDebuggerCategory_IAUS.h"
 #include "Modules/ModuleManager.h"
 
@@ -19,6 +20,9 @@ void FMNYSModule::StartupModule()
 	GameplayDebuggerModule.RegisterCategory("YS_IAUS",
 		IGameplayDebugger::FOnGetCategory::CreateStatic(&FGameplayDebuggerCategory_IAUS::MakeInstance),
 		EGameplayDebuggerCategoryState::EnabledInGameAndSimulate);
+	GameplayDebuggerModule.RegisterCategory("YS_Conductor",
+		IGameplayDebugger::FOnGetCategory::CreateStatic(&FGameplayDebuggerCategory_Conductor::MakeInstance),
+		EGameplayDebuggerCategoryState::EnabledInGameAndSimulate);
 	GameplayDebuggerModule.NotifyCategoriesChanged();
 #endif
 }
@@ -30,6 +34,7 @@ void FMNYSModule::ShutdownModule()
 	{
 		IGameplayDebugger& GameplayDebuggerModule = IGameplayDebugger::Get();
 		GameplayDebuggerModule.UnregisterCategory("YS_IAUS");
+		GameplayDebuggerModule.UnregisterCategory("YS_Conductor");
 		GameplayDebuggerModule.NotifyCategoriesChanged();
 	}
 #endif
