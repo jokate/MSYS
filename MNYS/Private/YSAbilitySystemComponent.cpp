@@ -114,12 +114,30 @@ void UYSAbilitySystemComponent::SaveInputBindings()
 			if (AbilitySpec == nullptr || AbilitySpec->Ability == nullptr || AbilitySpec->GetDynamicSpecSourceTags().IsEmpty())
 				continue;
 
-			FYSInputSaveDataMemeber InputSaveData(AbilitySpec->GetDynamicSpecSourceTags(), AbilitySpec->Ability->GetClass());
+			FYSInputSaveDataMemeber InputSaveData(AbilitySpec->GetDynamicSpecSourceTags(), AbilitySpec->Ability->GetClass(), Source->GetDataInputTag(AbilitySpec->Ability->GetClass()));
 			SaveGameInstance->AddInputSaveData(InputSaveData);
 		}
 	}
 
 	UGameplayStatics::SaveGameToSlot(SaveGameInstance, GetDefault<UYSDeveloperSettings>()->InputSaveSlotName, 0);
+}
+
+FGameplayTagContainer UYSAbilitySystemComponent::GetDataInputTag(const UClass* AbilityClass) const
+{
+	if (IsValid(GrantAbilityData) == false || AbilityClass == nullptr)
+	{
+		return FGameplayTagContainer();
+	}
+
+	for (const FYSGrantedAbilityData& GrantedAbilityData : GrantAbilityData->GetAllAbilities())
+	{
+		if (GrantedAbilityData.AbilityClass == AbilityClass)
+		{
+			return GrantedAbilityData.InputTag;
+		}
+	}
+
+	return FGameplayTagContainer();
 }
 
 void UYSAbilitySystemComponent::OnGiveAbility(FGameplayAbilitySpec& AbilitySpec)
@@ -150,7 +168,7 @@ void UYSAbilitySystemComponent::GiveInitAbility()
 		bool bIsProcessed = false;
 		if (bIsValidSaveData)
 		{
-			FGameplayTagContainer InputTag = LoadedInput->GetInputTagByAbilityClass(GrantedAbilityData.AbilityClass);
+			FGameplayTagContainer InputTag = LoadedInput->GetInputTagByAbilityClass(GrantedAbilityData.AbilityClass, GrantedAbilityData.InputTag);
 			
 			if ( InputTag.IsEmpty() == false )
 			{

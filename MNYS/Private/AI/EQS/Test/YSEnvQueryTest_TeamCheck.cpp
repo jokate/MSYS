@@ -7,6 +7,7 @@
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AIPerceptionListenerInterface.h"
 #include "EnvironmentQuery/EnvQueryTypes.h"
+#include "EnvironmentQuery/Items/EnvQueryItemType_ActorBase.h"
 
 #define LOCTEXT_NAMESPACE "YSEnvQueryTest_TeamCheck"
 
@@ -14,6 +15,7 @@ UYSEnvQueryTest_TeamCheck::UYSEnvQueryTest_TeamCheck()
 {
 	TestPurpose = EEnvTestPurpose::Type::Filter;
 	FilterType = EEnvTestFilterType::Match;
+	ValidItemType = UEnvQueryItemType_ActorBase::StaticClass();
 }
 
 void UYSEnvQueryTest_TeamCheck::RunTest(FEnvQueryInstance& QueryInstance) const

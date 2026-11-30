@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "General/YSEnum.h"
 #include "StateTreeConditionBase.h"
 #include "UObject/Object.h"
 #include "YSAIStateTreeConditionInstanceData.generated.h"
@@ -66,8 +67,36 @@ struct MNYS_API FYSHasTagCondition : public FYSAIStateTreeConditionBase
 	
 public : 
 	using UInstanceDataType = FYSHasTagConditionInstancedData;
-	
+
 	virtual const UStruct* GetInstanceDataType() const override { return UInstanceDataType::StaticStruct(); }
 	virtual bool TestCondition(FStateTreeExecutionContext& Context) const override;
-	
+
+};
+
+
+
+USTRUCT()
+struct FYSConductorPermitConditionInstancedData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere)
+	bool bInvert = false;
+
+	UPROPERTY(EditAnywhere)
+	EYSConductorPermit Permit = EYSConductorPermit::Beat;
+};
+
+/** 회복 중인 허락은 없는 것으로 본다. */
+USTRUCT(DisplayName = "전투 지휘자 허락 있음")
+struct MNYS_API FYSConductorPermitCondition : public FYSAIStateTreeConditionBase
+{
+	GENERATED_BODY()
+
+public :
+	using UInstanceDataType = FYSConductorPermitConditionInstancedData;
+
+	virtual const UStruct* GetInstanceDataType() const override { return UInstanceDataType::StaticStruct(); }
+	virtual bool TestCondition(FStateTreeExecutionContext& Context) const override;
+
 };

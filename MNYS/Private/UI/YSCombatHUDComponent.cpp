@@ -33,6 +33,25 @@ namespace
 		const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 		return GameInstance ? GameInstance->GetSubsystem<UYSSquadSubsystem>() : nullptr;
 	}
+
+	FText GetSpecialSkillName(const UYSAbilityPlaybackBase* Node)
+	{
+		if ( IsValid(Node) == false || Node->StateName.IsNone() )
+		{
+			return NSLOCTEXT("YSCombatHUD", "SpecialNone", "—");
+		}
+
+		if ( Node->DisplayName.IsEmpty() == false )
+		{
+			return Node->DisplayName;
+		}
+
+		// 경로 이름은 묶음/잎(예: 상황/NB3_Issen)이다. 표시 이름이 비면 묶음을 떼고 잎만 보인다.
+		const FString PathName = Node->StateName.ToString();
+		FString LeafName = PathName;
+		PathName.Split(TEXT("/"), nullptr, &LeafName, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+		return FText::FromString(LeafName);
+	}
 }
 
 UYSCombatHUDComponent::UYSCombatHUDComponent()
@@ -40,12 +59,6 @@ UYSCombatHUDComponent::UYSCombatHUDComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 
 	SpecialKeyLabel = NSLOCTEXT("YSCombatHUD", "SpecialKey", "우클릭 / △");
-	SpecialSkillNames.Add(TEXT("NB3_Issen"), NSLOCTEXT("YSCombatHUD", "SpecialIssen", "처형 일섬"));
-	SpecialSkillNames.Add(TEXT("NB2_Rising"), NSLOCTEXT("YSCombatHUD", "SpecialRising", "라이징"));
-	SpecialSkillNames.Add(TEXT("NB1_Back"), NSLOCTEXT("YSCombatHUD", "SpecialBack", "뒤 찌르기"));
-	SpecialSkillNames.Add(TEXT("DashAttack"), NSLOCTEXT("YSCombatHUD", "SpecialDash", "대시"));
-	SpecialSkillNames.Add(TEXT("NB1_Sweep"), NSLOCTEXT("YSCombatHUD", "SpecialSweep", "휩쓸기"));
-	SpecialSkillNames.Add(TEXT("StartDash"), NSLOCTEXT("YSCombatHUD", "SpecialStartDash", "시작 돌진"));
 }
 
 void UYSCombatHUDComponent::BeginPlay()
@@ -386,26 +399,17 @@ void UYSCombatHUDComponent::RefreshSpecialPreview()
 	const UYSAbilityPlaybackBase* Node = FindSpecialPreview();
 	const FName NodeName = IsValid(Node) ? Node->StateName : NAME_None;
 
-	if ( bSpecialShown && NodeName == ShownSpecialNode )
+	const FText SkillName = GetSpecialSkillName(Node);
+
+	// 표시 이름은 노드마다 달라, 경로 이름이 같아도 글자가 다르면 다시 보인다.
+	if ( bSpecialShown && NodeName == ShownSpecialNode && SkillName.EqualTo(ShownSpecialName) )
 	{
 		return;
 	}
 
 	bSpecialShown = true;
 	ShownSpecialNode = NodeName;
-
-	// 경로 이름은 묶음/잎(예: 상황/NB3_Issen)이다. 노드를 다른 묶음으로 옮겨도 이름표가 맞도록 잎 이름으로 찾는다.
-	const FString PathName = NodeName.ToString();
-	FString LeafName = PathName;
-	PathName.Split(TEXT("/"), nullptr, &LeafName, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
-
-	const FText* Listed = SpecialSkillNames.Find(FName(*LeafName));
-	FText SkillName = NSLOCTEXT("YSCombatHUD", "SpecialNone", "—");
-
-	if ( NodeName.IsNone() == false )
-	{
-		SkillName = Listed != nullptr ? *Listed : FText::FromName(NodeName);
-	}
+	ShownSpecialName = SkillName;
 
 	UE_LOG(LogTemp, Log, TEXT("[우클릭 미리 보기] 노드=%s 이름=%s"), *NodeName.ToString(), *SkillName.ToString());
 	HUDWidget->SetSpecialSkill(SpecialKeyLabel, SkillName, NodeName.IsNone() == false);

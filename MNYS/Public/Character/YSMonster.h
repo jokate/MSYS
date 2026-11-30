@@ -4,12 +4,14 @@
 
 #include "CoreMinimal.h"
 #include "YSCharacterBase.h"
+#include "Engine/DataTable.h"
 #include "General/YSEnum.h"
 #include "YSMonster.generated.h"
 
 class UYSPhaseChangeComponent;
 class UYSGroggyComponent;
 class UYSGroggyProfile;
+struct FYSMonsterSpecies;
 
 UCLASS()
 class MNYS_API AYSMonster : public AYSCharacterBase
@@ -34,6 +36,10 @@ public :
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | PhaseChange")
 	TObjectPtr<UYSPhaseChangeComponent> PhaseChangeComponent;
 
+	// 고르면 아래 경직 등급 · 그로기 프로필과 수치를 이 행이 정하고 레벨 HP 배율은 곱하지 않는다. 비우면 BP 값을 쓴다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Combat", meta = (DisplayName = "종 행", RowType = "/Script/MNYS.YSMonsterSpecies"))
+	FDataTableRowHandle SpeciesRow;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Combat", meta = (DisplayName = "경직 등급"))
 	EYSStaggerGrade StaggerGrade = EYSStaggerGrade::Soft;
 
@@ -48,4 +54,9 @@ public :
 	// 경직 등급 2 일 때만 PostInitializeComponents 에서 만든다.
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "YS | Combat")
 	TObjectPtr<UYSGroggyComponent> GroggyComponent;
+
+private :
+	const FYSMonsterSpecies* FindSpecies() const;
+	void ApplySpeciesStats(const FYSMonsterSpecies& Species);
+	void LogStats() const;
 };

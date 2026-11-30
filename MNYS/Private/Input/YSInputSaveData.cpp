@@ -21,7 +21,7 @@ void UYSInputSaveData::AddInputSaveData(const FYSInputSaveDataMemeber& Data)
 	InputSaveDatas.Add(Data);
 }
 
-FGameplayTagContainer UYSInputSaveData::GetInputTagByAbilityClass(const TSubclassOf<UYSGameplayAbility> AbilityClass)
+FGameplayTagContainer UYSInputSaveData::GetInputTagByAbilityClass(const TSubclassOf<UYSGameplayAbility> AbilityClass, const FGameplayTagContainer& CurrentDataInputTag)
 {
 	for (const FYSInputSaveDataMemeber& InputSaveData : InputSaveDatas)
 	{
@@ -29,11 +29,18 @@ FGameplayTagContainer UYSInputSaveData::GetInputTagByAbilityClass(const TSubclas
 		{
 			continue;
 		}
-		
-		if ( InputSaveData.AbilityClass == AbilityClass )
+
+		if ( InputSaveData.AbilityClass != AbilityClass )
 		{
-			return InputSaveData.InputGameplayTag;
+			continue;
 		}
+
+		if ( InputSaveData.DataInputTag != CurrentDataInputTag )
+		{
+			return FGameplayTagContainer();
+		}
+
+		return InputSaveData.InputGameplayTag;
 	}
 	
 	return FGameplayTagContainer();

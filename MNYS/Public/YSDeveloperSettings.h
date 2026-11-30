@@ -234,6 +234,22 @@ public :
 	TSubclassOf<class UGameplayEffect> TagSwapEnterEffect;
 #pragma endregion
 
+#pragma region AI
+	// 비어 있으면 손잡이 클래스 기본값을 쓴다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | AI", meta = (DisplayName = "전투 지휘자 손잡이"))
+	TSoftObjectPtr<class UYSConductorTuning> ConductorTuning;
+#pragma endregion
+
+#pragma region Monster
+	// 종 행이 있는 몬스터의 HP 에 (1 + 자각 × 계수) 를 곱한다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Monster", meta = (DisplayName = "자각 HP 계수", ClampMin = "0"))
+	float RiftAlertHpCoefficient = 0.06f;
+
+	// 종 행이 있는 몬스터의 근접 · 원거리 피해에 (1 + 자각 × 계수) 를 곱한다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Monster", meta = (DisplayName = "자각 피해 계수", ClampMin = "0"))
+	float RiftAlertDamageCoefficient = 0.035f;
+#pragma endregion
+
 #pragma region Echo
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Echo", meta = (DisplayName = "분신 캡슐 콜리전 프로필"))
 	FName EchoCollisionProfile = TEXT("EchoBody");

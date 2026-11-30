@@ -41,6 +41,7 @@ void FGameplayDebuggerCategory_IAUS::CollectData(APlayerController* OwnerPC, AAc
             FactorEntry.FunctionName = Factor.Key->GetClass()->GetName();
 #endif
             FactorEntry.Factor = Factor.Value;
+            FactorEntry.Use = Factor.Key->GetEffectiveUse();
         }
     }
 
@@ -74,9 +75,17 @@ void FGameplayDebuggerCategory_IAUS::DrawData(APlayerController* OwnerPC, FGamep
 
         for (const FRepData::FScoreFactorDebug& FactorEntry : Entry.Factors)
         {
+            const FString UseText = UEnum::GetDisplayValueAsText(FactorEntry.Use).ToString();
+
+            if (FactorEntry.Use == EYSScoreFactorUse::RequestOnly)
+            {
+                CanvasContext.Printf(TEXT("    {grey}%s [%s · 실행 점수에 안 곱함]: %.3f"), *FactorEntry.FunctionName, *UseText, FactorEntry.Factor);
+                continue;
+            }
+
             // 팩터 0 = 거부권(veto)이므로 빨간색으로 강조
             const TCHAR* FactorColor = (FactorEntry.Factor <= KINDA_SMALL_NUMBER) ? TEXT("{red}") : TEXT("{white}");
-            CanvasContext.Printf(TEXT("    %s%s: %.3f"), FactorColor, *FactorEntry.FunctionName, FactorEntry.Factor);
+            CanvasContext.Printf(TEXT("    %s%s [%s]: %.3f"), FactorColor, *FactorEntry.FunctionName, *UseText, FactorEntry.Factor);
         }
     }
 }
@@ -118,6 +127,9 @@ void FGameplayDebuggerCategory_IAUS::FRepData::Serialize(FArchive& Ar)
         {
             Ar << Entry.Factors[FactorIdx].FunctionName;
             Ar << Entry.Factors[FactorIdx].Factor;
+            uint8 Use = static_cast<uint8>(Entry.Factors[FactorIdx].Use);
+            Ar << Use;
+            Entry.Factors[FactorIdx].Use = static_cast<EYSScoreFactorUse>(Use);
         }
     }
 }

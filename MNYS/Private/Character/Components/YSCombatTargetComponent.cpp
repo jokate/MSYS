@@ -381,6 +381,7 @@ void UYSCombatTargetComponent::ApplyTarget(AActor* NewTarget, bool bNewLockedOn,
 	CurrentTarget = NewTarget;
 	bHasTarget = IsValid(NewTarget);
 	bLockedOn = bNewLockedOn && bHasTarget;
+	CurrentReason = Reason;
 
 	if ( bTargetChanged )
 	{
@@ -406,7 +407,7 @@ void UYSCombatTargetComponent::ForceLockOn(AActor* Target)
 
 	if ( ForcedLockOnRestore.IsSet() == false )
 	{
-		ForcedLockOnRestore = FYSForcedLockOnRestore{ CurrentTarget, bLockedOn };
+		ForcedLockOnRestore = FYSForcedLockOnRestore{ CurrentTarget, bLockedOn, CurrentReason };
 	}
 
 	SetTarget(Target, EYSTargetChangeReason::Forced);
@@ -423,20 +424,42 @@ void UYSCombatTargetComponent::ReleaseForcedLockOn()
 	ForcedLockOnRestore.Reset();
 
 	AActor* Previous = Restore.Target.Get();
+	EYSTargetChangeReason PreviousReason = Restore.Reason;
 
 	if ( Restore.Target.IsExplicitlyNull() == false && ( IsValid(Previous) == false || IsExcluded(Previous) ) )
 	{
 		TArray<AActor*> Candidates;
 		GatherCandidates(Candidates);
 		Previous = SelectBest(Candidates);
+		PreviousReason = EYSTargetChangeReason::Auto;
 	}
 
 	ApplyTarget(Previous, Restore.bLockedOn, EYSTargetChangeReason::Forced);
+
+	// 알림은 강제 해제로 보내되, 돌아간 타겟을 정한 쪽은 덮어쓰기 전 값이다.
+	CurrentReason = PreviousReason;
+}
+
+bool UYSCombatTargetComponent::ShouldKeepChosenTarget() const
+{
+	const AActor* Current = CurrentTarget.Get();
+
+	if ( IsValid(Current) == false || IsValid(GetOwnerPawn()) == false || ActiveProfile.IsValid() == false )
+	{
+		return false;
+	}
+
+	if ( CurrentReason != EYSTargetChangeReason::Manual && CurrentReason != EYSTargetChangeReason::Forced )
+	{
+		return false;
+	}
+
+	return IsAware(Current);
 }
 
 AActor* UYSCombatTargetComponent::RefreshTarget()
 {
-	if ( IsJustAvoidWindowActive() )
+	if ( IsJustAvoidWindowActive() || ShouldKeepChosenTarget() )
 	{
 		return CurrentTarget.Get();
 	}

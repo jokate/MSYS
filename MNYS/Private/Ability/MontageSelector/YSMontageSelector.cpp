@@ -142,7 +142,10 @@ FGameplayTagContainer FYSMontageSelector_ByTag::BuildQueryTags(const UYSGameplay
 	}
 	
 	if ( const FGameplayEventData* EventData = Ability->GetEventData() )
+	{
+		Query.AddTag(EventData->EventTag);
 		Query.AppendTags(EventData->TargetTags);
+	}
 
 	Query.AppendTags(ExtraTags);
 

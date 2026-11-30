@@ -28,8 +28,12 @@ public :
 	UPROPERTY(BlueprintAssignable)
 	FYSSequencePlayFinishedDelegate OnSequenceFinishedDelegate;
 
+	UPROPERTY(BlueprintAssignable)
+	FYSSequencePlayFinishedDelegate OnSequenceInterruptedDelegate;
+
 protected :
-	
+	void BroadcastInterrupted(const TCHAR* Reason);
+
 	UPROPERTY()
 	TObjectPtr<ULevelSequencePlayer> LevelSequencePlayer;
 

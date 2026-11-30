@@ -143,10 +143,11 @@ struct FYSInputSaveDataMemeber
 public : 
 	FYSInputSaveDataMemeber() = default;
 	
-	FYSInputSaveDataMemeber(const FGameplayTagContainer& InputTags, TSubclassOf<UYSGameplayAbility> InAbilityClass)
+	FYSInputSaveDataMemeber(const FGameplayTagContainer& InputTags, TSubclassOf<UYSGameplayAbility> InAbilityClass, const FGameplayTagContainer& InDataInputTag)
 	{
 		InputGameplayTag = InputTags;
 		AbilityClass = InAbilityClass;
+		DataInputTag = InDataInputTag;
 	}
 	
 	bool operator==(const FYSInputSaveDataMemeber& Other) const
@@ -159,6 +160,10 @@ public :
 	
 	UPROPERTY()
 	TSubclassOf<UYSGameplayAbility> AbilityClass;
+
+	// 저장할 때의 데이터 입력 태그. 지금 데이터와 다르면 이 항목은 버린다.
+	UPROPERTY()
+	FGameplayTagContainer DataInputTag;
 };
 
 USTRUCT(BlueprintType)

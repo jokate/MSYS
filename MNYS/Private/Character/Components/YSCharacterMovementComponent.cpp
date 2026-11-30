@@ -51,13 +51,6 @@ void UYSCharacterMovementComponent::TickComponent(float DeltaTime, ELevelTick Ti
 		? FVector::ZeroVector
 		: OwnerTransform.InverseTransformVectorNoScale(Velocity);
 
-	// Super 이후 LastInputVector에 이번 프레임 소비된 입력이 보존됨
-	const FVector WorldInput = GetLastInputVector();
-	if (!WorldInput.IsNearlyZero())
-	{
-		LocalSpaceLastInputDirection = OwnerTransform.InverseTransformVectorNoScale(WorldInput).GetSafeNormal();
-	}
-
 	// 애님 루트 모션 중엔 엔진이 PhysicsRotation 을 부르지 않는다. 어빌리티 중에도 보간이 돌도록 Tick 에서 민다.
 	TickTurn(DeltaTime);
 
@@ -72,6 +65,16 @@ void UYSCharacterMovementComponent::TickComponent(float DeltaTime, ELevelTick Ti
 			RequestFaceYaw(Pending.Yaw, Pending.Source);
 		}
 	}
+}
+
+void UYSCharacterMovementComponent::RecordInputDirection(const FVector& WorldDirection)
+{
+	if ( IsValid(UpdatedComponent) == false || WorldDirection.IsNearlyZero() )
+	{
+		return;
+	}
+
+	LocalSpaceLastInputDirection = UpdatedComponent->GetComponentTransform().InverseTransformVectorNoScale(WorldDirection).GetSafeNormal();
 }
 
 void UYSCharacterMovementComponent::PhysicsRotation(float DeltaTime)

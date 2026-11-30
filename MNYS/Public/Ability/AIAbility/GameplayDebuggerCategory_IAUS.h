@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #if WITH_GAMEPLAY_DEBUGGER_MENU
 #include "Runtime/GameplayDebugger/Public/GameplayDebuggerCategory.h"
+#include "General/YSEnum.h"
 class MNYS_API FGameplayDebuggerCategory_IAUS : public FGameplayDebuggerCategory
 {
 public:
@@ -22,6 +23,7 @@ protected :
 		{
 			FString FunctionName;
 			float Factor = 0.f;
+			EYSScoreFactorUse Use = EYSScoreFactorUse::Both;
 		};
 
 		struct FAbilityScoreDebug

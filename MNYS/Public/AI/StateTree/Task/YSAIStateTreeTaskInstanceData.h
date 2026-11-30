@@ -112,5 +112,6 @@ protected :
 private :
 	TWeakObjectPtr<UAbilitySystemComponent> BoundASC;
 	FDelegateHandle AbilityEndedHandle;
+	FGameplayAbilitySpecHandle ActivatedHandle;
 	bool bAbilityEnded = false;
 };

@@ -25,6 +25,7 @@ protected:
 public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void OnPossess(APawn* InPawn) override;
+	virtual FGenericTeamId GetGenericTeamId() const override;
 	void StartLogic() const;
 	void StopLogic() const;
 	

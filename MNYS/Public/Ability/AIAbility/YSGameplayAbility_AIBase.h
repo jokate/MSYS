@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Ability/YSGameplayAbility.h"
+#include "General/YSEnum.h"
 #include "YSGameplayAbility_AIBase.generated.h"
 
 class UEnvQuery;
@@ -22,13 +23,20 @@ struct FYSAIAbilityScore
 	bool bIsActive = false;
 	bool bCanActivate = false;
 
-	bool IsCandidate() const;
+	bool IsCandidate() const { return IsCandidate(Score); }
+	bool IsCandidate(float InScore) const;
+
+	/** Permit 허락만 있다고 칠 때의 점수. 실행만 항목을 빼고, Permit 허락 항목은 1 로 친다. */
+	float GetRequestScore(EYSConductorPermit Permit) const;
 };
 
 struct FYSAIAbilitySelection
 {
 	TArray<FYSAIAbilityScore> Scores;
 	int32 BestIndex = INDEX_NONE;
+
+	// 허락마다 그 허락만 있다고 칠 때 최고점 어빌리티가 그 허락을 요구하면 담긴다.
+	TArray<EYSConductorPermit> RequestPermits;
 
 	const FYSAIAbilityScore* GetBest() const { return Scores.IsValidIndex(BestIndex) ? &Scores[BestIndex] : nullptr; }
 };
@@ -39,7 +47,7 @@ class MNYS_API UYSGameplayAbility_AIBase : public UYSGameplayAbility
 	GENERATED_BODY()
 
 public :
-	// 점수 = 가중치 × 고려 항목 곱. 평가기 · 디버거는 이 결과를 부르기만 한다.
+	// 실행 점수 = 가중치 × 신청만 항목을 뺀 곱. 한 번 돌아 실행 최고점과 신청할 허락을 같이 낸다.
 	static FYSAIAbilitySelection SelectAbility(UYSAbilitySystemComponent* ASC);
 
 	FYSAIAbilityScore EvaluateScore(const FGameplayAbilitySpec& Spec, const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingCollections) const;

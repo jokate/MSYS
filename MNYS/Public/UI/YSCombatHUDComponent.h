@@ -74,15 +74,12 @@ private :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 키 글자"))
 	FText SpecialKeyLabel;
 
-	// 키는 플레이백 노드의 잎 이름(묶음/잎 의 잎). 표에 없는 노드는 노드 이름을 그대로 보인다.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 기술 이름표"))
-	TMap<FName, FText> SpecialSkillNames;
-
 	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 기술 갱신 주기", ToolTip = "초.", ClampMin = "0.02"))
 	float SpecialPreviewInterval = 0.1f;
 
 	FTimerHandle SpecialPreviewTimer;
 	FName ShownSpecialNode;
+	FText ShownSpecialName;
 	bool bSpecialShown = false;
 
 	UPROPERTY(Transient)

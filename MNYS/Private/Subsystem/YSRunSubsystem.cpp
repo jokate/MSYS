@@ -6,7 +6,9 @@
 #include "YSDeveloperSettings.h"
 #include "Data/YSDataStruct.h"
 #include "Engine/DataTable.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "TimerManager.h"
@@ -226,6 +228,7 @@ void UYSRunSubsystem::ResetRunData()
 	StagePlans.Reset();
 	ZoneStates.Reset();
 	CurrentStageIndex = INDEX_NONE;
+	RiftAlert = 0;
 }
 
 bool UYSRunSubsystem::IsCurrentStage(const UWorld* World) const
@@ -282,7 +285,67 @@ void UYSRunSubsystem::MarkZoneCleared(int32 SlotIndex)
 	ZoneStates.FindOrAdd(SlotIndex).bCleared = true;
 }
 
+void UYSRunSubsystem::SetRiftAlert(int32 Value)
+{
+	RiftAlert = FMath::Max(Value, 0);
+	UE_LOG(LogTemp, Log, TEXT("[Run] 자각 %d"), RiftAlert);
+}
+
+float UYSRunSubsystem::GetRiftAlertHpScale() const
+{
+	return 1.f + RiftAlert * GetDefault<UYSDeveloperSettings>()->RiftAlertHpCoefficient;
+}
+
+float UYSRunSubsystem::GetRiftAlertDamageScale() const
+{
+	return 1.f + RiftAlert * GetDefault<UYSDeveloperSettings>()->RiftAlertDamageCoefficient;
+}
+
 void UYSRunSubsystem::OpenCurrentStage() const
 {
 	UGameplayStatics::OpenLevelBySoftObjectPtr(this, StagePlans[CurrentStageIndex].StageMap);
 }
+
+#if !UE_BUILD_SHIPPING
+namespace YSRunTest
+{
+	UWorld* FindGameWorld(UWorld* World)
+	{
+		if (IsValid(World) && World->IsGameWorld())
+		{
+			return World;
+		}
+
+		// 에디터 콘솔에서 치면 에디터 월드가 온다. 도는 PIE 월드로 보낸다.
+		for (const FWorldContext& Context : GEngine->GetWorldContexts())
+		{
+			if ((Context.WorldType == EWorldType::PIE || Context.WorldType == EWorldType::Game) && IsValid(Context.World()))
+			{
+				return Context.World();
+			}
+		}
+
+		return nullptr;
+	}
+
+	void SetRiftAlert(const TArray<FString>& Args, UWorld* InWorld)
+	{
+		UWorld* World = FindGameWorld(InWorld);
+		UGameInstance* GameInstance = IsValid(World) ? World->GetGameInstance() : nullptr;
+		UYSRunSubsystem* Run = IsValid(GameInstance) ? GameInstance->GetSubsystem<UYSRunSubsystem>() : nullptr;
+
+		if (IsValid(Run) == false || Args.IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Run] 자각 설정 실패 — 도는 게임 월드가 없거나 값이 없다. 예: YS.Run.RiftAlert 5"));
+			return;
+		}
+
+		Run->SetRiftAlert(FCString::Atoi(*Args[0]));
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs Command(
+		TEXT("YS.Run.RiftAlert"),
+		TEXT("시험용으로 자각을 바꾼다. 그 뒤에 스폰한 종 행 몬스터부터 배율이 걸린다. 예: YS.Run.RiftAlert 5"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SetRiftAlert));
+}
+#endif

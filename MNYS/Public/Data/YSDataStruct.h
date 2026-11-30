@@ -13,6 +13,7 @@
 class UNiagaraSystem;
 class UGameplayEffect;
 class UYSCombatProfile;
+class UYSGroggyProfile;
 
 UENUM(BlueprintType)
 enum class EYSDamageType : uint8
@@ -152,6 +153,40 @@ public :
 	// 비우면 YS Developer Settings 의 기본 전투 프로필을 쓴다.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Combat", meta = (DisplayName = "전투 프로필"))
 	TObjectPtr<UYSCombatProfile> CombatProfile;
+};
+
+/** 몬스터 종 하나. 숫자 칸은 자각 배율을 곱해 UYSGE_MonsterStatInit 으로 넣는다. */
+USTRUCT()
+struct FYSMonsterSpecies : public FTableRowBase
+{
+	GENERATED_BODY()
+
+public :
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stat", meta = (DisplayName = "표시 이름"))
+	FText DisplayName;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stat", meta = (DisplayName = "HP", ClampMin = "1"))
+	float MaxHp = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stat", meta = (DisplayName = "근접 피해", ClampMin = "0"))
+	float MeleeAttackDmg = 10.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stat", meta = (DisplayName = "원거리 피해", ClampMin = "0"))
+	float RangedAttackDmg = 10.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stat", meta = (DisplayName = "피해감소율", ClampMin = "0", ClampMax = "1"))
+	float DefenseRate = 0.1f;
+
+	// 0 이면 BP 이동 컴포넌트 값을 쓴다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stat", meta = (DisplayName = "이동 속도", ClampMin = "0"))
+	float MoveSpeed = 0.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Combat", meta = (DisplayName = "경직 등급"))
+	EYSStaggerGrade StaggerGrade = EYSStaggerGrade::Soft;
+
+	// 경직 등급 2 에서만 쓴다. 비우면 YS Developer Settings 의 기본 그로기 규칙.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Combat", meta = (DisplayName = "그로기 프로필"))
+	TObjectPtr<UYSGroggyProfile> GroggyProfile;
 };
 
 USTRUCT()

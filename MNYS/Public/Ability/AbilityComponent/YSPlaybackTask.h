@@ -172,13 +172,20 @@ class MNYS_API UYSPlaybackTask_PlaySequence : public UYSPlaybackTask
 	GENERATED_BODY()
 	
 public :
+	static constexpr int32 Output_Completed = 0;
+	static constexpr int32 Output_Interrupted = 1;
+
 	virtual void OnStart() override;
-	
-	
-private : 
+	virtual int32 GetOutputCount() const override { return 2; }
+	virtual FText GetOutputDisplayName(int32 OutputIndex) const override;
+
+private :
 	UFUNCTION()
 	void OnSequenceFinished();
-	
+
+	UFUNCTION()
+	void OnSequenceInterrupted();
+
 public : 
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Transition", meta = (DisplayName = "시퀀스 재생 설정"))
 	FYSSequencePlaySettings SequenceSettings;

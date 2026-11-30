@@ -116,6 +116,8 @@ protected:
 	/** 입력 바인딩을 플레이어 기준 한 번 저장한다. 스쿼드면 필드 폰이 세 슬롯을 모은다. */
 	void SaveInputBindings();
 
+	FGameplayTagContainer GetDataInputTag(const UClass* AbilityClass) const;
+
 public :
 	UPROPERTY()
 	TArray<FGameplayAbilitySpecHandle> AbilitySpecHandles;

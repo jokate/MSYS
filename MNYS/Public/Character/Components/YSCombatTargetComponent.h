@@ -32,6 +32,7 @@ struct FYSForcedLockOnRestore
 	// 명시적 null 이면 원래 타겟이 없었고, 끊긴 약참조면 그 사이 파괴됐다.
 	TWeakObjectPtr<AActor> Target;
 	bool bLockedOn = false;
+	EYSTargetChangeReason Reason = EYSTargetChangeReason::Auto;
 };
 
 /** 플레이어 공격의 대상과 락온 여부를 갖는다. 컨트롤러에 둬서 태그 교대로 폰이 바뀌어도 타겟이 이어진다. 카메라는 OnLockOnChanged 를 구독해 따라간다. 주변 적 감지로 교전 시작 · 종료도 판정한다. 캐릭터별 수치는 UYSCombatProfile 에만 있다. */
@@ -49,7 +50,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "YS | CombatTarget")
 	AActor* GetCurrentTarget() const { return CurrentTarget.Get(); }
 
-	/** 공격 시점 평가. 점수가 가장 높은 후보로 바꾸고 돌려준다. 저스트 회피 창 중에는 평가를 건너뛰고 지금 타겟을 그대로 낸다. */
+	/** 공격 시점 평가. 점수가 가장 높은 후보로 바꾸고 돌려준다. 수동 · 강제로 정한 타겟이 아직 주변 적이거나 저스트 회피 창 중이면 평가를 건너뛰고 지금 타겟을 그대로 낸다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | CombatTarget")
 	AActor* RefreshTarget();
 
@@ -141,6 +142,9 @@ private:
 
 	bool IsJustAvoidWindowActive() const;
 
+	/** 지금 타겟을 수동 · 강제로 정했고 아직 주변 적 기준 안에 있다. */
+	bool ShouldKeepChosenTarget() const;
+
 	/** 주변 적 감지. 반경 = 공격 사정거리, 각도는 감지 시야각(360 이면 끔), 가림 · 제외는 후보와 같은 기준이다. */
 	void ScanNearbyEnemies();
 	bool IsAware(const AActor* Candidate) const;
@@ -177,6 +181,9 @@ private:
 	bool bHasTarget = false;
 
 	bool bLockedOn = false;
+
+	// 지금 타겟을 정한 쪽. 공격 시점 평가가 플레이어 · 효과가 고른 타겟을 점수로 덮지 않게 둔다.
+	EYSTargetChangeReason CurrentReason = EYSTargetChangeReason::Auto;
 
 	TOptional<FYSForcedLockOnRestore> ForcedLockOnRestore;
 

@@ -9,6 +9,7 @@
 #include "General/YSStruct.h"
 #include "YSAbilitySystemComponent.h"
 #include "Ability/AIAbility/YSGameplayAbility_AIBase.h"
+#include "Subsystem/YSConductorSubsystem.h"
 
 void FYSStateTreeEvaluatorTarget::Tick(FStateTreeExecutionContext& Context, float DeltaTime) const
 {
@@ -49,6 +50,8 @@ void FYSStateTreeEvaluatorAbilityActivation::Tick(FStateTreeExecutionContext& Co
 	UYSAbilitySystemComponent* YSASC = UYSAbilitySystemComponent::Get(IsValid(AIController) ? AIController->GetPawn() : nullptr);
 
 	const FYSAIAbilitySelection Selection = UYSGameplayAbility_AIBase::SelectAbility(YSASC);
+	InstanceData.RequestPermits = Selection.RequestPermits;
+
 	const FYSAIAbilityScore* Best = Selection.GetBest();
 
 	if ( Best == nullptr )
@@ -59,4 +62,41 @@ void FYSStateTreeEvaluatorAbilityActivation::Tick(FStateTreeExecutionContext& Co
 	InstanceData.bIsEnableActivateAbility = true;
 	InstanceData.BestAbilitySpecHandle = Best->Handle;
 	InstanceData.EnvQueryInstance = Best->Ability->GetQueryToReposition();
+}
+
+namespace
+{
+	APawn* GetControlledPawn(const FStateTreeExecutionContext& Context)
+	{
+		const AController* Controller = Cast<AController>(Context.GetOwner());
+		return IsValid(Controller) ? Controller->GetPawn() : nullptr;
+	}
+}
+
+void FYSStateTreeEvaluatorConductorSlot::TreeStart(FStateTreeExecutionContext& Context) const
+{
+	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+
+	if ( IsValid(Conductor) == false )
+	{
+		return;
+	}
+
+	InstanceData.RegisteredPawn = GetControlledPawn(Context);
+	Conductor->Register(InstanceData.RegisteredPawn.Get());
+}
+
+void FYSStateTreeEvaluatorConductorSlot::TreeStop(FStateTreeExecutionContext& Context) const
+{
+	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+
+	if ( IsValid(Conductor) == false )
+	{
+		return;
+	}
+
+	Conductor->Unregister(InstanceData.RegisteredPawn.Get());
+	InstanceData.RegisteredPawn.Reset();
 }

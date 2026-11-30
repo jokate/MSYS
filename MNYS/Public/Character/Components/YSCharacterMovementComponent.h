@@ -61,6 +61,7 @@ public:
 	
 	YS_ACCESSOR(FVector, LocalSpaceVelocity);
 	YS_GETTER(FVector, LocalSpaceLastInputDirection);
+	void RecordInputDirection(const FVector& WorldDirection);
 
 	/** 몸 yaw 를 목표로 돌린다 (모든 회전이 여기로 온다). 구간 · 출처 규칙은 플레이어 전투 프로필에서 고르고, 프로필이나 출처 행이 없으면 즉시 돈다. */
 	void RequestFaceYaw(float TargetYaw, EYSFaceYawSource Source);

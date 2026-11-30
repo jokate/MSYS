@@ -238,16 +238,37 @@ void UYSPlaybackTask_PlaySequence::OnStart()
 
 	UYSAT_PlaySequence* Task = Track(UYSAT_PlaySequence::CreatePlaySequenceTask(Ability, SequenceSettings, Context->Instigator, Context->Target));
 
-	if ( IsValid(Task) )
+	if ( IsValid(Task) == false )
 	{
-		Task->OnSequenceFinishedDelegate.AddDynamic(this, &ThisClass::OnSequenceFinished);
-		Task->ReadyForActivation();
+		return;
 	}
+
+	Task->OnSequenceFinishedDelegate.AddDynamic(this, &ThisClass::OnSequenceFinished);
+	Task->OnSequenceInterruptedDelegate.AddDynamic(this, &ThisClass::OnSequenceInterrupted);
+	Task->ReadyForActivation();
+
+	// 시작 실패는 Activate 안에서 동기로 '중단'이 나가 노드가 이미 끝난다. 아무것도 안 한 어빌리티에 쿨다운이 걸리지 않게 한다.
+	if ( IsRunning() == false )
+	{
+		MarkWorkNotStarted();
+	}
+}
+
+FText UYSPlaybackTask_PlaySequence::GetOutputDisplayName(int32 OutputIndex) const
+{
+	return ( OutputIndex == Output_Interrupted )
+		? LOCTEXT("OutputInterrupted", "중단")
+		: LOCTEXT("OutputCompleted", "완료");
 }
 
 void UYSPlaybackTask_PlaySequence::OnSequenceFinished()
 {
-	Resolve();
+	Resolve(Output_Completed);
+}
+
+void UYSPlaybackTask_PlaySequence::OnSequenceInterrupted()
+{
+	Resolve(Output_Interrupted);
 }
 
 void UYSPlaybackTask_WaitInput::OnStart()

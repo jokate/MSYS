@@ -98,6 +98,15 @@ enum class EYSIAUSType : uint8
 	Gaussian UMETA(DisplayName = "가우시안")
 };
 
+// 점수 항목을 실행 점수와 허락 신청 점수 중 어디에 곱하나.
+UENUM(BlueprintType)
+enum class EYSScoreFactorUse : uint8
+{
+	Both		UMETA(DisplayName = "둘 다"),
+	RequestOnly	UMETA(DisplayName = "신청만"),
+	ExecuteOnly	UMETA(DisplayName = "실행만"),
+};
+
 UENUM(BlueprintType)
 enum class EYSOperatorType : uint8
 {
@@ -259,4 +268,13 @@ enum class EYSUnlockCondition : uint8
 {
 	StageCleared		UMETA(DisplayName = "스테이지 클리어"),
 	MidBossDefeated		UMETA(DisplayName = "중보스 처치"),
+};
+
+// 전투 지휘자가 적에게 주는 허락. 값 하나가 풀 표의 행 하나다.
+UENUM(BlueprintType)
+enum class EYSConductorPermit : uint8
+{
+	Beat	UMETA(DisplayName = "공격 박자"),
+	Jab		UMETA(DisplayName = "견제 공격"),
+	Ranged	UMETA(DisplayName = "원거리"),
 };

@@ -152,23 +152,28 @@ void AYSCharacterPlayer::Move(const FInputActionValue& Value)
 	// 방향 입력은 이동이 막혀도 만든다. 커맨드 캔슬은 어빌리티 도중에 누른 방향으로 이어진다.
 	ProcessMovementInput(MovementVector.GetSafeNormal());
 
+	if ( Controller == nullptr )
+	{
+		return;
+	}
+
+	const FRotator Rotation = Controller->GetControlRotation();
+	const FRotator YawRotation(0, Rotation.Yaw, 0);
+
+	const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
+
+	const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
+
+	// 이동이 막혀도 방향은 남긴다. 구르기 같은 방향 몽타주는 누르고 있는 방향을 읽는다.
+	GetYSCharacterMovement()->RecordInputDirection(ForwardDirection * MovementVector.Y + RightDirection * MovementVector.X);
+
 	if ( GetYSCharacterMovement()->IsMovementBlocked() )
 	{
 		return;
 	}
-	
-	if (Controller != nullptr)
-	{
-		const FRotator Rotation = Controller->GetControlRotation();
-		const FRotator YawRotation(0, Rotation.Yaw, 0);
 
-		const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
-	
-		const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-			
-		AddMovementInput(ForwardDirection, MovementVector.Y);
-		AddMovementInput(RightDirection, MovementVector.X);
-	}
+	AddMovementInput(ForwardDirection, MovementVector.Y);
+	AddMovementInput(RightDirection, MovementVector.X);
 }
 
 void AYSCharacterPlayer::OnMovementComplete()

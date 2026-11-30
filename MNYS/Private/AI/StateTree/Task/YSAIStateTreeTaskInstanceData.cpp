@@ -178,6 +178,7 @@ EStateTreeRunStatus UYSAIStateTreeTask_UseAbility::EnterState(FStateTreeExecutio
 
 	// 발동 중에 바로 끝나는 어빌리티도 놓치지 않게 발동 전에 묶는다.
 	bAbilityEnded = false;
+	ActivatedHandle = AbilityToUse;
 	BoundASC = ASC;
 	AbilityEndedHandle = ASC->OnAbilityEnded.AddUObject(this, &ThisClass::OnAbilityEnded);
 
@@ -211,7 +212,8 @@ void UYSAIStateTreeTask_UseAbility::ExitState(FStateTreeExecutionContext& Contex
 
 void UYSAIStateTreeTask_UseAbility::OnAbilityEnded(const FAbilityEndedData& AbilityEndedData)
 {
-	if ( AbilityEndedData.AbilitySpecHandle != AbilityToUse )
+	// AbilityToUse 는 바인딩이라 매 틱 다른 핸들로 바뀔 수 있다. 발동한 핸들과만 비교한다.
+	if ( AbilityEndedData.AbilitySpecHandle != ActivatedHandle )
 	{
 		return;
 	}

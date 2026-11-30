@@ -9,14 +9,91 @@
 #include "Data/YSAbilityDataAsset.h"
 #include "EnvironmentQuery/EnvQuery.h"
 #include "General/YSStruct.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
-bool FYSAIAbilityScore::IsCandidate() const
+bool FYSAIAbilityScore::IsCandidate(float InScore) const
 {
-	return IsValid(Ability) && bIsActive == false && bCanActivate && Score > Ability->UtilityScoreThreshold;
+	return IsValid(Ability) && bIsActive == false && bCanActivate && InScore > Ability->UtilityScoreThreshold;
+}
+
+float FYSAIAbilityScore::GetRequestScore(EYSConductorPermit Permit) const
+{
+	if ( IsValid(Ability) == false )
+	{
+		return 0.f;
+	}
+
+	float Product = 1.f;
+
+	for ( const TPair<const UYSAIAbilityScoreFunctionBase*, float>& Entry : Factors )
+	{
+		const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Cast<UYSAIAbilityScoreFunction_ConductorPermit>(Entry.Key);
+
+		if ( PermitFunction != nullptr )
+		{
+			Product *= PermitFunction->Permit == Permit ? 1.f : Entry.Value;
+			continue;
+		}
+
+		if ( Entry.Key->GetEffectiveUse() == EYSScoreFactorUse::ExecuteOnly )
+		{
+			continue;
+		}
+
+		Product *= Entry.Value;
+	}
+
+	return Ability->BaseUtilityScore * Product;
+}
+
+namespace
+{
+	void CollectRequestPermits(FYSAIAbilitySelection& Selection)
+	{
+		TArray<EYSConductorPermit, TInlineAllocator<4>> Permits;
+
+		for ( const FYSAIAbilityScore& Entry : Selection.Scores )
+		{
+			for ( const TPair<const UYSAIAbilityScoreFunctionBase*, float>& Factor : Entry.Factors )
+			{
+				if ( const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Cast<UYSAIAbilityScoreFunction_ConductorPermit>(Factor.Key) )
+				{
+					Permits.AddUnique(PermitFunction->Permit);
+				}
+			}
+		}
+
+		for ( const EYSConductorPermit Permit : Permits )
+		{
+			const FYSAIAbilityScore* Best = nullptr;
+			float BestScore = 0.f;
+
+			// 동률이면 데이터 애셋 앞쪽이 남는다. 실행 최고점과 같은 규칙이다.
+			for ( const FYSAIAbilityScore& Entry : Selection.Scores )
+			{
+				const float RequestScore = Entry.GetRequestScore(Permit);
+
+				if ( Entry.IsCandidate(RequestScore) && (Best == nullptr || RequestScore > BestScore) )
+				{
+					Best = &Entry;
+					BestScore = RequestScore;
+				}
+			}
+
+			if ( Best == nullptr || UYSAIAbilityScoreFunction_ConductorPermit::IsRequiredBy(Best->Ability, Permit) == false )
+			{
+				continue;
+			}
+
+			Selection.RequestPermits.Add(Permit);
+		}
+	}
 }
 
 FYSAIAbilitySelection UYSGameplayAbility_AIBase::SelectAbility(UYSAbilitySystemComponent* ASC)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(YSAI_SelectAbility);
+
 	FYSAIAbilitySelection Selection;
 
 	if ( IsValid(ASC) == false )
@@ -73,6 +150,7 @@ FYSAIAbilitySelection UYSGameplayAbility_AIBase::SelectAbility(UYSAbilitySystemC
 		}
 	}
 
+	CollectRequestPermits(Selection);
 	return Selection;
 }
 
@@ -94,6 +172,13 @@ FYSAIAbilityScore UYSGameplayAbility_AIBase::EvaluateScore(const FGameplayAbilit
 
 		const float Value = Function->GetScoreFactor(ActorInfo, TargetingCollections);
 		Result.Factors.Emplace(Function, Value);
+
+		// 신청만 항목도 값은 구해 둔다. 신청 점수가 Factors 에서 다시 곱한다.
+		if ( Function->GetEffectiveUse() == EYSScoreFactorUse::RequestOnly )
+		{
+			continue;
+		}
+
 		Result.Factor *= Value;
 	}
 
