@@ -24,7 +24,6 @@ AYSMonster::AYSMonster(const FObjectInitializer& ObjectInitializer) : Super(Obje
 void AYSMonster::BeginPlay()
 {
 	Super::BeginPlay();
-	SetGenericTeamId(YS_MONSTER_START);
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
 
 	// 종 행 값은 TTK 에서 거꾸로 잡은 값이라 레벨 HP 배율을 또 곱하지 않는다.
@@ -43,6 +42,9 @@ void AYSMonster::BeginPlay()
 
 void AYSMonster::PostInitializeComponents()
 {
+	// APawn 이 Super 안에서 빙의하고 퍼셉션 리스너가 그때의 팀을 저장하므로, 팀을 먼저 정한다.
+	SetGenericTeamId(YS_MONSTER_START);
+
 	Super::PostInitializeComponents();
 
 	// GroggyComponent 를 경직 등급으로 만드므로 행은 여기서 먼저 읽는다.

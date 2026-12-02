@@ -3,26 +3,54 @@
 
 #include "AI/EQS/Context/YSEQC_ConductorMates.h"
 
+#include "AIController.h"
 #include "EnvironmentQuery/EnvQueryTypes.h"
 #include "EnvironmentQuery/Items/EnvQueryItemType_Point.h"
-#include "GameFramework/Controller.h"
-#include "Subsystem/YSConductorSubsystem.h"
+#include "GameFramework/Pawn.h"
+#include "Perception/AIPerceptionComponent.h"
+#include "Perception/AISense_Team.h"
 
 void UYSEQC_ConductorMates::ProvideContext(FEnvQueryInstance& QueryInstance, FEnvQueryContextData& ContextData) const
 {
-	UObject* Owner = QueryInstance.Owner.Get();
-	const UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Owner);
+	const UObject* Owner = QueryInstance.Owner.Get();
 
-	if ( IsValid(Conductor) == false )
+	// 상태 트리마다 질의 주인을 컨트롤러로도, 폰으로도 건다.
+	const APawn* OwnerPawn = Cast<APawn>(Owner);
+	const AAIController* Controller = IsValid(OwnerPawn) ? OwnerPawn->GetController<AAIController>() : Cast<AAIController>(Owner);
+
+	if ( IsValid(Controller) == false || IsValid(Controller->GetAIPerceptionComponent()) == false )
 	{
 		return;
 	}
 
-	// 상태 트리마다 질의 주인을 컨트롤러로도, 폰으로도 건다.
-	const AController* Controller = Cast<AController>(Owner);
-	const APawn* Querier = IsValid(Controller) ? Controller->GetPawn<APawn>() : Cast<APawn>(Owner);
+	const UAIPerceptionComponent* Perception = Controller->GetAIPerceptionComponent();
+
+	TArray<AActor*> Mates;
+	Perception->GetCurrentlyPerceivedActors(UAISense_Team::StaticClass(), Mates);
+
+	// UAISense_Team 은 보낸 본인을 거르지 않는다.
+	Mates.Remove(Controller->GetPawn());
 
 	TArray<FVector> Points;
-	Conductor->GetMateWaitPoints(Querier, Points);
+
+	for ( const AActor* Mate : Mates )
+	{
+		const FActorPerceptionInfo* Info = Perception->GetActorInfo(*Mate);
+
+		if ( Info == nullptr )
+		{
+			continue;
+		}
+
+		const FVector Point = Info->GetStimulusLocation(UAISense::GetSenseID<UAISense_Team>());
+
+		if ( FAISystem::IsValidLocation(Point) == false )
+		{
+			continue;
+		}
+
+		Points.Add(Point);
+	}
+
 	UEnvQueryItemType_Point::SetContextHelper(ContextData, Points);
 }

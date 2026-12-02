@@ -291,31 +291,6 @@ bool UYSConductorSubsystem::HasPermit(const AActor* Actor, EYSConductorPermit Pe
 	return Pool != nullptr && Pool->Grants(Actor);
 }
 
-bool UYSConductorSubsystem::ClaimWaitPoint(const APawn* Pawn, const FVector& Point)
-{
-	FYSConductorMember* Member = FindMember(Pawn);
-
-	if ( Member == nullptr )
-	{
-		return false;
-	}
-
-	Member->ClaimedWaitPoint = Point;
-	return true;
-}
-
-void UYSConductorSubsystem::ReleaseWaitPoint(const APawn* Pawn)
-{
-	FYSConductorMember* Member = FindMember(Pawn);
-
-	if ( Member == nullptr )
-	{
-		return;
-	}
-
-	Member->ClaimedWaitPoint.Reset();
-}
-
 void UYSConductorSubsystem::SetRequests(const APawn* Pawn, const TArray<EYSConductorPermit>& Permits)
 {
 	FYSConductorMember* Member = FindMember(Pawn);
@@ -326,23 +301,6 @@ void UYSConductorSubsystem::SetRequests(const APawn* Pawn, const TArray<EYSCondu
 	}
 
 	Member->Requests = Permits;
-}
-
-void UYSConductorSubsystem::GetMateWaitPoints(const APawn* Querier, TArray<FVector>& OutPoints) const
-{
-	TRACE_CPUPROFILER_EVENT_SCOPE(YSConductor_GetMateWaitPoints);
-
-	for ( const FYSConductorMember& Member : Members )
-	{
-		const APawn* Pawn = Member.Pawn.Get();
-
-		if ( IsValid(Pawn) == false || Pawn == Querier )
-		{
-			continue;
-		}
-
-		OutPoints.Add(Member.ClaimedWaitPoint.Get(Pawn->GetActorLocation()));
-	}
 }
 
 const FYSConductorPermitHolder* UYSConductorSubsystem::FindHolder(const AActor* Actor, EYSConductorPermit Permit) const

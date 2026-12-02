@@ -4,8 +4,9 @@
 #include "AI/StateTree/Task/YSAIStateTreeTask.h"
 
 #include "StateTreeExecutionContext.h"
-#include "AI/Component/YSAIPerceptionComponent.h"
 #include "GameFramework/Controller.h"
+#include "Perception/AIPerceptionSystem.h"
+#include "Perception/AISense_Team.h"
 #include "Subsystem/YSConductorSubsystem.h"
 
 EStateTreeRunStatus FYSStateTreeTaskBase::EnterState(FStateTreeExecutionContext& Context,
@@ -36,33 +37,10 @@ void FYSStateTreeTaskBase::ExitState(FStateTreeExecutionContext& Context,
 
 namespace
 {
-	const APawn* GetOwnerControllerPawn(const FStateTreeExecutionContext& Context)
+	APawn* GetOwnerControllerPawn(const FStateTreeExecutionContext& Context)
 	{
 		const AController* Controller = Cast<AController>(Context.GetOwner());
 		return IsValid(Controller) ? Controller->GetPawn() : nullptr;
-	}
-
-	void RememberTargetLocation(FYSStateTree_ClaimWaitPoint& InstanceData, const AActor* Target)
-	{
-		if ( IsValid(Target) == false )
-		{
-			InstanceData.bHasTargetLocation = false;
-			return;
-		}
-
-		InstanceData.bHasTargetLocation = true;
-		InstanceData.TargetLocationAtClaim = Target->GetActorLocation();
-	}
-
-	// 알린 뒤의 타겟 위치를 모르면 다시 고르지 않는다.
-	bool ShouldReassign(const FYSStateTree_ClaimWaitPoint& InstanceData, const AActor* Target)
-	{
-		if ( InstanceData.bHasTargetLocation == false || IsValid(Target) == false )
-		{
-			return false;
-		}
-
-		return FVector::Dist2D(Target->GetActorLocation(), InstanceData.TargetLocationAtClaim) > InstanceData.ReassignDistance;
 	}
 
 	TArray<EYSConductorPermit> MakeRequests(const FYSStateTree_ClaimWaitPoint& InstanceData, const APawn* Pawn)
@@ -79,6 +57,20 @@ namespace
 			return InstanceData.PermitsAfterArrival.Contains(Permit) == false;
 		});
 	}
+
+	bool ReportTeamEvent(FYSStateTree_ClaimWaitPoint& InstanceData, const UYSConductorSubsystem* Conductor, APawn* Pawn)
+	{
+		// 명단에서 빠진 처치된 적의 트리가 아직 돌아도 다시 알리지 않게 한다.
+		if ( FYSConductorMember::Find(Conductor->GetMembers(), Pawn) == nullptr )
+		{
+			return false;
+		}
+
+		const FAITeamStimulusEvent Event(Pawn, Pawn, InstanceData.WaitPoint, InstanceData.EventRange);
+		UAIPerceptionSystem::OnEvent(Pawn->GetWorld(), Event);
+		InstanceData.TimeLeft = InstanceData.Interval;
+		return true;
+	}
 }
 
 EStateTreeRunStatus FYSClaimWaitPointTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
@@ -86,7 +78,6 @@ EStateTreeRunStatus FYSClaimWaitPointTask::EnterState(FStateTreeExecutionContext
 	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
 	InstanceData.SeenPoint = InstanceData.WaitPoint;
 	InstanceData.bClaimed = false;
-	InstanceData.bHasTargetLocation = false;
 	InstanceData.SentPermits.Reset();
 
 	if ( IsValid(UYSConductorSubsystem::Get(Context.GetWorld())) == false || IsValid(GetOwnerControllerPawn(Context)) == false )
@@ -101,20 +92,17 @@ EStateTreeRunStatus FYSClaimWaitPointTask::Tick(FStateTreeExecutionContext& Cont
 {
 	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
 	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
-	const APawn* Pawn = GetOwnerControllerPawn(Context);
+	APawn* Pawn = GetOwnerControllerPawn(Context);
 
 	if ( IsValid(Conductor) == false || IsValid(Pawn) == false )
 	{
 		return EStateTreeRunStatus::Failed;
 	}
 
-	const AActor* Target = UYSAIPerceptionComponent::GetBestTarget(Cast<AActor>(Context.GetOwner()));
-
 	if ( InstanceData.WaitPoint.Equals(InstanceData.SeenPoint) == false )
 	{
 		InstanceData.SeenPoint = InstanceData.WaitPoint;
-		InstanceData.bClaimed = Conductor->ClaimWaitPoint(Pawn, InstanceData.WaitPoint);
-		RememberTargetLocation(InstanceData, Target);
+		InstanceData.bClaimed = ReportTeamEvent(InstanceData, Conductor, Pawn);
 		return InstanceData.bClaimed ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Failed;
 	}
 
@@ -123,12 +111,9 @@ EStateTreeRunStatus FYSClaimWaitPointTask::Tick(FStateTreeExecutionContext& Cont
 		return EStateTreeRunStatus::Running;
 	}
 
-	if ( InstanceData.bHasTargetLocation == false )
-	{
-		RememberTargetLocation(InstanceData, Target);
-	}
+	InstanceData.TimeLeft -= DeltaTime;
 
-	if ( ShouldReassign(InstanceData, Target) )
+	if ( InstanceData.TimeLeft <= 0.f && ReportTeamEvent(InstanceData, Conductor, Pawn) == false )
 	{
 		return EStateTreeRunStatus::Failed;
 	}
@@ -159,5 +144,4 @@ void FYSClaimWaitPointTask::ExitState(FStateTreeExecutionContext& Context, const
 
 	// 받은 박자는 거두지 않는다. 「박자 접근」 상태가 이어서 쓴다.
 	Conductor->SetRequests(Pawn, {});
-	Conductor->ReleaseWaitPoint(Pawn);
 }

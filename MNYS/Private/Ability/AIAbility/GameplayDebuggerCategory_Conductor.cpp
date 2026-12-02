@@ -4,9 +4,12 @@
 #include "Ability/AIAbility/GameplayDebuggerCategory_Conductor.h"
 
 #if WITH_GAMEPLAY_DEBUGGER_MENU
+#include "AIController.h"
 #include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
 #include "Data/YSConductorTuning.h"
+#include "Perception/AIPerceptionComponent.h"
+#include "Perception/AISense_Team.h"
 #include "Subsystem/YSConductorSubsystem.h"
 
 namespace
@@ -41,6 +44,20 @@ namespace
 		}
 
 		return FString::Join(Names, TEXT(" · "));
+	}
+
+	FVector GetTeamStimulusLocation(const APawn* Pawn)
+	{
+		const AAIController* Controller = Pawn->GetController<AAIController>();
+
+		if ( IsValid(Controller) == false || IsValid(Controller->GetAIPerceptionComponent()) == false )
+		{
+			return FAISystem::InvalidLocation;
+		}
+
+		// 보낸 본인의 퍼셉션에도 Team 자극이 저장된다.
+		const FActorPerceptionInfo* Info = Controller->GetAIPerceptionComponent()->GetActorInfo(*Pawn);
+		return Info != nullptr ? Info->GetStimulusLocation(UAISense::GetSenseID<UAISense_Team>()) : FAISystem::InvalidLocation;
 	}
 }
 
@@ -78,12 +95,13 @@ void FGameplayDebuggerCategory_Conductor::CollectData(APlayerController* OwnerPC
 		}
 
 		const FYSConductorPermitHolder* Beat = Conductor->FindHolder(Pawn, EYSConductorPermit::Beat);
+		const FVector WaitPoint = GetTeamStimulusLocation(Pawn);
 
 		FRepData::FMemberDebug& Entry = DataPack.Members.AddDefaulted_GetRef();
 		Entry.Name = Pawn->GetName();
 		Entry.Location = Pawn->GetActorLocation();
 		Entry.Attention = Member.Attention;
-		Entry.bHasWaitPoint = Member.ClaimedWaitPoint.IsSet();
+		Entry.bHasWaitPoint = FAISystem::IsValidLocation(WaitPoint);
 		Entry.bOnScreen = Member.bOnScreen;
 		Entry.Requests = ToRequestText(Member.Requests);
 		Entry.BeatPhase = ToPhaseCode(Beat);
@@ -105,10 +123,10 @@ void FGameplayDebuggerCategory_Conductor::CollectData(APlayerController* OwnerPC
 		const FColor Color = Entry.BeatPhase != 0 ? FColor::Yellow : (Entry.JabPhase != 0 ? FColor::Orange : FColor::White);
 		AddShape(FGameplayDebuggerShape::MakePoint(Entry.Location + FVector(0.f, 0.f, 120.f), 8.f, Color, Label));
 
-		if ( Member.ClaimedWaitPoint.IsSet() )
+		if ( Entry.bHasWaitPoint )
 		{
-			AddShape(FGameplayDebuggerShape::MakeSegment(Entry.Location, Member.ClaimedWaitPoint.GetValue(), 1.f, FColor::Green));
-			AddShape(FGameplayDebuggerShape::MakePoint(Member.ClaimedWaitPoint.GetValue(), 6.f, FColor::Green));
+			AddShape(FGameplayDebuggerShape::MakeSegment(Entry.Location, WaitPoint, 1.f, FColor::Green));
+			AddShape(FGameplayDebuggerShape::MakePoint(WaitPoint, 6.f, FColor::Green));
 		}
 	}
 }

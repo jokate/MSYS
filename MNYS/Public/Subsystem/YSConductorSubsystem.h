@@ -18,7 +18,7 @@ struct FGameplayEffectSpec;
 struct FGameplayEventData;
 struct FOnAttributeChangeData;
 
-/** 전투 지휘자. 명단과 틱 순서, 주목도, 대기 점 장부, 허락 신청, 알림을 갖는다. 허락 풀은 부품이 맡고, 부품끼리는 서로 부르지 않는다. 합 지표 CSV 는 UYSConductorMetricsSubsystem 에 넘긴다. */
+/** 전투 지휘자. 명단과 틱 순서, 주목도, 허락 신청, 알림을 갖는다. 허락 풀은 부품이 맡고, 부품끼리는 서로 부르지 않는다. 합 지표 CSV 는 UYSConductorMetricsSubsystem 에 넘긴다. */
 UCLASS()
 class MNYS_API UYSConductorSubsystem : public UTickableWorldSubsystem
 {
@@ -40,17 +40,8 @@ public :
 
 	bool HasPermit(const AActor* Actor, EYSConductorPermit Permit) const;
 
-	/** 몬스터가 EQS 로 고른 대기 점을 장부에 적는다. 명단에 없으면 false. */
-	bool ClaimWaitPoint(const APawn* Pawn, const FVector& Point);
-
-	/** 몬스터가 대기 상태를 떠날 때 알린 점을 돌려준다. 동료 질의는 지금 위치를 본다. */
-	void ReleaseWaitPoint(const APawn* Pawn);
-
 	/** 몬스터가 신청할 허락을 통째로 바꾼다. 받은 허락은 풀의 회수 규칙만 따른다. */
 	void SetRequests(const APawn* Pawn, const TArray<EYSConductorPermit>& Permits);
-
-	/** EQS Context 용. Querier 를 뺀 동료마다 알린 대기 점, 없으면 지금 위치. */
-	void GetMateWaitPoints(const APawn* Querier, TArray<FVector>& OutPoints) const;
 
 	const TArray<FYSConductorMember>& GetMembers() const { return Members; }
 	const FYSConductorPermitHolder* FindHolder(const AActor* Actor, EYSConductorPermit Permit) const;
