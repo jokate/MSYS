@@ -4,16 +4,31 @@
 #include "AI/Component/YSAIPerceptionComponent.h"
 
 #include "AI/YSAIController.h"
+#include "Perception/AISense_Damage.h"
 #include "Perception/AISense_Hearing.h"
 #include "Perception/AISense_Sight.h"
 
+namespace
+{
+	bool IsWithinAngle(const FVector& Direction, const FVector& ToMe, float HalfAngle)
+	{
+		const FVector Direction2D = Direction.GetSafeNormal2D();
+
+		if ( Direction2D.IsNearlyZero() )
+		{
+			return false;
+		}
+
+		return FVector::DotProduct(Direction2D, ToMe.GetSafeNormal2D()) >= FMath::Cos(FMath::DegreesToRadians(HalfAngle));
+	}
+}
 
 UYSAIPerceptionComponent::UYSAIPerceptionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 }
 
-TSharedPtr<FYSTargetingActorCollections> UYSAIPerceptionComponent::GetTargetingCollection(const AActor* Actor)
+UYSAIPerceptionComponent* UYSAIPerceptionComponent::Find(const AActor* Actor)
 {
 	if (IsValid(Actor) == false )
 	{
@@ -31,7 +46,13 @@ TSharedPtr<FYSTargetingActorCollections> UYSAIPerceptionComponent::GetTargetingC
 		return nullptr;
 	}
 
-	return AIController->MainPerceptionComponent->GetTargetingActorCollections();
+	return AIController->MainPerceptionComponent;
+}
+
+TSharedPtr<FYSTargetingActorCollections> UYSAIPerceptionComponent::GetTargetingCollection(const AActor* Actor)
+{
+	const UYSAIPerceptionComponent* Perception = Find(Actor);
+	return IsValid(Perception) ? Perception->GetTargetingActorCollections() : nullptr;
 }
 
 AActor* UYSAIPerceptionComponent::GetBestTarget(const AActor* Actor)
@@ -71,6 +92,127 @@ void UYSAIPerceptionComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
                                              FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	UpdateOpeningTrack();
+}
+
+bool UYSAIPerceptionComponent::GetBackTurnAngle(float& OutAngle) const
+{
+	const AActor* Target = GetTrackedTarget();
+	const APawn* Pawn = GetControlledPawn();
+
+	if ( IsValid(Target) == false || IsValid(Pawn) == false )
+	{
+		return false;
+	}
+
+	const FVector ToMe = (Pawn->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D();
+	const FVector Forward = Target->GetActorForwardVector().GetSafeNormal2D();
+	OutAngle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Forward, ToMe), -1.f, 1.f)));
+	return true;
+}
+
+bool UYSAIPerceptionComponent::GetLingerSeconds(float& OutSeconds) const
+{
+	if ( IsValid(GetTrackedTarget()) == false )
+	{
+		return false;
+	}
+
+	OutSeconds = LingerStartTime < 0.f ? 0.f : GetWorld()->GetTimeSeconds() - LingerStartTime;
+	return true;
+}
+
+bool UYSAIPerceptionComponent::GetOtherFightSeconds(float& OutSeconds) const
+{
+	const AActor* Target = GetTrackedTarget();
+
+	if ( IsValid(Target) == false || LastEngagedTime < 0.f )
+	{
+		return false;
+	}
+
+	float DamageAge = TNumericLimits<float>::Max();
+	const FActorPerceptionInfo* Info = GetActorInfo(*Target);
+	const FAISenseID DamageSense = UAISense::GetSenseID<UAISense_Damage>();
+
+	if ( Info != nullptr && Info->LastSensedStimuli.IsValidIndex(DamageSense) && Info->LastSensedStimuli[DamageSense].IsValid() )
+	{
+		DamageAge = Info->LastSensedStimuli[DamageSense].GetAge();
+	}
+
+	OutSeconds = FMath::Min(GetWorld()->GetTimeSeconds() - LastEngagedTime, DamageAge);
+	return true;
+}
+
+void UYSAIPerceptionComponent::UpdateOpeningTrack()
+{
+	const APawn* Pawn = GetControlledPawn();
+
+	if ( IsValid(Pawn) == false || TargetingActorCollections.IsValid() == false )
+	{
+		ClearOpeningTrack();
+		return;
+	}
+
+	AActor* Target = TargetingActorCollections->GetBestTargetActor();
+
+	if ( IsValid(Target) == false )
+	{
+		ClearOpeningTrack();
+		return;
+	}
+
+	const FActorPerceptionInfo* Info = GetActorInfo(*Target);
+
+	if ( Info == nullptr || Info->IsSenseActive(UAISense::GetSenseID<UAISense_Sight>()) == false )
+	{
+		ClearOpeningTrack();
+		return;
+	}
+
+	const float Now = GetWorld()->GetTimeSeconds();
+
+	if ( TrackedTarget.Get() != Target )
+	{
+		ClearOpeningTrack();
+		TrackedTarget = Target;
+		// 감지한 순간부터 방치 시간을 센다.
+		LastEngagedTime = Now;
+	}
+
+	const FVector ToMe = Pawn->GetActorLocation() - Target->GetActorLocation();
+
+	if ( ToMe.Size2D() > LingerDistance )
+	{
+		LingerStartTime = -1.f;
+	}
+	else if ( LingerStartTime < 0.f )
+	{
+		LingerStartTime = Now;
+	}
+
+	if ( IsWithinAngle(Target->GetActorForwardVector(), ToMe, EngagedHalfAngle) || IsWithinAngle(Target->GetVelocity(), ToMe, EngagedHalfAngle) )
+	{
+		LastEngagedTime = Now;
+	}
+}
+
+void UYSAIPerceptionComponent::ClearOpeningTrack()
+{
+	TrackedTarget = nullptr;
+	LingerStartTime = -1.f;
+	LastEngagedTime = -1.f;
+}
+
+APawn* UYSAIPerceptionComponent::GetControlledPawn() const
+{
+	const AController* Controller = Cast<AController>(GetOwner());
+	return IsValid(Controller) ? Controller->GetPawn() : nullptr;
+}
+
+const AActor* UYSAIPerceptionComponent::GetTrackedTarget() const
+{
+	return TrackedTarget.Get();
 }
 
 

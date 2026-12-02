@@ -84,7 +84,7 @@ private :
 	float LastAttackStartTime = -BIG_NUMBER;
 };
 
-/** 견제 공격. 견제를 신청했고 빈틈이 있는 적에게, 주목도 낮은 적부터. 신청을 거두면 배정만 된 허락을 회수한다. */
+/** 견제 공격. 빈틈은 몬스터가 판단해 신청한다. 신청한 적에게 주목도 낮은 적부터. 신청을 거두면 배정만 된 허락을 회수한다. */
 UCLASS()
 class MNYS_API UYSConductorJabPool : public UYSConductorPermitPool
 {
@@ -94,7 +94,4 @@ public :
 	UYSConductorJabPool();
 
 	virtual void Update(const TArray<FYSConductorMember>& Members, const TSet<const APawn*>& Excluded, const FYSConductorFrame& Frame, TArray<FYSConductorPermitHolder>& OutEnded) override;
-
-private :
-	bool HasOpening(const FYSConductorMember& Member, const FYSConductorFrame& Frame) const;
 };

@@ -303,9 +303,8 @@ void UYSConductorJabPool::Update(const TArray<FYSConductorMember>& Members, cons
 
 	TArray<const FYSConductorMember*> Candidates;
 	CollectRequesters(Members, Excluded, Frame, Candidates);
-	Candidates.RemoveAll([this, &Frame](const FYSConductorMember* Member) { return HasOpening(*Member, Frame) == false; });
 
-	// 빈틈은 플레이어가 그 적을 안 볼 때 생긴다. 덜 보이는 적이 먼저 찌른다.
+	// 덜 보이는 적이 먼저 찌른다.
 	Candidates.Sort([](const FYSConductorMember& A, const FYSConductorMember& B) { return A.Attention < B.Attention; });
 
 	const int32 Capacity = Tuning->GetPoolCapacity(Permit);
@@ -319,36 +318,4 @@ void UYSConductorJabPool::Update(const TArray<FYSConductorMember>& Members, cons
 
 		Grant(Candidate->Pawn, Frame.Now);
 	}
-}
-
-bool UYSConductorJabPool::HasOpening(const FYSConductorMember& Member, const FYSConductorFrame& Frame) const
-{
-	const FYSConductorOpening& Opening = Frame.Tuning->Opening;
-	const APawn* Player = Frame.Player;
-	const APawn* Pawn = Member.Pawn.Get();
-
-	if ( IsValid(Player) == false || IsValid(Pawn) == false )
-	{
-		return false;
-	}
-
-	if ( Opening.BackTurnAngle > 0.f )
-	{
-		const FVector ToEnemy = (Pawn->GetActorLocation() - Player->GetActorLocation()).GetSafeNormal2D();
-		const FVector Forward = Player->GetActorForwardVector().GetSafeNormal2D();
-		const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Forward, ToEnemy), -1.f, 1.f)));
-
-		if ( Angle >= Opening.BackTurnAngle )
-		{
-			return true;
-		}
-	}
-
-	if ( Opening.LingerTime > 0.f && Member.PlayerInRangeSince >= 0.f && Frame.Now - Member.PlayerInRangeSince >= Opening.LingerTime )
-	{
-		return true;
-	}
-
-	const AActor* Target = Frame.CurrentTarget;
-	return Opening.OtherFightTime > 0.f && IsValid(Target) && Target != Pawn && Frame.Now - Member.LastTargetedTime >= Opening.OtherFightTime;
 }

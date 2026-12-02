@@ -24,11 +24,8 @@ struct FYSConductorMember
 	TWeakObjectPtr<UAbilitySystemComponent> ASC;
 	float Attention = 0.f;
 	float LastHitTime = -BIG_NUMBER;
-	float LastTargetedTime = 0.f;
 	// 몬스터의 대기 태스크가 보낸 신청. 풀은 이 안에서만 발급한다.
 	TArray<EYSConductorPermit> Requests;
-	// 플레이어가 머묾 거리 안에 들어온 시각. 음수면 밖이다.
-	float PlayerInRangeSince = -1.f;
 	bool bOnScreen = false;
 	FDelegateHandle ActivatedHandle;
 	FDelegateHandle EndedHandle;
@@ -69,7 +66,6 @@ struct FYSConductorFrame
 {
 	const UYSConductorTuning* Tuning = nullptr;
 	const APlayerController* Controller = nullptr;
-	const APawn* Player = nullptr;
 	const AActor* CurrentTarget = nullptr;
 	const AActor* LockedTarget = nullptr;
 	float Now = 0.f;

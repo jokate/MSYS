@@ -98,3 +98,62 @@ public :
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "종류"))
 	EYSConductorPermit Permit = EYSConductorPermit::Beat;
 };
+
+/** 자식 항목 점수 가운데 가장 큰 값. 자식의 「보는 때」는 보지 않는다. */
+UCLASS(DisplayName = "묶음 (가장 큰 값)")
+class MNYS_API UYSAIAbilityScoreFunction_MaxOf : public UYSAIAbilityScoreFunctionBase
+{
+	GENERATED_BODY()
+
+protected :
+	virtual bool GetInputValue(const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const override;
+
+public :
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "자식"))
+	TArray<TObjectPtr<UYSAIAbilityScoreFunctionBase>> Children;
+};
+
+/** 플레이어 정면과 「플레이어 → 나」 사이 각이 문턱 이상이면 1. */
+UCLASS(DisplayName = "빈틈 — 등 돌림")
+class MNYS_API UYSAIAbilityScoreFunction_BackTurn : public UYSAIAbilityScoreFunctionBase
+{
+	GENERATED_BODY()
+
+protected :
+	virtual bool GetInputValue(const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const override;
+
+public :
+	// 0 이면 끔.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "등 돌림 각 (도)", ClampMin = "0", ClampMax = "180"))
+	float BackTurnAngle = 120.f;
+};
+
+/** 플레이어가 머묾 거리 안에 머문 시간이 문턱 이상이면 1. 거리는 퍼셉션 컴포넌트 값이다. */
+UCLASS(DisplayName = "빈틈 — 머묾")
+class MNYS_API UYSAIAbilityScoreFunction_Linger : public UYSAIAbilityScoreFunctionBase
+{
+	GENERATED_BODY()
+
+protected :
+	virtual bool GetInputValue(const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const override;
+
+public :
+	// 0 이면 끔.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "머문 시간 (초)", ClampMin = "0"))
+	float LingerTime = 3.f;
+};
+
+/** 플레이어에게 상대받지도 맞지도 않은 시간이 문턱 이상이면 1. */
+UCLASS(DisplayName = "빈틈 — 방치")
+class MNYS_API UYSAIAbilityScoreFunction_OtherFight : public UYSAIAbilityScoreFunctionBase
+{
+	GENERATED_BODY()
+
+protected :
+	virtual bool GetInputValue(const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const override;
+
+public :
+	// 0 이면 끔.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "방치 시간 (초)", ClampMin = "0"))
+	float OtherFightTime = 4.f;
+};

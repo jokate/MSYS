@@ -28,6 +28,7 @@
 #include "General/YSGameplayTag.h"
 #include "Interface/YSDamageProxy.h"
 #include "Interface/YSLinkedActor.h"
+#include "Perception/AISense_Damage.h"
 #include "Subsystem/YSObjectPoolingSubsystem.h"
 
 namespace
@@ -173,6 +174,8 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 	}
 
 	TargetASC->HandleGameplayEvent(DamageInfo->HitTag, &EventData);
+	// 세기 0 이하 자극은 엔진이 무효로 본다. 피해 0 히트도 ASC 이벤트처럼 맞음으로 남긴다.
+	UAISense_Damage::ReportDamageEvent(Target, Target, Instigator, FMath::Max(FinalDamage, UE_KINDA_SMALL_NUMBER), Instigator->GetActorLocation(), Target->GetActorLocation());
 }
 
 FName UYSBlueprintFunctionLibrary::ResolveDamageRow(const AActor* Target, const FName& DamageRow)

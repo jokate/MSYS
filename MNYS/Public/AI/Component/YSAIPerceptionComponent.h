@@ -22,6 +22,7 @@ public:
 	UYSAIPerceptionComponent();
 
 	// AI 의 폰 · 컨트롤러 어느 쪽을 받아도 된다. 퍼셉션이나 목록이 없으면 nullptr.
+	static UYSAIPerceptionComponent* Find(const AActor* Actor);
 	static TSharedPtr<FYSTargetingActorCollections> GetTargetingCollection(const AActor* Actor);
 	static AActor* GetBestTarget(const AActor* Actor);
 	static bool MatchesAffiliation(const FActorPerceptionInfo& Info, EYSPerceptionAffiliation Affiliation);
@@ -53,6 +54,29 @@ public :
 		TargetingActorCollections = InTargetingActorCollections;
 	}
 
+	// 아래 셋은 Sight 로 지금 보는 BestTarget 을 기준으로 잰다. 보지 않으면 false.
+	bool GetBackTurnAngle(float& OutAngle) const;
+	bool GetLingerSeconds(float& OutSeconds) const;
+	bool GetOtherFightSeconds(float& OutSeconds) const;
+
+private :
+	void UpdateOpeningTrack();
+	void ClearOpeningTrack();
+	APawn* GetControlledPawn() const;
+	const AActor* GetTrackedTarget() const;
+
+public :
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Opening", meta = (DisplayName = "머묾 거리 (cm)", ClampMin = "0"))
+	float LingerDistance = 200.f;
+
+	// 플레이어 정면이나 이동 방향이 나를 향한 범위.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Opening", meta = (DisplayName = "상대받음 반각 (도)", ClampMin = "0", ClampMax = "180"))
+	float EngagedHalfAngle = 50.f;
+
 private :
 	TSharedPtr<FYSTargetingActorCollections> TargetingActorCollections;
+
+	TWeakObjectPtr<AActor> TrackedTarget;
+	float LingerStartTime = -1.f;
+	float LastEngagedTime = -1.f;
 };

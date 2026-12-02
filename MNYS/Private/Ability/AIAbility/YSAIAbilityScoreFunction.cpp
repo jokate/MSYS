@@ -5,9 +5,18 @@
 
 #include "YSBattleActor.h"
 #include "Abilities/GameplayAbilityTypes.h"
+#include "AI/Component/YSAIPerceptionComponent.h"
 #include "Ability/AIAbility/YSGameplayAbility_AIBase.h"
 #include "General/YSStruct.h"
 #include "Subsystem/YSConductorSubsystem.h"
+
+namespace
+{
+	const UYSAIPerceptionComponent* FindPerception(const FGameplayAbilityActorInfo* ActorInfo)
+	{
+		return ActorInfo != nullptr ? UYSAIPerceptionComponent::Find(ActorInfo->OwnerActor.Get()) : nullptr;
+	}
+}
 
 float UYSAIAbilityScoreFunctionBase::GetScoreFactor(const FGameplayAbilityActorInfo* ActorInfo,
 	const FYSTargetingActorCollections* TargetingActorCollections) const
@@ -142,4 +151,68 @@ bool UYSAIAbilityScoreFunction_ConductorPermit::GetInputValue(const FGameplayAbi
 	}
 
 	return Super::GetInputValue(ActorInfo, TargetingActorCollections, OutRawInput);
+}
+
+bool UYSAIAbilityScoreFunction_MaxOf::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,
+	const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const
+{
+	float Best = 0.f;
+
+	for ( const UYSAIAbilityScoreFunctionBase* Child : Children )
+	{
+		if ( IsValid(Child) == false )
+		{
+			continue;
+		}
+
+		Best = FMath::Max(Best, Child->GetScoreFactor(ActorInfo, TargetingActorCollections));
+	}
+
+	OutRawInput = FMath::Lerp(InputRange.Min, InputRange.Max, Best);
+	return true;
+}
+
+bool UYSAIAbilityScoreFunction_BackTurn::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,
+	const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const
+{
+	const UYSAIPerceptionComponent* Perception = FindPerception(ActorInfo);
+	float Angle = 0.f;
+
+	if ( BackTurnAngle <= 0.f || IsValid(Perception) == false || Perception->GetBackTurnAngle(Angle) == false )
+	{
+		return false;
+	}
+
+	OutRawInput = Angle >= BackTurnAngle ? InputRange.Max : InputRange.Min;
+	return true;
+}
+
+bool UYSAIAbilityScoreFunction_Linger::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,
+	const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const
+{
+	const UYSAIPerceptionComponent* Perception = FindPerception(ActorInfo);
+	float Seconds = 0.f;
+
+	if ( LingerTime <= 0.f || IsValid(Perception) == false || Perception->GetLingerSeconds(Seconds) == false )
+	{
+		return false;
+	}
+
+	OutRawInput = Seconds >= LingerTime ? InputRange.Max : InputRange.Min;
+	return true;
+}
+
+bool UYSAIAbilityScoreFunction_OtherFight::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,
+	const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const
+{
+	const UYSAIPerceptionComponent* Perception = FindPerception(ActorInfo);
+	float Seconds = 0.f;
+
+	if ( OtherFightTime <= 0.f || IsValid(Perception) == false || Perception->GetOtherFightSeconds(Seconds) == false )
+	{
+		return false;
+	}
+
+	OutRawInput = Seconds >= OtherFightTime ? InputRange.Max : InputRange.Min;
+	return true;
 }

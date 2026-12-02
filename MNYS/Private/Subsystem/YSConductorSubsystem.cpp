@@ -52,23 +52,6 @@ namespace
 				&& ScreenLocation.X >= 0.f && ScreenLocation.X <= ViewportWidth
 				&& ScreenLocation.Y >= 0.f && ScreenLocation.Y <= ViewportHeight;
 
-			if ( Frame.CurrentTarget == Pawn )
-			{
-				Member.LastTargetedTime = Frame.Now;
-			}
-
-			const bool bPlayerInRange = IsValid(Frame.Player)
-				&& FVector::Dist2D(Frame.Player->GetActorLocation(), Pawn->GetActorLocation()) <= Tuning->Opening.LingerDistance;
-
-			if ( bPlayerInRange == false )
-			{
-				Member.PlayerInRangeSince = -1.f;
-			}
-			else if ( Member.PlayerInRangeSince < 0.f )
-			{
-				Member.PlayerInRangeSince = Frame.Now;
-			}
-
 			const float Centered = Member.bOnScreen ? 1.f - FVector2D::Distance(ScreenLocation, ScreenCenter) / HalfDiagonal : 0.f;
 			const float Hit = 1.f - (Frame.Now - Member.LastHitTime) / Tuning->AttentionFallTime;
 
@@ -219,7 +202,6 @@ void UYSConductorSubsystem::Register(APawn* Pawn)
 
 	FYSConductorMember& Member = Members.AddDefaulted_GetRef();
 	Member.Pawn = Pawn;
-	Member.LastTargetedTime = Now();
 
 	UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Pawn);
 
@@ -379,7 +361,6 @@ FYSConductorFrame UYSConductorSubsystem::MakeFrame(float DeltaTime) const
 	FYSConductorFrame Frame;
 	Frame.Tuning = &GetTuning();
 	Frame.Controller = BoundController.Get();
-	Frame.Player = PlayerPawn.Get();
 	Frame.CurrentTarget = CurrentTarget.Get();
 	Frame.LockedTarget = LockedTarget.Get();
 	Frame.Now = Now();

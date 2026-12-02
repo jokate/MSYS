@@ -7,29 +7,6 @@
 #include "General/YSEnum.h"
 #include "YSConductorTuning.generated.h"
 
-USTRUCT(BlueprintType)
-struct FYSConductorOpening
-{
-	GENERATED_BODY()
-
-public :
-	// 플레이어 정면과 적 방향 사이 각이 이 이상이면 등을 돌렸다. 0 이면 끔.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "등 돌림 각 (도)", ClampMin = "0", ClampMax = "180"))
-	float BackTurnAngle = 120.f;
-
-	// 플레이어가 그 적의 머묾 거리 안에 머문 시간. 0 이면 끔.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "머문 시간 (초)", ClampMin = "0"))
-	float LingerTime = 3.f;
-
-	// 견제 공격 사거리 대신 쓴다. 대기 EQS 의 Donut 안쪽 반지름보다 작으면 대기 점에 선 적은 플레이어가 다가와야 센다.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "머묾 거리 (cm)", ClampMin = "0"))
-	float LingerDistance = 200.f;
-
-	// 플레이어 타겟이 이 적이 아닌 채 이어진 시간. 0 이면 끔.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "다른 적과 싸운 시간 (초)", ClampMin = "0"))
-	float OtherFightTime = 4.f;
-};
-
 /** 전투 지휘자 손잡이. 애셋이 없으면 이 클래스 기본값을 쓴다. */
 UCLASS(BlueprintType)
 class MNYS_API UYSConductorTuning : public UPrimaryDataAsset
@@ -84,8 +61,4 @@ public :
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Jab", meta = (DisplayName = "견제 공격 금지 — 박자 공격 시작 뒤 (초)", ClampMin = "0"))
 	float JabBlockAfterBeatStart = 0.3f;
-
-	// 셋 중 하나라도 맞으면 빈틈이다.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Jab", meta = (DisplayName = "빈틈 기준"))
-	FYSConductorOpening Opening;
 };
