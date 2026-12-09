@@ -29,7 +29,7 @@ void UYSAddBuffOnRemovalGEComponent::OnActiveGameplayEffectRemoved(
 	EffectContextHandle.AddInstigator(GEContextHandle.GetInstigator(), GEContextHandle.GetInstigator());
 	SpecHandle.Data->Initialize(TargetToAdd.GetDefaultObject(), EffectContextHandle, 1);
 
-	SpecHandle.Data->DynamicAssetTags.AppendTags(TargetToAddTag);
+	SpecHandle.Data->AppendDynamicAssetTags(TargetToAddTag);
 
 	AppliedToASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 }
