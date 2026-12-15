@@ -9,7 +9,10 @@
 #include "Character/YSCharacterBase.h"
 #include "Character/YSPlayerController.h"
 #include "Character/Components/YSCombatTargetComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Curves/CurveFloat.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
 #include "Data/YSCombatProfile.h"
 #include "General/YSGameplayTag.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
@@ -65,6 +68,11 @@ void UYSCharacterMovementComponent::TickComponent(float DeltaTime, ELevelTick Ti
 			RequestFaceYaw(Pending.Yaw, Pending.Source);
 		}
 	}
+
+	if ( bPawnRestorePending && IsOverlappingPawnCapsule() == false )
+	{
+		RestorePawnResponse();
+	}
 }
 
 void UYSCharacterMovementComponent::RecordInputDirection(const FVector& WorldDirection)
@@ -115,6 +123,84 @@ void UYSCharacterMovementComponent::ResumeGravity(const UObject* Requester)
 	{
 		GravityScale = SuspendedGravityScale;
 	}
+}
+
+void UYSCharacterMovementComponent::BeginPawnPassThrough(const UObject* Requester)
+{
+	if ( IsValid(UpdatedPrimitive) == false || PawnPassThroughRequesters.Contains(TWeakObjectPtr<const UObject>(Requester)) )
+	{
+		return;
+	}
+
+	PawnPassThroughRequesters.Add(TWeakObjectPtr<const UObject>(Requester));
+	bPawnRestorePending = false;
+
+	if ( SavedPawnResponse.IsSet() )
+	{
+		return;
+	}
+
+	SavedPawnResponse = UpdatedPrimitive->GetCollisionResponseToChannel(ECC_Pawn);
+	UpdatedPrimitive->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+}
+
+void UYSCharacterMovementComponent::EndPawnPassThrough(const UObject* Requester)
+{
+	if ( PawnPassThroughRequesters.Remove(TWeakObjectPtr<const UObject>(Requester)) == 0 || PawnPassThroughRequesters.Num() > 0 )
+	{
+		return;
+	}
+
+	// 겹친 채로 다시 막으면 캡슐끼리 밀어내며 튄다.
+	if ( IsOverlappingPawnCapsule() )
+	{
+		bPawnRestorePending = true;
+		return;
+	}
+
+	RestorePawnResponse();
+}
+
+bool UYSCharacterMovementComponent::IsOverlappingPawnCapsule() const
+{
+	const UWorld* World = GetWorld();
+
+	if ( IsValid(UpdatedPrimitive) == false || World == nullptr )
+	{
+		return false;
+	}
+
+	TArray<FOverlapResult> Overlaps;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(YSPawnPassThrough), false, GetOwner());
+	World->OverlapMultiByObjectType(Overlaps, UpdatedPrimitive->GetComponentLocation(), UpdatedPrimitive->GetComponentQuat(),
+		FCollisionObjectQueryParams(ECC_Pawn), UpdatedPrimitive->GetCollisionShape(), Params);
+
+	// 메시도 Pawn 오브젝트라 걸린다. 이동을 막는 것은 루트 캡슐뿐이다.
+	for ( const FOverlapResult& Overlap : Overlaps )
+	{
+		const AActor* Other = Overlap.GetActor();
+
+		if ( IsValid(Other) && Overlap.GetComponent() == Other->GetRootComponent() )
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void UYSCharacterMovementComponent::RestorePawnResponse()
+{
+	const TOptional<TEnumAsByte<ECollisionResponse>> Saved = SavedPawnResponse;
+	SavedPawnResponse.Reset();
+	bPawnRestorePending = false;
+
+	if ( Saved.IsSet() == false || IsValid(UpdatedPrimitive) == false )
+	{
+		return;
+	}
+
+	UpdatedPrimitive->SetCollisionResponseToChannel(ECC_Pawn, Saved.GetValue());
 }
 
 void UYSCharacterMovementComponent::RequestFaceYaw(float TargetYaw, EYSFaceYawSource Source)

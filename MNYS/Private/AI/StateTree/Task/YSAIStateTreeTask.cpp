@@ -43,9 +43,12 @@ namespace
 		return IsValid(Controller) ? Controller->GetPawn() : nullptr;
 	}
 
-	TArray<EYSConductorPermit> MakeRequests(const FYSStateTree_ClaimWaitPoint& InstanceData, const APawn* Pawn)
+	TArray<EYSConductorPermit> MakeRequests(const FYSStateTree_RequestPermits& InstanceData, bool bArrived)
 	{
-		const bool bArrived = FVector::Dist2D(Pawn->GetActorLocation(), InstanceData.WaitPoint) <= InstanceData.ArriveTolerance;
+		if ( InstanceData.bIsAbilityActive )
+		{
+			return {};
+		}
 
 		if ( bArrived )
 		{
@@ -78,13 +81,16 @@ EStateTreeRunStatus FYSClaimWaitPointTask::EnterState(FStateTreeExecutionContext
 	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
 	InstanceData.SeenPoint = InstanceData.WaitPoint;
 	InstanceData.bClaimed = false;
-	InstanceData.SentPermits.Reset();
 
-	if ( IsValid(UYSConductorSubsystem::Get(Context.GetWorld())) == false || IsValid(GetOwnerControllerPawn(Context)) == false )
+	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+	const APawn* Pawn = GetOwnerControllerPawn(Context);
+
+	if ( IsValid(Conductor) == false || IsValid(Pawn) == false )
 	{
 		return EStateTreeRunStatus::Failed;
 	}
 
+	Conductor->SetArrived(Pawn, false);
 	return EStateTreeRunStatus::Running;
 }
 
@@ -118,18 +124,54 @@ EStateTreeRunStatus FYSClaimWaitPointTask::Tick(FStateTreeExecutionContext& Cont
 		return EStateTreeRunStatus::Failed;
 	}
 
-	const TArray<EYSConductorPermit> Requests = MakeRequests(InstanceData, Pawn);
-
-	if ( Requests != InstanceData.SentPermits )
-	{
-		InstanceData.SentPermits = Requests;
-		Conductor->SetRequests(Pawn, Requests);
-	}
-
+	Conductor->SetArrived(Pawn, FVector::Dist2D(Pawn->GetActorLocation(), InstanceData.WaitPoint) <= InstanceData.ArriveTolerance);
 	return EStateTreeRunStatus::Running;
 }
 
 void FYSClaimWaitPointTask::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
+{
+	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+
+	if ( IsValid(Conductor) == false )
+	{
+		return;
+	}
+
+	Conductor->SetArrived(GetOwnerControllerPawn(Context), false);
+}
+
+EStateTreeRunStatus FYSRequestPermitsTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
+{
+	// 들어온 틱에는 보내지 않는다. 흐름이 아직 「도착함」을 내리기 전이라 도착해야 보내는 허락이 먼저 나간다.
+	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	InstanceData.SentPermits.Reset();
+	return EStateTreeRunStatus::Running;
+}
+
+EStateTreeRunStatus FYSRequestPermitsTask::Tick(FStateTreeExecutionContext& Context, const float DeltaTime) const
+{
+	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+	const APawn* Pawn = GetOwnerControllerPawn(Context);
+
+	if ( IsValid(Conductor) == false || IsValid(Pawn) == false )
+	{
+		return EStateTreeRunStatus::Running;
+	}
+
+	const TArray<EYSConductorPermit> Requests = MakeRequests(InstanceData, Conductor->IsArrived(Pawn));
+
+	if ( Requests == InstanceData.SentPermits )
+	{
+		return EStateTreeRunStatus::Running;
+	}
+
+	InstanceData.SentPermits = Requests;
+	Conductor->SetRequests(Pawn, Requests);
+	return EStateTreeRunStatus::Running;
+}
+
+void FYSRequestPermitsTask::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
 {
 	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
 	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
@@ -144,4 +186,5 @@ void FYSClaimWaitPointTask::ExitState(FStateTreeExecutionContext& Context, const
 
 	// 받은 박자는 거두지 않는다. 「박자 접근」 상태가 이어서 쓴다.
 	Conductor->SetRequests(Pawn, {});
+	Conductor->SetArrived(Pawn, true);
 }

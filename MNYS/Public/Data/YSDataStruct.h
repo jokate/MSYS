@@ -6,6 +6,7 @@
 #include "GameplayTagContainer.h"
 #include "General/YSEnum.h"
 #include "StructUtils/InstancedStruct.h"
+#include "StateTreeReference.h"
 #include "YSDataStruct.generated.h"
 
 /** 프로젝트 규칙: 이 프로젝트는 DataRegistry 를 기반으로 한다. */
@@ -187,6 +188,10 @@ public :
 	// 경직 등급 2 에서만 쓴다. 비우면 YS Developer Settings 의 기본 그로기 규칙.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Combat", meta = (DisplayName = "그로기 프로필"))
 	TObjectPtr<UYSGroggyProfile> GroggyProfile;
+
+	// 공통 트리의 AI.Flow 링크 자리를 덮어쓴다. 비우면 링크 자리의 기본 흐름. 파라미터 묶음이 ST_Flow_Wander 와 같아야 한다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | AI", meta = (DisplayName = "판단 흐름", Schema = "/Script/GameplayStateTreeModule.StateTreeAIComponentSchema"))
+	FStateTreeReference FlowStateTree;
 };
 
 USTRUCT()

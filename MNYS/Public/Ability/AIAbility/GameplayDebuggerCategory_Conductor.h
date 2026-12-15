@@ -27,11 +27,11 @@ protected :
 			float Attention = 0.f;
 			bool bHasWaitPoint = false;
 			bool bOnScreen = false;
+			bool bArrived = true;
 			FString Requests;
 			// EYSPermitPhase + 1. 0 이면 허락 없음.
 			uint8 BeatPhase = 0;
 			uint8 JabPhase = 0;
-			bool bInterrupt = false;
 		};
 
 		TArray<FMemberDebug> Members;

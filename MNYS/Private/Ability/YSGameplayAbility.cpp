@@ -280,6 +280,19 @@ void UYSGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 
 	UYSCharacterMovementComponent* MovementComponent = UYSCharacterMovementComponent::Get(OwnerActor);
 
+	if ( bPassThroughPawnsDuringAbility && IsValid(MovementComponent) )
+	{
+		MovementComponent->BeginPawnPassThrough(this);
+
+		AddEndCleanup([WeakMovement = TWeakObjectPtr<UYSCharacterMovementComponent>(MovementComponent), this]()
+		{
+			if ( UYSCharacterMovementComponent* Movement = WeakMovement.Get() )
+			{
+				Movement->EndPawnPassThrough(this);
+			}
+		});
+	}
+
 	// 지상에서 켜면 의미가 없고, 복구 대상만 늘어난다.
 	if ( IsValid(MovementComponent) && MovementComponent->IsFalling() )
 	{

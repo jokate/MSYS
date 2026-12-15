@@ -262,7 +262,8 @@ enum class EYSCueActorSelector : uint8
 	CueTarget	UMETA(DisplayName = "큐 대상"),
 	Instigator	UMETA(DisplayName = "시전자 (저스트 회피면 판정 적)"),
 };
-// 전투 지휘자가 적에게 주는 허락. 값 하나가 풀 표의 행 하나다.
+// 지휘자가 적에게 내주는 공격 자리. 종류마다 동시 수가 정해져 있고, 값 하나가 풀 표의 행 하나다.
+// 적이 신청하면 지휘자가 발급하고, 배정됨 → 치는 중 → 회복 뒤 반납한다. 무엇을 언제 칠지는 적이 고른다.
 UENUM(BlueprintType)
 enum class EYSConductorPermit : uint8
 {

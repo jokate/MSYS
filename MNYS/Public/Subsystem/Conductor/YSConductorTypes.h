@@ -24,8 +24,10 @@ struct FYSConductorMember
 	TWeakObjectPtr<UAbilitySystemComponent> ASC;
 	float Attention = 0.f;
 	float LastHitTime = -BIG_NUMBER;
-	// 몬스터의 대기 태스크가 보낸 신청. 풀은 이 안에서만 발급한다.
-	TArray<EYSConductorPermit> Requests;
+	// 몬스터의 「허락 신청」 태스크가 보낸 신청과 그 종류를 처음 신청한 시각. 풀은 이 안에서만 발급한다.
+	TMap<EYSConductorPermit, float> Requests;
+	// 판단 흐름이 대기 점에 닿았는지. 대기 점이 없는 흐름은 바꾸지 않으므로 늘 도착으로 본다.
+	bool bArrived = true;
 	bool bOnScreen = false;
 	FDelegateHandle ActivatedHandle;
 	FDelegateHandle EndedHandle;
@@ -51,12 +53,10 @@ struct FYSConductorPermitHolder
 	EYSPermitPhase Phase = EYSPermitPhase::Assigned;
 	float PhaseTime = 0.f;
 	FGameplayAbilitySpecHandle Ability;
-	bool bInterrupt = false;
 	float BeatInterval = -1.f;
 	bool bHitPlayer = false;
 	bool bJustAvoided = false;
 	bool bDodged = false;
-	TOptional<EYSTargetChangeReason> TargetSwitch;
 
 	bool GrantsPermit() const { return Phase != EYSPermitPhase::Recovering; }
 };

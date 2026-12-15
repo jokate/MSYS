@@ -72,17 +72,7 @@ namespace
 		}
 	}
 
-	const TCHAR* MetricsHeader = TEXT("시각(초),종류,적,합 간격(초),박자 결과,끼어들기,타겟 전환,피격 원인\n");
-
-	const TCHAR* ToSwitchText(const TOptional<EYSTargetChangeReason>& Switch)
-	{
-		if ( Switch.IsSet() == false )
-		{
-			return TEXT("없음");
-		}
-
-		return Switch.GetValue() == EYSTargetChangeReason::Manual ? TEXT("수동") : TEXT("자동");
-	}
+	const TCHAR* MetricsHeader = TEXT("시각(초),종류,적,합 간격(초),박자 결과,피격 원인\n");
 
 	const TCHAR* ToBeatResult(const FYSConductorPermitHolder& Holder)
 	{
@@ -282,7 +272,37 @@ void UYSConductorSubsystem::SetRequests(const APawn* Pawn, const TArray<EYSCondu
 		return;
 	}
 
-	Member->Requests = Permits;
+	// 같은 종류를 다시 보내도 처음 시각을 지켜야 먼저 온 순서가 남는다.
+	Member->Requests = Member->Requests.FilterByPredicate([&Permits](const TPair<EYSConductorPermit, float>& Request)
+	{
+		return Permits.Contains(Request.Key);
+	});
+
+	for ( const EYSConductorPermit Permit : Permits )
+	{
+		if ( Member->Requests.Contains(Permit) == false )
+		{
+			Member->Requests.Add(Permit, Now());
+		}
+	}
+}
+
+void UYSConductorSubsystem::SetArrived(const APawn* Pawn, bool bArrived)
+{
+	FYSConductorMember* Member = FindMember(Pawn);
+
+	if ( Member == nullptr )
+	{
+		return;
+	}
+
+	Member->bArrived = bArrived;
+}
+
+bool UYSConductorSubsystem::IsArrived(const AActor* Actor) const
+{
+	const FYSConductorMember* Member = FYSConductorMember::Find(Members, Actor);
+	return Member == nullptr || Member->bArrived;
 }
 
 const FYSConductorPermitHolder* UYSConductorSubsystem::FindHolder(const AActor* Actor, EYSConductorPermit Permit) const
@@ -291,10 +311,10 @@ const FYSConductorPermitHolder* UYSConductorSubsystem::FindHolder(const AActor* 
 	return Pool != nullptr ? Pool->Find(Actor) : nullptr;
 }
 
-int32 UYSConductorSubsystem::CountHolders(EYSConductorPermit Permit) const
+int32 UYSConductorSubsystem::CountOccupied(EYSConductorPermit Permit) const
 {
 	const UYSConductorPermitPool* Pool = FindPool(Permit);
-	return Pool != nullptr ? Pool->Num() : 0;
+	return Pool != nullptr ? Pool->CountOccupied() : 0;
 }
 
 const UYSConductorTuning& UYSConductorSubsystem::GetTuning() const
@@ -450,10 +470,9 @@ void UYSConductorSubsystem::RecordEnded(EYSConductorPermit Permit, const TArray<
 	for ( const FYSConductorPermitHolder& Holder : Ended )
 	{
 		const FString Interval = Holder.BeatInterval >= 0.f ? FString::Printf(TEXT("%.2f"), Holder.BeatInterval) : FString();
-		const TCHAR* Switch = Holder.bInterrupt ? ToSwitchText(Holder.TargetSwitch) : TEXT("");
 
-		MetricsLog->AddRow(MetricsHeader, FString::Printf(TEXT("%.2f,박자,%s,%s,%s,%s,%s,\n"),
-			Time, *GetNameSafe(Holder.Owner.Get()), *Interval, ToBeatResult(Holder), Holder.bInterrupt ? TEXT("예") : TEXT("아니오"), Switch));
+		MetricsLog->AddRow(MetricsHeader, FString::Printf(TEXT("%.2f,박자,%s,%s,%s,\n"),
+			Time, *GetNameSafe(Holder.Owner.Get()), *Interval, ToBeatResult(Holder)));
 	}
 }
 
@@ -466,7 +485,7 @@ void UYSConductorSubsystem::RecordPlayerHit(const APawn* Attacker, const TCHAR* 
 		return;
 	}
 
-	MetricsLog->AddRow(MetricsHeader, FString::Printf(TEXT("%.2f,피격,%s,,,,,%s\n"), Time, *GetNameSafe(Attacker), Cause));
+	MetricsLog->AddRow(MetricsHeader, FString::Printf(TEXT("%.2f,피격,%s,,,%s\n"), Time, *GetNameSafe(Attacker), Cause));
 }
 
 void UYSConductorSubsystem::BindPlayerPawn(APawn* Pawn)
@@ -599,15 +618,6 @@ void UYSConductorSubsystem::HandlePlayerAbilityActivated(UGameplayAbility* Abili
 void UYSConductorSubsystem::HandleTargetChanged(AActor* OldTarget, AActor* NewTarget, EYSTargetChangeReason Reason)
 {
 	CurrentTarget = NewTarget;
-
-	FYSConductorPermitHolder* Beat = BeatPool->FindMutable(NewTarget);
-
-	if ( Beat == nullptr || Beat->bInterrupt == false || Beat->GrantsPermit() == false || Beat->TargetSwitch.IsSet() )
-	{
-		return;
-	}
-
-	Beat->TargetSwitch = Reason;
 }
 
 void UYSConductorSubsystem::HandleLockOnChanged(AActor* InLockedTarget)

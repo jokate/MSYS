@@ -35,7 +35,8 @@ public :
 	FYSConductorPermitHolder* FindMutable(const AActor* Actor);
 	bool Grants(const AActor* Actor) const;
 	bool IsAttacking(const AActor* Actor) const;
-	int32 Num() const { return Holders.Num(); }
+	/** 정원을 차지한 허락 수. 기본은 쥔 허락 전부다. */
+	virtual int32 CountOccupied() const { return Holders.Num(); }
 	const TArray<FYSConductorPermitHolder>& GetHolders() const { return Holders; }
 	TArray<FYSConductorPermitHolder>& GetHoldersMutable() { return Holders; }
 
@@ -62,7 +63,7 @@ protected :
 	TMap<TWeakObjectPtr<const APawn>, float> RevokedTimes;
 };
 
-/** 공격 박자. 화면 안 · 박자를 신청한 적 중 주목도 1위, N 번째마다 2위. 배정된 박자는 신청을 거둬도 회수하지 않고, 합 끝 뒤 회복 간격 동안 자리를 비우지 않는다. */
+/** 공격 박자. 화면 안 · 박자를 먼저 신청한 적부터. 배정된 박자는 신청을 거둬도 회수하지 않는다. 정원은 배정됨만 세서, 받은 적이 공격을 켜면 다음 적에게 넘어간다. 회복은 그 적만 다시 받지 못하게 한다. */
 UCLASS()
 class MNYS_API UYSConductorBeatPool : public UYSConductorPermitPool
 {
@@ -75,12 +76,13 @@ public :
 
 	float GetLastAttackStartTime() const { return LastAttackStartTime; }
 
+	virtual int32 CountOccupied() const override;
+
 protected :
 	virtual void OnAttackStarted(FYSConductorPermitHolder& Holder, float Now) override;
 	virtual void FinishAttack(int32 Index, float Now, TArray<FYSConductorPermitHolder>& OutEnded) override;
 
 private :
-	int32 AssignCount = 0;
 	float LastAttackStartTime = -BIG_NUMBER;
 };
 

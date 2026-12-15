@@ -57,6 +57,9 @@ public :
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Output", meta = (DisplayName = "신청할 허락"))
 	TArray<EYSConductorPermit> RequestPermits;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Output", meta = (DisplayName = "어빌리티 도는 중"))
+	bool bIsAbilityActive = false;
 };
 
 USTRUCT(DisplayName = "스킬 사용 관련 정보 캐싱")

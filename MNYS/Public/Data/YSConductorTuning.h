@@ -36,13 +36,9 @@ public :
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Attention", meta = (DisplayName = "화면 중앙 주목도 최대", ClampMin = "0", ClampMax = "1"))
 	float ScreenCenterAttentionMax = 0.5f;
 
-	// 합 끝에서 다음 공격 박자까지.
+	// 합 끝에서 같은 적이 다시 박자를 받기까지. 다른 적은 막지 않는다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Beat", meta = (DisplayName = "회복 간격 (초)", ClampMin = "0"))
 	float RecoveryInterval = 1.f;
-
-	// 0 이면 끔.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Beat", meta = (DisplayName = "끼어들기 박자 N 번째", ClampMin = "0"))
-	int32 InterruptBeatEvery = 3;
 
 	// 배정 뒤 이 시간 안에 허락받은 공격이 나가지 않으면 거둔다. 견제 공격도 같다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Beat", meta = (DisplayName = "허락 회수 시간 (초)", ClampMin = "0"))

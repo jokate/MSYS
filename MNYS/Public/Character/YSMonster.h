@@ -55,8 +55,9 @@ public :
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "YS | Combat")
 	TObjectPtr<UYSGroggyComponent> GroggyComponent;
 
-private :
 	const FYSMonsterSpecies* FindSpecies() const;
+
+private :
 	void ApplySpeciesStats(const FYSMonsterSpecies& Species);
 	void LogStats() const;
 };

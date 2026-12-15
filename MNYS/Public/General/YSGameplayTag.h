@@ -93,6 +93,9 @@ namespace YSTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(AISuppress_HitReact);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(AISuppress_Skill);
 
+	// 공통 트리의 판단 흐름 링크 자리. 종 행의 흐름 애셋이 이 태그로 덮어쓴다.
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(AIFlow);
+
 	// AI 억제 — 월드 전역 (UYSWorldTagSubsystem에 부여)
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_AISuppress);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_AISuppress_Cinematic);

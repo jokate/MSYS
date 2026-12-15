@@ -16,7 +16,7 @@ class MNYS_API AYSAIController : public AAIController
 
 public:
 	static AYSAIController* Get(AActor* InActor);
-	AYSAIController();
+	AYSAIController(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 protected:
 	virtual void BeginPlay() override;
@@ -28,7 +28,10 @@ public:
 	virtual FGenericTeamId GetGenericTeamId() const override;
 	void StartLogic() const;
 	void StopLogic() const;
-	
+
+private:
+	void ApplySpeciesFlowOverride(const APawn* InPawn) const;
+
 public : 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Perception")
 	TObjectPtr<UYSAIPerceptionComponent> MainPerceptionComponent;

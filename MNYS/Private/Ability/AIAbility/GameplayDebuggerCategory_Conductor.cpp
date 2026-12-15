@@ -34,13 +34,13 @@ namespace
 		}
 	}
 
-	FString ToRequestText(const TArray<EYSConductorPermit>& Requests)
+	FString ToRequestText(const TMap<EYSConductorPermit, float>& Requests)
 	{
 		TArray<FString> Names;
 
-		for ( const EYSConductorPermit Permit : Requests )
+		for ( const TPair<EYSConductorPermit, float>& Request : Requests )
 		{
-			Names.Add(UEnum::GetDisplayValueAsText(Permit).ToString());
+			Names.Add(UEnum::GetDisplayValueAsText(Request.Key).ToString());
 		}
 
 		return FString::Join(Names, TEXT(" · "));
@@ -79,9 +79,9 @@ void FGameplayDebuggerCategory_Conductor::CollectData(APlayerController* OwnerPC
 	}
 
 	const UYSConductorTuning& Tuning = Conductor->GetTuning();
-	DataPack.BeatCount = Conductor->CountHolders(EYSConductorPermit::Beat);
+	DataPack.BeatCount = Conductor->CountOccupied(EYSConductorPermit::Beat);
 	DataPack.BeatCapacity = Tuning.GetPoolCapacity(EYSConductorPermit::Beat);
-	DataPack.JabCount = Conductor->CountHolders(EYSConductorPermit::Jab);
+	DataPack.JabCount = Conductor->CountOccupied(EYSConductorPermit::Jab);
 	DataPack.JabCapacity = Tuning.GetPoolCapacity(EYSConductorPermit::Jab);
 	DataPack.bJabEnabled = Tuning.bJabEnabled;
 
@@ -103,16 +103,16 @@ void FGameplayDebuggerCategory_Conductor::CollectData(APlayerController* OwnerPC
 		Entry.Attention = Member.Attention;
 		Entry.bHasWaitPoint = FAISystem::IsValidLocation(WaitPoint);
 		Entry.bOnScreen = Member.bOnScreen;
+		Entry.bArrived = Member.bArrived;
 		Entry.Requests = ToRequestText(Member.Requests);
 		Entry.BeatPhase = ToPhaseCode(Beat);
 		Entry.JabPhase = ToPhaseCode(Conductor->FindHolder(Pawn, EYSConductorPermit::Jab));
-		Entry.bInterrupt = Beat != nullptr && Beat->bInterrupt;
 
 		FString Label = FString::Printf(TEXT("주목도 %.2f"), Member.Attention);
 
 		if ( Entry.BeatPhase != 0 )
 		{
-			Label += FString::Printf(TEXT("\n박자 %s%s"), ToPhaseText(Entry.BeatPhase), Entry.bInterrupt ? TEXT(" (끼어들기)") : TEXT(""));
+			Label += FString::Printf(TEXT("\n박자 %s"), ToPhaseText(Entry.BeatPhase));
 		}
 
 		if ( Entry.JabPhase != 0 )
@@ -145,12 +145,12 @@ void FGameplayDebuggerCategory_Conductor::DrawData(APlayerController* OwnerPC, F
 
 	for ( const FRepData::FMemberDebug& Entry : DataPack.Members )
 	{
-		CanvasContext.Printf(TEXT("%s%s{white}  주목도 %.2f  %s%s%s  %s{yellow}%s{orange}%s"),
+		CanvasContext.Printf(TEXT("%s%s{white}  주목도 %.2f  %s%s%s%s  {yellow}%s{orange}%s"),
 			Entry.BeatPhase != 0 ? TEXT("{yellow}") : TEXT("{white}"), *Entry.Name,
 			Entry.Attention, Entry.bHasWaitPoint ? TEXT("대기 점") : TEXT("{grey}점 없음{white}"),
+			Entry.bArrived ? TEXT("") : TEXT(" {grey}미도착{white}"),
 			Entry.Requests.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" 신청 %s"), *Entry.Requests),
 			Entry.bOnScreen ? TEXT("") : TEXT(" {grey}화면 밖{white}"),
-			Entry.bInterrupt ? TEXT("끼어들기 ") : TEXT(""),
 			Entry.BeatPhase != 0 ? *FString::Printf(TEXT(" 박자 %s"), ToPhaseText(Entry.BeatPhase)) : TEXT(""),
 			Entry.JabPhase != 0 ? *FString::Printf(TEXT(" 견제 %s"), ToPhaseText(Entry.JabPhase)) : TEXT(""));
 	}
@@ -215,10 +215,10 @@ void FGameplayDebuggerCategory_Conductor::FRepData::Serialize(FArchive& Ar)
 		Ar << Entry.Attention;
 		Ar << Entry.bHasWaitPoint;
 		Ar << Entry.bOnScreen;
+		Ar << Entry.bArrived;
 		Ar << Entry.Requests;
 		Ar << Entry.BeatPhase;
 		Ar << Entry.JabPhase;
-		Ar << Entry.bInterrupt;
 	}
 }
 

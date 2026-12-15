@@ -4,7 +4,11 @@
 #include "AI/YSAIController.h"
 
 #include "AI/Component/YSAIPerceptionComponent.h"
+#include "Character/YSMonster.h"
 #include "Components/StateTreeAIComponent.h"
+#include "Data/YSDataStruct.h"
+#include "Navigation/CrowdFollowingComponent.h"
+#include "General/YSGameplayTag.h"
 #include "General/YSStruct.h"
 
 
@@ -20,7 +24,9 @@ AYSAIController* AYSAIController::Get(AActor* InActor)
 	return Cast<AYSAIController>(Controller);
 }
 
-AYSAIController::AYSAIController()
+// 적끼리 피하게 경로 따라가기를 Detour Crowd 로 바꾼다. 엔진 이름을 그대로 써야 AAIController 의 컴포넌트가 바뀐다.
+AYSAIController::AYSAIController(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCrowdFollowingComponent>(TEXT("PathFollowingComponent")))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	
@@ -46,7 +52,32 @@ void AYSAIController::OnPossess(APawn* InPawn)
 	// 퍼셉션 리스너는 등록할 때 팀을 캐시한다. 빙의로 바뀐 폰 팀을 다시 읽힌다.
 	MainPerceptionComponent->RequestStimuliListenerUpdate();
 	MainPerceptionComponent->SetTargetActorCollections(MakeShared<FYSTargetingActorCollections>(InPawn));
+	// 덮어쓰기는 링크 자리를 고를 때 읽힌다. 첫 선택보다 먼저 건다.
+	ApplySpeciesFlowOverride(InPawn);
 	StartLogic();
+}
+
+void AYSAIController::ApplySpeciesFlowOverride(const APawn* InPawn) const
+{
+	const AYSMonster* Monster = Cast<AYSMonster>(InPawn);
+
+	if (IsValid(Monster) == false)
+	{
+		return;
+	}
+
+	const FYSMonsterSpecies* Species = Monster->FindSpecies();
+
+	if (Species == nullptr || Species->FlowStateTree.IsValid() == false)
+	{
+		return;
+	}
+
+	// 행에 저장된 파라미터가 흐름 애셋과 어긋나면 엔진이 읽을 때마다 맞추며 경고한다. 넘기기 전에 한 번 맞춘다.
+	FStateTreeReference FlowOverride = Species->FlowStateTree;
+	FlowOverride.SyncParameters();
+
+	StateTreeComponent->AddLinkedStateTreeOverrides(YSTags::AIFlow, FlowOverride);
 }
 
 FGenericTeamId AYSAIController::GetGenericTeamId() const

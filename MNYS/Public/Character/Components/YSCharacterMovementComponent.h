@@ -40,6 +40,10 @@ public:
 	void SuspendGravity(const UObject* Requester);
 	void ResumeGravity(const UObject* Requester);
 
+	/** 요청자가 하나라도 남아 있으면 캡슐이 Pawn 채널을 무시한다. 마지막 요청자가 풀 때 다른 캐릭터 캡슐과 겹쳐 있으면 겹침이 풀릴 때까지 무시를 이어 간다. */
+	void BeginPawnPassThrough(const UObject* Requester);
+	void EndPawnPassThrough(const UObject* Requester);
+
 	void SetMovementBlocked(bool bBlocked) 
 	{ 
 		if (bBlocked)
@@ -84,6 +88,9 @@ private :
 	void DeferTurn(float TargetYaw, EYSFaceYawSource Source);
 	void HandleTurnMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
+	bool IsOverlappingPawnCapsule() const;
+	void RestorePawnResponse();
+
 	struct FPendingFaceYaw
 	{
 		float Yaw = 0.f;
@@ -126,6 +133,11 @@ private :
 
 	TArray<TWeakObjectPtr<const UObject>> GravitySuspenders;
 	float SuspendedGravityScale = 1.f;
+
+	TArray<TWeakObjectPtr<const UObject>> PawnPassThroughRequesters;
+	// 통과를 켜기 전 응답. 값이 있으면 통과 중(복원 대기 포함)이다.
+	TOptional<TEnumAsByte<ECollisionResponse>> SavedPawnResponse;
+	bool bPawnRestorePending = false;
 
 	FActiveGameplayEffectHandle FallingStateHandle;
 };

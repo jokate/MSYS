@@ -40,12 +40,15 @@ public :
 
 	bool HasPermit(const AActor* Actor, EYSConductorPermit Permit) const;
 
-	/** 몬스터가 신청할 허락을 통째로 바꾼다. 받은 허락은 풀의 회수 규칙만 따른다. */
+	/** 몬스터가 신청할 허락을 통째로 바꾼다. 새로 든 종류만 신청 시각을 적는다. 받은 허락은 풀의 회수 규칙만 따른다. */
 	void SetRequests(const APawn* Pawn, const TArray<EYSConductorPermit>& Permits);
+
+	void SetArrived(const APawn* Pawn, bool bArrived);
+	bool IsArrived(const AActor* Actor) const;
 
 	const TArray<FYSConductorMember>& GetMembers() const { return Members; }
 	const FYSConductorPermitHolder* FindHolder(const AActor* Actor, EYSConductorPermit Permit) const;
-	int32 CountHolders(EYSConductorPermit Permit) const;
+	int32 CountOccupied(EYSConductorPermit Permit) const;
 	const UYSConductorTuning& GetTuning() const;
 
 protected :

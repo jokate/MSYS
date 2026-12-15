@@ -226,7 +226,7 @@ void UYSConductorBeatPool::Update(const TArray<FYSConductorMember>& Members, con
 
 	const int32 Capacity = Tuning->GetPoolCapacity(Permit);
 
-	while ( Holders.Num() < Capacity )
+	while ( CountOccupied() < Capacity )
 	{
 		TArray<const FYSConductorMember*> Candidates;
 		CollectRequesters(Members, Excluded, Frame, Candidates);
@@ -237,14 +237,19 @@ void UYSConductorBeatPool::Update(const TArray<FYSConductorMember>& Members, con
 			return;
 		}
 
-		Candidates.Sort([](const FYSConductorMember& A, const FYSConductorMember& B) { return A.Attention > B.Attention; });
+		const EYSConductorPermit BeatPermit = Permit;
+		Candidates.StableSort([BeatPermit](const FYSConductorMember& A, const FYSConductorMember& B)
+		{
+			return A.Requests.FindChecked(BeatPermit) < B.Requests.FindChecked(BeatPermit);
+		});
 
-		++AssignCount;
-
-		const bool bInterrupt = Tuning->InterruptBeatEvery > 0 && AssignCount % Tuning->InterruptBeatEvery == 0 && Candidates.Num() >= 2;
-		FYSConductorPermitHolder& Holder = Grant(Candidates[bInterrupt ? 1 : 0]->Pawn, Frame.Now);
-		Holder.bInterrupt = bInterrupt;
+		Grant(Candidates[0]->Pawn, Frame.Now);
 	}
+}
+
+int32 UYSConductorBeatPool::CountOccupied() const
+{
+	return Holders.FilterByPredicate([](const FYSConductorPermitHolder& Holder) { return Holder.Phase == EYSPermitPhase::Assigned; }).Num();
 }
 
 void UYSConductorBeatPool::OnAttackStarted(FYSConductorPermitHolder& Holder, float Now)
@@ -311,7 +316,7 @@ void UYSConductorJabPool::Update(const TArray<FYSConductorMember>& Members, cons
 
 	for ( const FYSConductorMember* Candidate : Candidates )
 	{
-		if ( Holders.Num() >= Capacity )
+		if ( CountOccupied() >= Capacity )
 		{
 			return;
 		}
