@@ -149,5 +149,10 @@ void AYSSaveEcho::OnReplayEnded(const FAbilityEndedData& EndedData)
 		return;
 	}
 
-	UYSObjectPoolingSubsystem::ReturnToPool(this);
+	// ASC 의 NotifyAbilityEnded 안에서 불린다. 여기서 풀로 돌리면 ClearAbility 가 스펙을 지워 엔진이 "lost its active handle" 을 찍는다.
+	// 수명 타이머 핸들을 다시 쓰는 이유: 풀로 돌아갈 때 이 핸들을 지우므로 두 번 돌려보내지 않는다.
+	GetWorldTimerManager().SetTimer(LifeTimerHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		UYSObjectPoolingSubsystem::ReturnToPool(this);
+	}), KINDA_SMALL_NUMBER, false);
 }
