@@ -94,12 +94,19 @@ UGameplayAbility* UYSActionJudge::JudgeStart(const TArray<FGameplayTag>& Intents
 	{
 		for ( const FGameplayAbilitySpecHandle& AbilitySpecHandle : ASC->AbilitySpecHandles )
 		{
-			if ( FindStartable(AbilitySpecHandle, Intent, bAirborne) == nullptr )
+			const UGameplayAbility* Startable = FindStartable(AbilitySpecHandle, Intent, bAirborne);
+
+			if ( Startable == nullptr )
 			{
 				continue;
 			}
 
-			CutAnimatingAbility();
+			const UYSGameplayAbility* YSStartable = Cast<UYSGameplayAbility>(Startable);
+
+			if ( IsValid(YSStartable) == false || YSStartable->bCutAnimatingAbility )
+			{
+				CutAnimatingAbility();
+			}
 
 			FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromHandle(AbilitySpecHandle);
 

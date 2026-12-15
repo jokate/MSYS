@@ -250,6 +250,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Input Related", meta = (DisplayName = "바뀔 State", GetOptions = "MNYS.YSDeveloperSettings.GetInputStateOptions"))
 	FName InputState;
 
+	// 끄면 입력으로 켜질 때 지금 몽타주를 도는 어빌리티를 끊지 않고 같이 돈다. 몽타주 없는 출력(혼 배치 등)용.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Input Related", meta = (DisplayName = "켤 때 지금 공격 끊기"))
+	bool bCutAnimatingAbility = true;
+
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Movement", meta = (DisplayName = "어빌리티 중 이동 차단"))
 	bool bBlockMovementDuringAbility = false;
 
