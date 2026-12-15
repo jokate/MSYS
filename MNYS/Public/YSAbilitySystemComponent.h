@@ -37,6 +37,7 @@ struct FYSNotifyTagShare
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnGameplayTagStateChanged, const FGameplayTag&, Tag, bool, IsActive);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnAbilityHit, UYSGameplayAbility*, const TArray<FHitResult>&);
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MNYS_API UYSAbilitySystemComponent : public UAbilitySystemComponent
@@ -126,7 +127,10 @@ public :
 	TObjectPtr<class UYSAbilityDataAsset> GrantAbilityData;
 
 	FOnGameplayTagStateChanged OnGameplayTagStateChanged;
-	
+
+	/** 이 ASC 의 어빌리티가 적을 맞혔다. 플레이백 노드가 넘어가기 전에 방송한다. */
+	FOnAbilityHit OnAbilityHit;
+
 	UPROPERTY()
 	TArray<FYSCooldownEntry> CooldownEntries;
 	

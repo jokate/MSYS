@@ -142,6 +142,12 @@ void FYSAbilityHitContext::ReportHit(UObject* HitObject, const TArray<FHitResult
 		UpdateHitResult(HitObject, HitResult);
 	}
 
+	// 플레이백 OnHit 이 노드를 넘기면 듣는 쪽이 보는 노드 번호가 바뀐다. 먼저 알린다.
+	if ( UYSAbilitySystemComponent* ASC = Cast<UYSAbilitySystemComponent>(Ability->GetAbilitySystemComponentFromActorInfo()) )
+	{
+		ASC->OnAbilityHit.Broadcast(Ability, HitResults);
+	}
+
 	Ability->GetPlaybackMachine().OnHit(HitResults);
 }
 

@@ -12,6 +12,7 @@
 
 class AYSSaveEcho;
 struct FGameplayTag;
+struct FHitResult;
 struct FYSAbilityHitContext;
 class UYSAbilitySystemComponent;
 class UYSGameplayAbility;
@@ -69,7 +70,7 @@ public:
 
 	void MarkSavable(TSubclassOf<UYSGameplayAbility> AbilityClass, int32 PlaybackIndex, float Multiplier);
 	
-	/* 세이브 입력. Pending을 슬롯으로 올린다. 올릴 게 없거나 슬롯이 꽉 차면 실패. */
+	/* Pending을 슬롯으로 올린다. 올릴 게 없거나 슬롯이 꽉 차면 실패. */
 	bool TryCommitPending();
 
 	/** 배치 시 호출. 가장 오래된 슬롯 1건을 꺼내 비운다. */
@@ -95,8 +96,8 @@ protected:
 	void SetMaxSlotCount(int32 NewMax);
 	
 protected:
-	UFUNCTION()
-	void HandleRawInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase);
+	/** Pending 과 같은 어빌리티 · 노드가 맞히면 슬롯에 넣는다. 슬롯이 꽉 찼으면 버린다. */
+	void HandleAbilityHit(UYSGameplayAbility* Ability, const TArray<FHitResult>& HitResults);
 
 	UFUNCTION()
 	void HandleTagStateChanged(const FGameplayTag& Tag, bool bTagExists);

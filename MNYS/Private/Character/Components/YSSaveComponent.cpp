@@ -7,8 +7,6 @@
 #include "Ability/YSGameplayAbility.h"
 #include "AttackableActor/YSSaveEcho.h"
 #include "General/YSGameplayTag.h"
-#include "General/YSInputGameplayTags.h"
-#include "Input/StateMachine/YSInputStateMachineComponent.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
 
 
@@ -48,16 +46,10 @@ void UYSSaveComponent::BeginPlay()
 	SavedTechniques.SetNum(MaxSlotCount);
 	RefreshStateTags();
 
-	// 세이브는 어빌리티가 아니다. 활성 콤보가 F 를 받아 체인을 끊지 않게 소비 등록한다.
-	if ( UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(GetOwner()) )
-	{
-		InputStateMachine->OnRawInputAccepted.AddUniqueDynamic(this, &UYSSaveComponent::HandleRawInput);
-		InputStateMachine->ClaimRawInput(YSInputTags::InputSave, this);
-	}
-
 	if ( UYSAbilitySystemComponent* ASC = GetOwnerASC() )
 	{
 		ASC->OnGameplayTagStateChanged.AddUniqueDynamic(this, &UYSSaveComponent::HandleTagStateChanged);
+		ASC->OnAbilityHit.AddUObject(this, &UYSSaveComponent::HandleAbilityHit);
 	}
 
 	RefreshStateTags();
@@ -91,15 +83,10 @@ bool UYSSaveComponent::IsSlotFull() const
 
 void UYSSaveComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if ( UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(GetOwner()) )
-	{
-		InputStateMachine->OnRawInputAccepted.RemoveDynamic(this, &UYSSaveComponent::HandleRawInput);
-		InputStateMachine->ReleaseRawInputs(this);
-	}
-
 	if ( UYSAbilitySystemComponent* ASC = GetOwnerASC() )
 	{
 		ASC->OnGameplayTagStateChanged.RemoveDynamic(this, &UYSSaveComponent::HandleTagStateChanged);
+		ASC->OnAbilityHit.RemoveAll(this);
 	}
 
 	QueuedEchoTechniques.Empty();
@@ -262,14 +249,21 @@ void UYSSaveComponent::SetMaxSlotCount(int32 NewMax)
 	OnSaveStateChanged.Broadcast();
 }
 
-void UYSSaveComponent::HandleRawInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase)
+void UYSSaveComponent::HandleAbilityHit(UYSGameplayAbility* Ability, const TArray<FHitResult>& HitResults)
 {
-	if ( InputTag != YSInputTags::InputSave || InputPhase != EYSInputPhase::Pressed )
+	if ( IsValid(Ability) == false || PendingTechnique.IsValid() == false )
 	{
 		return;
 	}
 
+	if ( Ability->GetClass() != PendingTechnique.AbilityClass || Ability->GetCurrentPlaybackIndex() != PendingTechnique.PlaybackIndex )
+	{
+		return;
+	}
+
+	// 다단 히트가 같은 기술로 슬롯을 둘 채우지 않게, 넣든 못 넣든 대기는 비운다.
 	TryCommitPending();
+	ClearPending();
 }
 
 void UYSSaveComponent::ClearPending()
