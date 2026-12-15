@@ -24,7 +24,12 @@ void UYSPlaybackAction_SendGameplayEvent::Execute(const TSharedPtr<FYSPlaybackCo
 		return;
 	}
 
-	const FGameplayEventData Payload = EventData.MakeEventData(Context->Instigator, Context->Target);
+	FGameplayEventData Payload = EventData.MakeEventData(Context->Instigator, Context->Target);
+
+	// 같은 ASC 에 켜진 다른 어빌리티가 같은 태그를 들으면 그쪽도 실행한다(끊지 않는 배치 중 평타가 분신을 또 낸다). 보낸 어빌리티를 싣는다.
+	Payload.ContextHandle = ASC->MakeEffectContext();
+	Payload.ContextHandle.SetAbility(Context->OwnerAbility);
+
 	ASC->HandleGameplayEvent(EventData.TargetToTrigger, &Payload);
 }
 

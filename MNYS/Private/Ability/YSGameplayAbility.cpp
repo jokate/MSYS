@@ -555,8 +555,19 @@ const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& UYSGameplayAbility::GetPlaybac
 
 void UYSGameplayAbility::_ProcessEvent(FGameplayEventData Payload)
 {
-	if (EventActionMap.Contains(Payload.EventTag) == false )
+	if ( EventActionMap.Contains(Payload.EventTag) == false )
+	{
 		return;
+	}
+
+	// 같은 ASC 의 다른 어빌리티가 보낸 이벤트는 받지 않는다. 노티파이 · 피격처럼 보낸 어빌리티가 없는 이벤트는 그대로 받는다.
+	const UGameplayAbility* Sender = Payload.ContextHandle.GetAbilityInstance_NotReplicated();
+
+	if ( IsValid(Sender) && Sender != this && Sender->GetAbilitySystemComponentFromActorInfo() == GetAbilitySystemComponentFromActorInfo() )
+	{
+		return;
+	}
+
 	const TArray<UYSAbilityEventAction*>& EventActions = EventActionMap[Payload.EventTag].GetEventActions();
 
 	for ( UYSAbilityEventAction* Action : EventActions )
