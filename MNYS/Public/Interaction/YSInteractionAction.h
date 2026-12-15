@@ -48,3 +48,48 @@ public :
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "편성에 있을 때 프롬프트"))
 	FText RemovePrompt;
 };
+
+/** 보스를 깬 뒤 다음 스테이지로 간다. 선택 대기가 아니면 아무것도 하지 않는다. */
+USTRUCT(meta = (DisplayName = "런 계속"))
+struct MNYS_API FYSInteractionAction_ContinueRun : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
+};
+
+/** 보스를 깬 뒤 본부로 귀환해 영수증을 확정한다. 선택 대기가 아니면 아무것도 하지 않는다. */
+USTRUCT(meta = (DisplayName = "귀환"))
+struct MNYS_API FYSInteractionAction_ReturnFromRun : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
+};
+
+/** 본부에서 미정산 영수증을 재화로 바꾼다. */
+USTRUCT(meta = (DisplayName = "정산"))
+struct MNYS_API FYSInteractionAction_RequestSettlement : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+};
+
+/** 본부에서 재화로 해금 하나를 산다. */
+USTRUCT(meta = (DisplayName = "해금 구매"))
+struct MNYS_API FYSInteractionAction_PurchaseUnlock : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "해금 표 행"))
+	FName UnlockId;
+};

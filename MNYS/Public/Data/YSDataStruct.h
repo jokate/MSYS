@@ -218,6 +218,10 @@ struct FYSStageDefinition : public FTableRowBase
 	// 이 자리의 구역을 깨면 중보스 처치. -1 이면 중보스가 없다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "중보스 자리", ClampMin = "-1"))
 	int32 MidBossSlotIndex = INDEX_NONE;
+
+	// 이 스테이지 보스를 깨면 런 영수증에 더한다. 귀환하거나 런을 깨야 남는다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "귀환 재화", ClampMin = "0"))
+	int32 ReturnCurrency = 0;
 };
 
 /** 해금 표의 행. 행 이름이 해금 ID 다 — 캐릭터면 캐릭터 표의 행 이름. */
@@ -226,9 +230,6 @@ struct FYSUnlockDefinition : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Unlock", meta = (DisplayName = "조건"))
-	EYSUnlockCondition Condition = EYSUnlockCondition::StageCleared;
-
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Unlock", meta = (DisplayName = "스테이지 정의 표 행"))
-	FName StageRow;
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Unlock", meta = (DisplayName = "재화 가격", ClampMin = "0"))
+	int32 Price = 0;
 };

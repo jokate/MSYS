@@ -485,3 +485,20 @@ struct FYSTurnSourceRule
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "최대 시간 (초, 0=없음)", ClampMin = "0"))
 	float MaxDuration = 0.f;
 };
+
+/** 런 중 얻은 것. 귀환하거나 런을 깨면 미정산으로 보관하고, 정산을 요청하면 재화가 된다. 전멸하거나 출격에 실패하면 버린다. */
+USTRUCT()
+struct FYSRunReceipt
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 Currency = 0;
+
+	bool IsEmpty() const { return Currency == 0; }
+
+	void Append(const FYSRunReceipt& Other) { Currency += Other.Currency; }
+
+	// 영수증 항목이 늘면 항목을 재화로 바꾸는 규칙을 여기 한 곳에 둔다.
+	int32 ToCurrency() const { return Currency; }
+};

@@ -15,8 +15,9 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnStageCleared, FName /*StageRow*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnMidBossDefeated, FName /*StageRow*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnUnlocked, FName /*UnlockId*/);
 
-enum class EYSRunState : uint8;
-DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnRunEnded, EYSRunState /*Result*/);
+enum class EYSRunResult : uint8;
+struct FYSRunReceipt;
+DECLARE_MULTICAST_DELEGATE_TwoParams(FYSOnRunEnded, EYSRunResult /*Result*/, const FYSRunReceipt& /*Receipt*/);
 
 /** 전투 알림 허브. 컴포넌트 · 서브시스템끼리 서로를 찾아 부르지 않고 여기 델리게이트로만 알린다. */
 UCLASS()
@@ -51,6 +52,6 @@ public :
 	// 해금 ID 가 처음 열린 직후.
 	FYSOnUnlocked OnUnlocked;
 
-	// 런이 끝난 직후, 본부로 가기 전에 한 번. 결과는 런 클리어 · 전멸 · 출격 실패.
+	// 런이 끝난 직후, 본부로 가기 전에 한 번. 결과는 런 클리어 · 귀환 · 전멸 · 출격 실패. 영수증은 그 런에서 얻은 것.
 	FYSOnRunEnded OnRunEnded;
 };

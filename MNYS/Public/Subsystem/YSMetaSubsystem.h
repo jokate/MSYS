@@ -4,11 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "General/YSStruct.h"
 #include "YSMetaSubsystem.generated.h"
 
-enum class EYSUnlockCondition : uint8;
+enum class EYSRunResult : uint8;
 
-/** 런이 끝나도 남는 값. 허브의 스테이지 사건을 듣고 해금 표와 대조해 연다. */
+/** 런이 끝나도 남는 값. 귀환하거나 런을 깨면 영수증을 미정산으로 두고, 정산을 요청하면 재화로 바꾼다. 본부에서 재화로 해금을 산다. */
 UCLASS()
 class MNYS_API UYSMetaSubsystem : public UGameInstanceSubsystem
 {
@@ -21,21 +22,32 @@ public :
 	UFUNCTION(BlueprintPure, Category = "YS | Meta")
 	bool IsUnlocked(FName UnlockId) const { return Unlocked.Contains(UnlockId); }
 
-	/** 크루가 열렸으면 편성 인원 상한, 아니면 크루 전 상한. */
-	int32 GetSortieRosterLimit() const;
+	UFUNCTION(BlueprintPure, Category = "YS | Meta")
+	int32 GetCurrency() const { return Currency; }
+
+	/** 미정산 영수증을 재화로 바꾼다. 정산할 것이 없으면 false. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Meta")
+	bool RequestSettlement();
+
+	/** 해금 표 행의 가격만큼 재화를 내고 연다. 이미 열렸거나 행이 없거나 재화가 모자라면 false. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Meta")
+	bool TryPurchaseUnlock(FName UnlockId);
 
 private :
-	void HandleStageCleared(FName StageRow);
-	void HandleMidBossDefeated(FName StageRow);
-	void UnlockMatching(EYSUnlockCondition Condition, FName StageRow);
+	void HandleRunEnded(EYSRunResult Result, const FYSRunReceipt& Receipt);
 	void Unlock(FName UnlockId);
-
-	// 세이브 형식이 정해지면 여기서 쓴다. 지금은 게임 인스턴스 동안만 남는다.
-	void Save() const {}
+	void Load();
+	void Save() const;
 
 	UPROPERTY()
 	TSet<FName> Unlocked;
 
-	FDelegateHandle StageClearedHandle;
-	FDelegateHandle MidBossDefeatedHandle;
+	UPROPERTY()
+	int32 Currency = 0;
+
+	// 귀환이 여러 번 쌓여도 정산 전까지 하나로 더해 둔다.
+	UPROPERTY()
+	FYSRunReceipt PendingReceipt;
+
+	FDelegateHandle RunEndedHandle;
 };

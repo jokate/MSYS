@@ -4,14 +4,23 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "General/YSStruct.h"
 #include "YSRunSubsystem.generated.h"
 
 UENUM()
-enum class EYSRunState : uint8
+enum class EYSRunPhase : uint8
 {
 	None,
 	InProgress		UMETA(DisplayName = "진행"),
+	AwaitingChoice	UMETA(DisplayName = "귀환 · 계속 선택"),
+	Ended			UMETA(DisplayName = "끝"),
+};
+
+UENUM()
+enum class EYSRunResult : uint8
+{
 	Cleared			UMETA(DisplayName = "런 클리어"),
+	Returned		UMETA(DisplayName = "귀환"),
 	Wiped			UMETA(DisplayName = "전멸"),
 	SortieFailed	UMETA(DisplayName = "출격 실패"),
 };
@@ -37,6 +46,9 @@ struct FYSStagePlan
 
 	UPROPERTY()
 	int32 MidBossSlotIndex = INDEX_NONE;
+
+	UPROPERTY()
+	int32 ReturnCurrency = 0;
 };
 
 /** 구역 하나의 런 중 상태. 처치한 액터는 구역 레벨 안의 액터 이름으로 남긴다. */
@@ -71,17 +83,27 @@ public :
 	bool StartRun(const TArray<FName>& InRoster);
 
 	/** 런 끝은 여기 한 곳이다. 런 중일 때 한 번만 처리하고, 「런 끝」을 알린 뒤 본부로 간다. */
-	void EndRun(EYSRunState Result);
+	void EndRun(EYSRunResult Result);
+
+	/** 보스를 깬 뒤 선택을 기다릴 때만 다음 스테이지로 간다. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Run")
+	bool ContinueRun();
+
+	/** 보스를 깬 뒤 선택을 기다릴 때만 영수증을 남기고 런을 끝낸다. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Run")
+	bool ReturnFromRun();
 
 	/** 런 배치를 비우고 본부 맵을 연다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	void ReturnToHQ();
 
-	EYSRunState GetRunState() const { return RunState; }
+	EYSRunPhase GetRunPhase() const { return RunPhase; }
+
+	bool IsAwaitingChoice() const { return RunPhase == EYSRunPhase::AwaitingChoice; }
 
 	const TArray<FName>& GetRoster() const { return Roster; }
 
-	/** 런 중이고 World 가 지금 스테이지 맵이면 true. */
+	/** 런 중이거나 선택 대기이고 World 가 지금 스테이지 맵이면 true. */
 	bool IsCurrentStage(const UWorld* World) const;
 
 	/** 다음 스테이지로 간다. 지난 스테이지의 구역 상태는 버린다. 마지막 스테이지였으면 false. */
@@ -109,6 +131,8 @@ public :
 	float GetRiftAlertDamageScale() const;
 
 private :
+	bool IsRunActive() const { return RunPhase == EYSRunPhase::InProgress || RunPhase == EYSRunPhase::AwaitingChoice; }
+
 	void OpenCurrentStage() const;
 
 	void HandleZoneCleared(int32 SlotIndex);
@@ -117,7 +141,7 @@ private :
 	void ResetRunData();
 
 	UPROPERTY()
-	EYSRunState RunState = EYSRunState::None;
+	EYSRunPhase RunPhase = EYSRunPhase::None;
 
 	FTimerHandle ReturnToHQTimer;
 	FDelegateHandle ZoneClearedHandle;
@@ -135,6 +159,9 @@ private :
 
 	UPROPERTY()
 	TMap<int32, FYSZoneState> ZoneStates;
+
+	UPROPERTY()
+	FYSRunReceipt Receipt;
 
 	// 자각. 적 감지 Awareness 와 겹치지 않게 이름을 따로 둔다.
 	UPROPERTY()

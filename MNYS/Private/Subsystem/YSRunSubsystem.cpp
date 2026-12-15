@@ -41,7 +41,7 @@ void UYSRunSubsystem::Deinitialize()
 
 bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 {
-	if ( RunState == EYSRunState::InProgress )
+	if ( IsRunActive() )
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[Run] 이미 런 중이라 다시 출격하지 않았다."));
 		return false;
@@ -67,6 +67,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 
 	StagePlans.Reset();
 	ZoneStates.Reset();
+	Receipt = FYSRunReceipt();
 
 	for ( const FName& Row : Rows )
 	{
@@ -87,6 +88,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 		Plan.StageMap = Definition->StageMap;
 		Plan.BossSlotIndex = Definition->BossSlotIndex;
 		Plan.MidBossSlotIndex = Definition->MidBossSlotIndex;
+		Plan.ReturnCurrency = Definition->ReturnCurrency;
 
 		UE_CLOG(Definition->Slots.IsValidIndex(Definition->BossSlotIndex) == false, LogTemp, Warning,
 			TEXT("[Run] 스테이지 %s 의 보스방 자리 %d 가 자리 목록에 없어 이 스테이지는 클리어되지 않는다."), *Row.ToString(), Definition->BossSlotIndex);
@@ -107,7 +109,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 
 	Roster = InRoster;
 	CurrentStageIndex = 0;
-	RunState = EYSRunState::InProgress;
+	RunPhase = EYSRunPhase::InProgress;
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 시작 — 편성 %s · 스테이지 %d개 · 첫 스테이지 %s"),
 		*FString::JoinBy(Roster, TEXT(", "), [](const FName& Row) { return Row.ToString(); }), StagePlans.Num(), *StagePlans[0].StageRow.ToString());
 	OpenCurrentStage();
@@ -116,7 +118,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 
 bool UYSRunSubsystem::AdvanceStage()
 {
-	if ( RunState != EYSRunState::InProgress || StagePlans.IsValidIndex(CurrentStageIndex + 1) == false )
+	if ( RunPhase != EYSRunPhase::InProgress || StagePlans.IsValidIndex(CurrentStageIndex + 1) == false )
 	{
 		return false;
 	}
@@ -128,19 +130,19 @@ bool UYSRunSubsystem::AdvanceStage()
 	return true;
 }
 
-void UYSRunSubsystem::EndRun(EYSRunState Result)
+void UYSRunSubsystem::EndRun(EYSRunResult Result)
 {
-	if ( RunState != EYSRunState::InProgress || ensure(Result != EYSRunState::None && Result != EYSRunState::InProgress) == false )
+	if ( IsRunActive() == false )
 	{
 		return;
 	}
 
-	RunState = Result;
+	RunPhase = EYSRunPhase::Ended;
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 끝 — %s · 스테이지 %d/%d"), *UEnum::GetDisplayValueAsText(Result).ToString(), CurrentStageIndex + 1, StagePlans.Num());
 
 	if ( UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>() )
 	{
-		CombatEvents->OnRunEnded.Broadcast(Result);
+		CombatEvents->OnRunEnded.Broadcast(Result, Receipt);
 	}
 
 	// 결산 영수증이 생기면 이 대기 대신 영수증의 본부 귀환 버튼이 ReturnToHQ 를 부른다.
@@ -158,7 +160,7 @@ void UYSRunSubsystem::EndRun(EYSRunState Result)
 
 void UYSRunSubsystem::ReturnToHQ()
 {
-	if ( RunState == EYSRunState::InProgress )
+	if ( IsRunActive() )
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[Run] 런 중이라 본부로 가지 않았다."));
 		return;
@@ -180,7 +182,7 @@ void UYSRunSubsystem::ReturnToHQ()
 
 void UYSRunSubsystem::HandleZoneCleared(int32 SlotIndex)
 {
-	if ( RunState != EYSRunState::InProgress || StagePlans.IsValidIndex(CurrentStageIndex) == false )
+	if ( RunPhase != EYSRunPhase::InProgress || StagePlans.IsValidIndex(CurrentStageIndex) == false )
 	{
 		return;
 	}
@@ -204,22 +206,53 @@ void UYSRunSubsystem::HandleZoneCleared(int32 SlotIndex)
 	}
 }
 
+bool UYSRunSubsystem::ContinueRun()
+{
+	if ( RunPhase != EYSRunPhase::AwaitingChoice )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 보스를 깬 뒤가 아니라 다음 스테이지로 가지 않았다."));
+		return false;
+	}
+
+	RunPhase = EYSRunPhase::InProgress;
+	return AdvanceStage();
+}
+
+bool UYSRunSubsystem::ReturnFromRun()
+{
+	if ( RunPhase != EYSRunPhase::AwaitingChoice )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 보스를 깬 뒤가 아니라 귀환하지 않았다."));
+		return false;
+	}
+
+	EndRun(EYSRunResult::Returned);
+	return true;
+}
+
 void UYSRunSubsystem::HandleStageCleared(FName StageRow)
 {
-	if ( RunState != EYSRunState::InProgress )
+	if ( RunPhase != EYSRunPhase::InProgress || StagePlans.IsValidIndex(CurrentStageIndex) == false )
 	{
 		return;
 	}
 
-	if ( AdvanceStage() == false )
+	Receipt.Currency += StagePlans[CurrentStageIndex].ReturnCurrency;
+
+	// 마지막 스테이지는 계속할 곳이 없어 선택 없이 런 클리어로 확정한다.
+	if ( StagePlans.IsValidIndex(CurrentStageIndex + 1) == false )
 	{
-		EndRun(EYSRunState::Cleared);
+		EndRun(EYSRunResult::Cleared);
+		return;
 	}
+
+	RunPhase = EYSRunPhase::AwaitingChoice;
+	UE_LOG(LogTemp, Log, TEXT("[Run] 스테이지 %s 클리어 — 귀환 · 계속 선택 대기. 영수증 재화 %d"), *StageRow.ToString(), Receipt.Currency);
 }
 
 void UYSRunSubsystem::HandleSquadWiped()
 {
-	EndRun(EYSRunState::Wiped);
+	EndRun(EYSRunResult::Wiped);
 }
 
 void UYSRunSubsystem::ResetRunData()
@@ -229,11 +262,12 @@ void UYSRunSubsystem::ResetRunData()
 	ZoneStates.Reset();
 	CurrentStageIndex = INDEX_NONE;
 	RiftAlert = 0;
+	Receipt = FYSRunReceipt();
 }
 
 bool UYSRunSubsystem::IsCurrentStage(const UWorld* World) const
 {
-	if ( RunState != EYSRunState::InProgress || World == nullptr || StagePlans.IsValidIndex(CurrentStageIndex) == false )
+	if ( IsRunActive() == false || World == nullptr || StagePlans.IsValidIndex(CurrentStageIndex) == false )
 	{
 		return false;
 	}
@@ -347,5 +381,53 @@ namespace YSRunTest
 		TEXT("YS.Run.RiftAlert"),
 		TEXT("시험용으로 자각을 바꾼다. 그 뒤에 스폰한 종 행 몬스터부터 배율이 걸린다. 예: YS.Run.RiftAlert 5"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SetRiftAlert));
+
+	void ContinueRun(UWorld* InWorld)
+	{
+		UWorld* World = FindGameWorld(InWorld);
+
+		if (IsValid(World) == false || IsValid(World->GetGameInstance()) == false)
+		{
+			return;
+		}
+
+		UYSRunSubsystem* Run = World->GetGameInstance()->GetSubsystem<UYSRunSubsystem>();
+
+		if (IsValid(Run) == false)
+		{
+			return;
+		}
+
+		Run->ContinueRun();
+	}
+
+	void ReturnFromRun(UWorld* InWorld)
+	{
+		UWorld* World = FindGameWorld(InWorld);
+
+		if (IsValid(World) == false || IsValid(World->GetGameInstance()) == false)
+		{
+			return;
+		}
+
+		UYSRunSubsystem* Run = World->GetGameInstance()->GetSubsystem<UYSRunSubsystem>();
+
+		if (IsValid(Run) == false)
+		{
+			return;
+		}
+
+		Run->ReturnFromRun();
+	}
+
+	FAutoConsoleCommandWithWorld ContinueCommand(
+		TEXT("YS.Run.Continue"),
+		TEXT("시험용. 보스를 깬 뒤 선택 대기면 다음 스테이지로 간다."),
+		FConsoleCommandWithWorldDelegate::CreateStatic(&ContinueRun));
+
+	FAutoConsoleCommandWithWorld ReturnCommand(
+		TEXT("YS.Run.Return"),
+		TEXT("시험용. 보스를 깬 뒤 선택 대기면 귀환해 영수증을 미정산으로 남긴다."),
+		FConsoleCommandWithWorldDelegate::CreateStatic(&ReturnFromRun));
 }
 #endif

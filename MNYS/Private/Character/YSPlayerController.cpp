@@ -148,7 +148,7 @@ void AYSPlayerController::ToggleSortieRosterMember(FName CharacterRow)
 		return;
 	}
 
-	if ( SortieRoster.Num() >= Meta->GetSortieRosterLimit() )
+	if ( SortieRoster.Num() >= Settings->MaxSortieRosterSize )
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[Roster] 편성이 %d명으로 꽉 차 %s 을 넣지 않았다."), SortieRoster.Num(), *CharacterRow.ToString());
 		return;

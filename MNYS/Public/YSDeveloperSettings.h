@@ -82,10 +82,6 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "편성 인원 상한", ClampMin = "1"))
 	int32 MaxSortieRosterSize = 3;
 
-	// 크루 해금 ID 가 열리기 전에는 위 상한 대신 이 값.
-	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "크루 전 편성 인원 상한", ClampMin = "1"))
-	int32 PreCrewSortieRosterSize = 1;
-
 	/** 행 구조가 FYSUnlockDefinition 이 아니면 nullptr. */
 	const UDataTable* GetUnlockTable() const;
 
@@ -96,8 +92,8 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Unlock", meta = (DisplayName = "처음부터 열린 해금"))
 	TArray<FName> StartingUnlocks;
 
-	UPROPERTY(EditAnywhere, Config, Category = "YS | Unlock", meta = (DisplayName = "크루 해금 ID"))
-	FName CrewUnlockId = TEXT("Crew");
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Unlock", meta = (DisplayName = "메타 저장 슬롯 이름"))
+	FString MetaSaveSlotName = TEXT("MetaSaveSlot");
 
 	// 비어 있으면 런이 끝나도 그 맵에 머문다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "본부 맵"))

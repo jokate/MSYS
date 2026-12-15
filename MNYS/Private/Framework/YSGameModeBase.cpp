@@ -176,7 +176,7 @@ void AYSGameModeBase::SpawnRunSquad()
 	if ( Table == nullptr )
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[Run] 캐릭터 표가 없거나 행 구조가 FYSCharacterInfo 가 아니라 스쿼드를 채우지 못했다."));
-		Run->EndRun(EYSRunState::SortieFailed);
+		Run->EndRun(EYSRunResult::SortieFailed);
 		return;
 	}
 
@@ -203,7 +203,7 @@ void AYSGameModeBase::SpawnRunSquad()
 	if ( Squad->GetSlotCount() == 0 )
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[Run] 띄운 대원이 없어 출격 실패로 런을 끝낸다."));
-		Run->EndRun(EYSRunState::SortieFailed);
+		Run->EndRun(EYSRunResult::SortieFailed);
 	}
 }
 
