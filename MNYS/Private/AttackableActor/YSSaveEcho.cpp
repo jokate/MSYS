@@ -93,10 +93,6 @@ void AYSSaveEcho::MirrorAppearance(const ACharacter* InMaster)
 	UCapsuleComponent* EchoCapsule = GetCapsuleComponent();
 	EchoCapsule->SetCapsuleHalfHeight(MasterCapsule->GetUnscaledCapsuleHalfHeight());
 	EchoCapsule->SetCapsuleRadius(MasterCapsule->GetUnscaledCapsuleRadius());
-	
-	FVector ActorLocation = GetActorLocation();
-	ActorLocation.Z += EchoCapsule->GetUnscaledCapsuleHalfHeight();
-	SetActorLocation(ActorLocation);
 }
 
 bool AYSSaveEcho::OnSpawnInitialize(AActor* InOwnerActor, AActor* InInstigator, const TSharedPtr<FYSAbilityHitContext>& HitContext)
