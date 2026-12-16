@@ -210,6 +210,8 @@ void UYSGameplayAbility::OnPlaybackEntering(UYSAbilityPlaybackBase& Node)
 	if ( IsValid(ASC) && Node.OwnedTags.IsEmpty() == false )
 	{
 		ASC->AddLooseGameplayTags(Node.OwnedTags);
+		NodeTagASC = ASC;
+		HeldNodeTags.Append(Node.OwnedTags.GetGameplayTagArray());
 	}
 
 	// 조준하다 취소해도 쿨다운이 돌지 않게, 시전이 확정되는 노드까지 커밋을 미룰 수 있다.
@@ -235,14 +237,35 @@ void UYSGameplayAbility::OnPlaybackEntered(UYSAbilityPlaybackBase& Node)
 
 void UYSGameplayAbility::OnPlaybackExited(UYSAbilityPlaybackBase& Node)
 {
-	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+	UAbilitySystemComponent* ASC = NodeTagASC.Get();
 
 	if ( IsValid(ASC) == false || Node.OwnedTags.IsEmpty() )
 	{
 		return;
 	}
 
-	ASC->RemoveLooseGameplayTags(Node.OwnedTags);
+	for ( const FGameplayTag& Tag : Node.OwnedTags )
+	{
+		if ( HeldNodeTags.RemoveSingle(Tag) > 0 )
+		{
+			ASC->RemoveLooseGameplayTag(Tag);
+		}
+	}
+}
+
+void UYSGameplayAbility::ReleaseHeldNodeTags()
+{
+	UAbilitySystemComponent* ASC = NodeTagASC.Get();
+
+	if ( IsValid(ASC) )
+	{
+		for ( const FGameplayTag& Tag : HeldNodeTags )
+		{
+			ASC->RemoveLooseGameplayTag(Tag);
+		}
+	}
+
+	HeldNodeTags.Reset();
 }
 
 bool UYSGameplayAbility::CheckCooldown(const FGameplayAbilitySpecHandle Handle,
@@ -413,6 +436,7 @@ void UYSGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, con
 	}
 
 	PlaybackMachine.Stop();
+	ReleaseHeldNodeTags();
 	
 	if ( bBlockMovementDuringAbility )
 	{

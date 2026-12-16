@@ -326,6 +326,12 @@ protected :
 	// 이번 활성에 일이 있는 노드가 하나라도 켜졌는가. 활성 직후 체인이 일 없이 끝났는지 가른다.
 	bool bPlaybackDidWork = false;
 
+	// 실행마다 인스턴스인 어빌리티는 끝날 때 노드 퇴장이 오지 않는다. 붙인 노드 태그를 따로 들고 있다가 끝날 때 뗀다.
+	TWeakObjectPtr<UAbilitySystemComponent> NodeTagASC;
+	TArray<FGameplayTag> HeldNodeTags;
+
+	void ReleaseHeldNodeTags();
+
 	UPROPERTY()
 	UYSAT_Trace* TraceTask = nullptr;
 	
