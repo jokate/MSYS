@@ -13,6 +13,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "General/YSDefine.h"
 #include "Subsystem/YSRunSubsystem.h"
+#include "YSDeveloperSettings.h"
 
 AYSMonster::AYSMonster(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
@@ -54,7 +55,7 @@ void AYSMonster::PostInitializeComponents()
 		GroggyProfile = Species->GroggyProfile;
 	}
 
-	if ( StaggerGrade == EYSStaggerGrade::Immovable )
+	if ( GetDefault<UYSDeveloperSettings>()->GetStaggerRule(StaggerGrade).bHasGroggy )
 	{
 		AbilitySystemComponent->AddSet<UYSGroggyAttributeSet>();
 

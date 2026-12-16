@@ -177,6 +177,12 @@ public :
 	// 스위치 창이 열린 순간(타겟 바꿈)의 임팩트 등급. 트리거가 표에 없으면 None.
 	EYSImpactGrade GetSwitchWindowImpact(EYSSwitchTrigger Trigger) const;
 
+	// 표에 없는 등급은 코드 기본값.
+	const FYSStaggerRule& GetStaggerRule(EYSStaggerGrade Grade) const;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "경직 등급 규칙 (등급별)"))
+	TMap<EYSStaggerGrade, FYSStaggerRule> StaggerRules;
+
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "타겟 높이 · 방향 구간 경계"))
 	FYSTargetBandRules TargetBandRules;
 

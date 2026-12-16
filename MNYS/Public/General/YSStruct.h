@@ -391,6 +391,50 @@ struct FYSImpactProfile
 	float ZoomInterpOutSpeed = 5.f;
 };
 
+/** 경직 등급 하나가 받는 피격 규칙. 몬스터가 어느 등급인지는 종 행의 경직 등급 칸이 정한다. */
+USTRUCT(BlueprintType)
+struct FYSStaggerRule
+{
+	GENERATED_BODY()
+
+	// 비우면 모든 판정에 피격 리액션을 보낸다. 고르면 그 속성이 하나라도 있는 판정에만 보낸다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Stagger", meta = (DisplayName = "경직에 필요한 판정 속성", Bitmask, BitmaskEnum = "/Script/MNYS.EYSHitTrait"))
+	int32 RequiredHitTraits = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Stagger", meta = (DisplayName = "리액션 바꾸기 (받은 태그 → 쓸 태그)"))
+	TMap<FGameplayTag, FGameplayTag> ReactionRemap;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Stagger", meta = (DisplayName = "띄우기를 받는다"))
+	bool bLaunchable = true;
+
+	// 띄우는 판정을 받았는데 띄울 수 없을 때 쓴다. 비우면 판정의 리액션을 바꾸기 표대로 쓴다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Stagger", meta = (DisplayName = "띄우기 대신 쓸 리액션", EditCondition = "!bLaunchable", EditConditionHides))
+	FGameplayTag NonLaunchReaction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Stagger", meta = (DisplayName = "약화 피해 행을 쓴다"))
+	bool bUseLightGradeDamageRow = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Stagger", meta = (DisplayName = "그로기 게이지"))
+	bool bHasGroggy = false;
+
+	bool AdmitsReaction(EYSHitTrait HitTraits) const
+	{
+		const EYSHitTrait Required = static_cast<EYSHitTrait>(RequiredHitTraits);
+		return Required == EYSHitTrait::None || EnumHasAnyFlags(HitTraits, Required);
+	}
+
+	FGameplayTag ResolveReaction(const FGameplayTag& HitTag, bool bLaunch) const
+	{
+		if ( bLaunch && bLaunchable == false && NonLaunchReaction.IsValid() )
+		{
+			return NonLaunchReaction;
+		}
+
+		const FGameplayTag* Remapped = ReactionRemap.Find(HitTag);
+		return Remapped != nullptr ? *Remapped : HitTag;
+	}
+};
+
 USTRUCT(BlueprintType)
 struct FYSTargetingActorCollections
 {

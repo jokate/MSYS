@@ -15,6 +15,7 @@
 #include "Combat/YSSwitchWindowCloseCondition.h"
 #include "Data/YSCombatProfile.h"
 #include "Data/YSDataStruct.h"
+#include "General/YSGameplayTag.h"
 #include "General/YSGeneratedGameplayTags.h"
 #include "General/YSInputGameplayTags.h"
 
@@ -42,6 +43,36 @@ namespace
 				Profile.TimeDuration = HitStop.Value;
 				Result.Add(HitStop.Key, Profile);
 			}
+
+			return Result;
+		}();
+		return Defaults;
+	}
+
+	// 기획 02 §5.1 의 세 등급. 정예는 약경직만 받는다 — 강경직은 다운으로 이어져서 띄우기 · 넉다운과 함께 막는다.
+	const TMap<EYSStaggerGrade, FYSStaggerRule>& GetCodeDefaultStaggerRules()
+	{
+		static const TMap<EYSStaggerGrade, FYSStaggerRule> Defaults = []()
+		{
+			TMap<EYSStaggerGrade, FYSStaggerRule> Result;
+			Result.Add(EYSStaggerGrade::Soft, FYSStaggerRule());
+
+			FYSStaggerRule& Firm = Result.Add(EYSStaggerGrade::Firm);
+			Firm.RequiredHitTraits = static_cast<int32>(EYSHitTrait::Heavy);
+			Firm.bLaunchable = false;
+			Firm.NonLaunchReaction = YSTags::Hit_Normal;
+			Firm.ReactionRemap.Add(YSTags::Hit_Big, YSTags::Hit_Normal);
+
+			const FGameplayTag Knockdown = FGameplayTag::RequestGameplayTag(TEXT("Reaction.Knockdown"), false);
+			if ( Knockdown.IsValid() )
+			{
+				Firm.ReactionRemap.Add(Knockdown, YSTags::Hit_Normal);
+			}
+
+			FYSStaggerRule& Immovable = Result.Add(EYSStaggerGrade::Immovable);
+			Immovable.bLaunchable = false;
+			Immovable.bUseLightGradeDamageRow = false;
+			Immovable.bHasGroggy = true;
 
 			return Result;
 		}();
@@ -101,6 +132,7 @@ UYSDeveloperSettings::UYSDeveloperSettings()
 	GroggyBreakEffect = UYSGE_GroggyBreak::StaticClass();
 
 	ImpactProfiles = GetCodeDefaultImpactProfiles();
+	StaggerRules = GetCodeDefaultStaggerRules();
 
 	StartingUnlocks.Add(TEXT("ParkByeongJang"));
 }
@@ -317,6 +349,22 @@ EYSImpactGrade UYSDeveloperSettings::GetSwitchWindowImpact(EYSSwitchTrigger Trig
 {
 	const EYSImpactGrade* Found = SwitchWindowImpact.Find(Trigger);
 	return Found ? *Found : EYSImpactGrade::None;
+}
+
+const FYSStaggerRule& UYSDeveloperSettings::GetStaggerRule(EYSStaggerGrade Grade) const
+{
+	if ( const FYSStaggerRule* Found = StaggerRules.Find(Grade) )
+	{
+		return *Found;
+	}
+
+	if ( const FYSStaggerRule* Default = GetCodeDefaultStaggerRules().Find(Grade) )
+	{
+		return *Default;
+	}
+
+	static const FYSStaggerRule Fallback;
+	return Fallback;
 }
 
 FName UYSDeveloperSettings::FindSwitchEntryFormName(const FGameplayTag& InputTag) const

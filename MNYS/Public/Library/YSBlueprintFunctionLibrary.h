@@ -12,6 +12,7 @@ struct FYSDamageEffectContext;
 struct FYSDamageInfo;
 struct FYSAbilityHitContext;
 struct FYSSpawnActorConfig;
+struct FYSStaggerRule;
 struct FYSTransformPolicyContext;
 class UYSGameplayAbility;
 class UAbilitySystemComponent;
@@ -32,14 +33,19 @@ public :
 	static bool AdmitHit(AActor* Instigator, AActor* Target, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr, EYSHitTrait HitTraits = EYSHitTrait::None);
 
 	/** @param EffectScale  HP 피해(고정 피해 제외)와 그로기 피해에 곱한다 (스위치 남용 감쇠 등). 무적 대상에게는 아무것도 보내지 않는다.
-	 *  @param bHeavyAttack  false 면 정예(경직 등급 1)에게 피격 모션(HitTag)을 보내지 않는다. BP 호출은 기본값으로 지금처럼 모두 경직시킨다. */
+	 *  @param bHeavyAttack  강공격 판정으로 보낸다. BP 호출은 기본값으로 지금처럼 모두 경직시킨다. */
 	UFUNCTION(BlueprintCallable)
 	static void SendHitEventToTarget(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale = 1.f, bool bHeavyAttack = true);
 
-	/** 정예 · 보스(경직 등급 1 · 2)는 띄우거나 눕히지 않는다. */
+	/** 피격 리액션은 대상 경직 등급의 규칙이 판정 속성으로 거른다. */
+	static void SendHitEventWithTraits(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale, EYSHitTrait HitTraits);
+
+	/** 몬스터가 아니면 규칙이 없는 기본값(모든 판정에 경직, 띄우기 받음). */
+	static const FYSStaggerRule& GetStaggerRule(const AActor* Target);
+
 	static bool CanBeLaunched(const AActor* Target);
 
-	/** 이 대상에게 실제로 쓸 피해 행. 등급 0 · 1 몬스터이고 행에 대체 행이 있으면 그 행, 아니면 그대로. */
+	/** 이 대상에게 실제로 쓸 피해 행. 몬스터이고 등급 규칙이 약화 피해 행을 쓰며 행에 대체 행이 있으면 그 행, 아니면 그대로. */
 	static FName ResolveDamageRow(const AActor* Target, const FName& DamageRow);
 	
 	static void SpawnEffects(UObject* WorldContextObject, const FName& DamageRow, const FVector& Location, const FRotator& Rotation);
