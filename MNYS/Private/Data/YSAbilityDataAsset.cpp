@@ -65,6 +65,26 @@ namespace
 	}
 }
 
+UAnimMontage* UYSTaggedMontageAsset::ReplaceMontage(AActor* InActor, UAnimMontage* InMontage)
+{
+	const UYSTaggedMontageAsset* MontageAsset = GetMontageAsset(InActor);
+
+	if ( IsValid(MontageAsset) == false || IsValid(InMontage) == false )
+	{
+		return InMontage;
+	}
+
+	const TSoftObjectPtr<UAnimMontage>* Replacement = MontageAsset->MontageReplacements.Find(TSoftObjectPtr<UAnimMontage>(InMontage));
+
+	if ( Replacement == nullptr || Replacement->IsNull() )
+	{
+		return InMontage;
+	}
+
+	UAnimMontage* Loaded = Replacement->LoadSynchronous();
+	return IsValid(Loaded) ? Loaded : InMontage;
+}
+
 TSoftObjectPtr<UAnimMontage> UYSTaggedMontageAsset::SelectBest(const FGameplayTagContainer& Query) const
 {
 	const FYSTaggedMontageEntry* Best = nullptr;

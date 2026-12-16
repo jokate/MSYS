@@ -103,8 +103,13 @@ class MNYS_API UYSTaggedMontageAsset : public UDataAsset
 public : 
 	static UYSTaggedMontageAsset* GetMontageAsset(AActor* InActor);
 	TSoftObjectPtr<UAnimMontage> SelectBest(const FGameplayTagContainer& Query) const;
+	static UAnimMontage* ReplaceMontage(AActor* InActor, UAnimMontage* InMontage);
 	
 public : 
 	UPROPERTY(EditAnywhere, Category = "YS | Montage", meta = (DisplayName = "태그별 몽타주"))
 	TArray<FYSTaggedMontageEntry> MontageEntries;
+
+	// 플레이백 그래프는 캐릭터끼리 같이 쓴다. 같은 노드에서 이 캐릭터만 다른 몽타주를 틀 때 원래 몽타주를 키로 바꿔 낀다.
+	UPROPERTY(EditAnywhere, Category = "YS | Montage", meta = (DisplayName = "몽타주 교체"))
+	TMap<TSoftObjectPtr<UAnimMontage>, TSoftObjectPtr<UAnimMontage>> MontageReplacements;
 };

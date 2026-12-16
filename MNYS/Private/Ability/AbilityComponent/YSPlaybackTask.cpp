@@ -15,6 +15,7 @@
 #include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
 #include "Character/Components/YSCombatTargetComponent.h"
+#include "Data/YSAbilityDataAsset.h"
 #include "Combat/YSSwitchEntryForm.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -144,6 +145,7 @@ void UYSPlaybackTask_PlayMontage::OnStart()
 	UYSGameplayAbility* Ability = GetOwningAbility();
 
 	UAnimMontage* Montage = ( Selector != nullptr && IsValid(Ability) ) ? Selector->SelectMontage(Ability) : nullptr;
+	Montage = UYSTaggedMontageAsset::ReplaceMontage(IsValid(Ability) ? Ability->GetOwningActorFromActorInfo() : nullptr, Montage);
 	bool bPlaying = false;
 
 	if ( IsValid(Montage) )
