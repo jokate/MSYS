@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "General/YSEnum.h"
 #include "General/YSStruct.h"
 #include "Ability/AbilityComponent/YSPlaybackCondition.h"
 #include "Ability/AbilityComponent/YSPlaybackTask.h"
@@ -100,9 +101,11 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "콤보 막타"))
 	bool bComboFinisher = false;
 
-	// 정예(경직 등급 1)는 이 노드가 낸 판정에만 경직한다. 판정이 시작될 때의 노드로 정한다.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "강공격"))
-	bool bHeavyAttack = false;
+	// 강공격: 정예(경직 등급 1)는 이 판정에만 경직한다. 저스트 불가: 회피 창이 피해만 막고 저스트 보상은 주지 않으며, 예고가 적색으로 빛난다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "판정 속성", Bitmask, BitmaskEnum = "/Script/MNYS.EYSHitTrait"))
+	int32 HitTraits = 0;
+
+	EYSHitTrait GetHitTraits() const { return static_cast<EYSHitTrait>(HitTraits); }
 
 	// 노드에 들어갈 때 주인에게 붙이고 나올 때 뗀다. 어빌리티가 끝나거나 취소돼도 뗀다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "노드 동안 붙는 태그"))

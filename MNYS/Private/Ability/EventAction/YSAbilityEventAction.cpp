@@ -93,11 +93,11 @@ bool UYSAbilityEventAction_HitContextTarget::Execute_Implementation(UYSGameplayA
 	const FHitResult HitResult(Target, Cast<UPrimitiveComponent>(Target->GetRootComponent()), HitLocation, -HitDirection);
 
 	const TSharedPtr<FYSAbilityHitContext>& OwningHitContext = OwningAbility->GetHitContext();
-	const bool bHeavyAttack = OwningHitContext.IsValid() && OwningHitContext->IsHeavyAttack();
+	const EYSHitTrait HitTraits = OwningHitContext.IsValid() ? OwningHitContext->GetHitTraits() : EYSHitTrait::None;
 
 	// 걸러지면 히트 컨텍스트 기록 · OnHit 도 건너뛴다.
 	if ( UYSBlueprintFunctionLibrary::ApplyHitToTarget(Instigator, DamageInstigator, Target, Payload->DamageRow,
-		OwningAbility->GetEffectScale(), HitResult, HitDirection.ToOrientationRotator(), nullptr, bHeavyAttack) == false )
+		OwningAbility->GetEffectScale(), HitResult, HitDirection.ToOrientationRotator(), nullptr, HitTraits) == false )
 		return false;
 
 	TArray<AActor*> HitActors;

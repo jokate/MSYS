@@ -8,7 +8,7 @@
 
 class UMaterialInterface;
 
-/** 구간 동안 무기 메시를 빛낸다. 판정 구간은 이 구간이 끝난 자리부터 둔다. 최소 길이와 발광 머티리얼은 YS Developer Settings. */
+/** 구간 동안 무기 메시를 빛낸다. 판정 구간은 이 구간이 끝난 자리부터 둔다. 노드의 판정 속성이 저스트 불가면 적색 머티리얼 · 사운드를 쓴다. 최소 길이와 머티리얼 · 사운드는 YS Developer Settings. 시작 · 끝은 전투 알림 허브로 알린다. */
 UCLASS(meta = (DisplayName = "공격 예고"))
 class MNYS_API UYSAnimNotifyState_AttackTelegraph : public UAnimNotifyState
 {

@@ -95,7 +95,7 @@ float UYSBlueprintFunctionLibrary::GetFinalDamage(const UYSCharacterAttributeSet
 	return ScaledDamage * EffectScale + DamageInfo->AdditiveTrueDamage;
 }
 
-bool UYSBlueprintFunctionLibrary::AdmitHit(AActor* Instigator, AActor* Target, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted)
+bool UYSBlueprintFunctionLibrary::AdmitHit(AActor* Instigator, AActor* Target, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, EYSHitTrait HitTraits)
 {
 	if ( IsValid(Instigator) == false || IsValid(Target) == false )
 		return false;
@@ -119,6 +119,12 @@ bool UYSBlueprintFunctionLibrary::AdmitHit(AActor* Instigator, AActor* Target, T
 	// 저스트 회피 창: 피해 대신 버프를 부여한다. 이 시점의 버프가 이펙트 출력을 담당한다.
 	if ( TargetASC->HasMatchingGameplayTag(YSTags::JustAvoid_Window) )
 	{
+		// 회피 무적으로 피하는 것은 같고 보상만 없다.
+		if ( EnumHasAnyFlags(HitTraits, EYSHitTrait::Unjustable) )
+		{
+			return false;
+		}
+
 		// 이 창에서 이미 줬으면 다시 걸지 않는다 (Add 가 이미 있었다고 알려 준다).
 		bool bAlreadyGranted = false;
 		if ( JustAvoidGranted != nullptr )
@@ -546,14 +552,14 @@ AActor* UYSBlueprintFunctionLibrary::ResolveDamageInstigator(AActor* Actor)
 
 bool UYSBlueprintFunctionLibrary::ApplyHitToTarget(AActor* Source, AActor* DamageInstigator, AActor* Target,
 	const FName& DamageRow, float EffectScale, const FHitResult& HitResult, const FRotator& EffectRotation,
-	TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, bool bHeavyAttack)
+	TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, EYSHitTrait HitTraits)
 {
-	if ( AdmitHit(DamageInstigator, Target, JustAvoidGranted) == false )
+	if ( AdmitHit(DamageInstigator, Target, JustAvoidGranted, HitTraits) == false )
 		return false;
 
 	const FName ResolvedRow = ResolveDamageRow(Target, DamageRow);
 
-	SendHitEventToTarget(DamageInstigator, Target, ResolvedRow, EffectScale, bHeavyAttack);
+	SendHitEventToTarget(DamageInstigator, Target, ResolvedRow, EffectScale, EnumHasAnyFlags(HitTraits, EYSHitTrait::Heavy));
 	SpawnEffects(DamageInstigator, ResolvedRow, HitResult.ImpactPoint, EffectRotation);
 	ApplyHitEffects(Source, DamageInstigator, Target, ResolvedRow, HitResult);
 

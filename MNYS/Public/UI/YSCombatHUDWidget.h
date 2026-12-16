@@ -11,6 +11,7 @@ class UYSHUDWindowRowWidget;
 class UYSGroggyGaugeWidget;
 class UYSSwitchAttackToastWidget;
 class UYSNearbyRadarWidget;
+class UYSAttackDirectionIndicatorWidget;
 class UYSSkillSlotWidget;
 class UTextBlock;
 
@@ -26,6 +27,7 @@ public :
 	UYSGroggyGaugeWidget* GetGroggyGauge() const { return GroggyGauge; }
 	UYSSwitchAttackToastWidget* GetSwitchAttackToast() const { return SwitchAttackToast; }
 	UYSNearbyRadarWidget* GetNearbyRadar() const { return NearbyRadar; }
+	UYSAttackDirectionIndicatorWidget* GetAttackDirectionIndicator() const { return AttackDirectionIndicator; }
 
 	/** HUD 에 놓인 스킬 칸 전부. */
 	TArray<UYSSkillSlotWidget*> GetSkillSlots() const;
@@ -51,6 +53,9 @@ protected :
 
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UYSNearbyRadarWidget> NearbyRadar;
+
+	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
+	TObjectPtr<UYSAttackDirectionIndicatorWidget> AttackDirectionIndicator;
 
 	// 키 글자와 안내 글을 담은 줄. 이 줄을 통째로 보이고 숨긴다.
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))

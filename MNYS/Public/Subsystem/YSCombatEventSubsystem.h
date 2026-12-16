@@ -11,6 +11,8 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FYSOnCombatPhaseChanged, AActor* /*PhaseOwn
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnActorDefeated, AActor* /*Defeated*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnZoneCleared, int32 /*SlotIndex*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnJustAvoided, AActor* /*Avoider*/);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FYSOnAttackTelegraphBegan, AActor* /*Attacker*/, bool /*bUnjustable*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnAttackTelegraphEnded, AActor* /*Attacker*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnDamageTaken, AActor* /*Target*/);
 DECLARE_MULTICAST_DELEGATE(FYSOnSquadWiped);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnStageCleared, FName /*StageRow*/);
@@ -44,6 +46,10 @@ public :
 
 	// 저스트 회피가 성공한 직후. 같은 저스트 창에서는 한 번.
 	FYSOnJustAvoided OnJustAvoided;
+
+	// 공격 예고 구간이 시작 · 끝난 직후. 피아를 가리지 않는다. 끝은 몽타주가 끊겨도 온다.
+	FYSOnAttackTelegraphBegan OnAttackTelegraphBegan;
+	FYSOnAttackTelegraphEnded OnAttackTelegraphEnded;
 
 	// 피해가 들어간 직후. 피아를 가리지 않는다. 무적으로 버려진 피해는 오지 않는다.
 	FYSOnDamageTaken OnDamageTaken;

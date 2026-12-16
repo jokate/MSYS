@@ -50,6 +50,10 @@ private :
 	UFUNCTION()
 	void HandleSwitchAttackFired(const FYSSwitchAttackReport& Report);
 
+	// 적 예고: 화면 밖 공격 방향 경고
+	void HandleAttackTelegraphBegan(AActor* Attacker, bool bUnjustable);
+	void HandleAttackTelegraphEnded(AActor* Attacker);
+
 	// 플레이어 쪽: 시간창 GE
 	void BindPawnASC(APawn* Pawn);
 	void UnbindPawnASC();
@@ -99,6 +103,9 @@ private :
 	FDelegateHandle GroggyChangedHandle;
 	FDelegateHandle MaxGroggyChangedHandle;
 	FDelegateHandle GroggyBrokenHandle;
+
+	FDelegateHandle TelegraphBeganHandle;
+	FDelegateHandle TelegraphEndedHandle;
 
 	// Broken 이벤트로 들어가고, 그로기 게이지가 0 위로 돌아오면 나온다.
 	bool bTargetBroken = false;

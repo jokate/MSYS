@@ -271,3 +271,13 @@ enum class EYSConductorPermit : uint8
 	Jab		UMETA(DisplayName = "견제 공격"),
 	Ranged	UMETA(DisplayName = "원거리"),
 };
+
+// 노드가 낸 판정의 성질. 플레이백 노드에 적고 판정이 시작될 때의 노드로 정한다.
+UENUM(meta = (Bitflags, UseEnumValuesAsMaskValuesInEditor = "true"))
+enum class EYSHitTrait : uint8
+{
+	None		= 0			UMETA(Hidden),
+	Heavy		= 1 << 0	UMETA(DisplayName = "강공격"),
+	Unjustable	= 1 << 1	UMETA(DisplayName = "저스트 불가"),
+};
+ENUM_CLASS_FLAGS(EYSHitTrait);

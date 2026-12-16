@@ -19,8 +19,11 @@
 #include "General/YSInputGameplayTags.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
 #include "Input/StateMachine/YSInputStates.h"
+#include "GenericTeamAgentInterface.h"
+#include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSSquadSubsystem.h"
 #include "UI/YSGroggyGaugeWidget.h"
+#include "UI/YSAttackDirectionIndicatorWidget.h"
 #include "UI/YSCombatHUDWidget.h"
 #include "UI/YSHUDWindowRowWidget.h"
 #include "UI/YSNearbyRadarWidget.h"
@@ -106,6 +109,12 @@ void UYSCombatHUDComponent::BeginPlay()
 		Squad->OnSwitchWindowOpened.AddDynamic(this, &UYSCombatHUDComponent::HandleSwitchWindowOpened);
 		Squad->OnSwitchAttackFired.AddDynamic(this, &UYSCombatHUDComponent::HandleSwitchAttackFired);
 	}
+
+	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
+	{
+		TelegraphBeganHandle = CombatEvents->OnAttackTelegraphBegan.AddUObject(this, &UYSCombatHUDComponent::HandleAttackTelegraphBegan);
+		TelegraphEndedHandle = CombatEvents->OnAttackTelegraphEnded.AddUObject(this, &UYSCombatHUDComponent::HandleAttackTelegraphEnded);
+	}
 }
 
 void UYSCombatHUDComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -134,6 +143,12 @@ void UYSCombatHUDComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		Squad->OnSwitchWindowOpened.RemoveDynamic(this, &UYSCombatHUDComponent::HandleSwitchWindowOpened);
 		Squad->OnSwitchAttackFired.RemoveDynamic(this, &UYSCombatHUDComponent::HandleSwitchAttackFired);
+	}
+
+	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
+	{
+		CombatEvents->OnAttackTelegraphBegan.Remove(TelegraphBeganHandle);
+		CombatEvents->OnAttackTelegraphEnded.Remove(TelegraphEndedHandle);
 	}
 
 	if ( IsValid(HUDWidget) )
@@ -220,6 +235,36 @@ void UYSCombatHUDComponent::HandleSwitchAttackFired(const FYSSwitchAttackReport&
 	{
 		Toast->ShowReport(Report);
 	}
+}
+
+void UYSCombatHUDComponent::HandleAttackTelegraphBegan(AActor* Attacker, bool bUnjustable)
+{
+	const APlayerController* PC = Cast<APlayerController>(GetOwner());
+	UYSAttackDirectionIndicatorWidget* Indicator = IsValid(HUDWidget) ? HUDWidget->GetAttackDirectionIndicator() : nullptr;
+
+	if ( IsValid(PC) == false || IsValid(Indicator) == false || IsValid(Attacker) == false )
+	{
+		return;
+	}
+
+	if ( FGenericTeamId::GetAttitude(PC->GetPawn(), Attacker) != ETeamAttitude::Hostile )
+	{
+		return;
+	}
+
+	Indicator->AddAttacker(Attacker, bUnjustable);
+}
+
+void UYSCombatHUDComponent::HandleAttackTelegraphEnded(AActor* Attacker)
+{
+	UYSAttackDirectionIndicatorWidget* Indicator = IsValid(HUDWidget) ? HUDWidget->GetAttackDirectionIndicator() : nullptr;
+
+	if ( IsValid(Indicator) == false )
+	{
+		return;
+	}
+
+	Indicator->RemoveAttacker(Attacker);
 }
 
 void UYSCombatHUDComponent::BindPawnASC(APawn* Pawn)

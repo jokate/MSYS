@@ -14,6 +14,7 @@
 #include "YSDeveloperSettings.generated.h"
 
 class UMaterialInterface;
+class USoundBase;
 class UYSCombatProfile;
 
 /**
@@ -202,6 +203,14 @@ public :
 	// 공격 예고 구간 동안 무기 메시에 덧씌운다. 비면 발광 없이 구간만 돈다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "공격 예고 발광 머티리얼"))
 	TSoftObjectPtr<UMaterialInterface> AttackTelegraphGlowMaterial;
+
+	// 판정 속성이 저스트 불가인 노드의 예고에 쓴다. 비면 일반 발광 머티리얼을 쓴다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "적색 예고 발광 머티리얼"))
+	TSoftObjectPtr<UMaterialInterface> AttackTelegraphUnjustableGlowMaterial;
+
+	// 적색 예고가 시작될 때 공격자 자리에서 한 번 낸다. 비면 소리 없이 색만 바뀐다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "적색 예고 사운드"))
+	TSoftObjectPtr<USoundBase> AttackTelegraphUnjustableSound;
 #pragma endregion
 
 #pragma region Squad

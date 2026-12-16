@@ -168,17 +168,17 @@ float FYSAbilityHitContext::GetEffectScale() const
 	return IsValid(Ability) ? Ability->GetEffectScale() : EndedEffectScale;
 }
 
-bool FYSAbilityHitContext::IsHeavyAttack() const
+EYSHitTrait FYSAbilityHitContext::GetHitTraits() const
 {
 	UYSGameplayAbility* Ability = OwningAbility.Get();
 
 	if ( IsValid(Ability) == false )
 	{
-		return false;
+		return EYSHitTrait::None;
 	}
 
 	const UYSAbilityPlaybackBase* Node = Ability->GetPlaybackMachine().GetCurrent();
-	return Node != nullptr && Node->bHeavyAttack;
+	return Node != nullptr ? Node->GetHitTraits() : EYSHitTrait::None;
 }
 
 UYSGameplayAbility::UYSGameplayAbility()

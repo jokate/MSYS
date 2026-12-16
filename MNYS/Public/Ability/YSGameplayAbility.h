@@ -49,8 +49,8 @@ struct FYSAbilityHitContext
 	/** 어빌리티가 끝난 뒤에 나온 공격 액터도 끝날 때의 배율을 쓴다. */
 	float GetEffectScale() const;
 
-	/** 낸 어빌리티의 지금 노드가 강공격인가. 어빌리티가 끝났으면 false. */
-	bool IsHeavyAttack() const;
+	/** 낸 어빌리티의 지금 노드의 판정 속성. 어빌리티가 끝났으면 None. */
+	EYSHitTrait GetHitTraits() const;
 
 	const TArray<FHitResult>* GetHitResultsForObject(UObject* HitObject) const
 	{

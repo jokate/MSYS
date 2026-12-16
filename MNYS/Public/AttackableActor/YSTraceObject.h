@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "General/YSEnum.h"
 #include "General/YSStruct.h"
 #include "UObject/Object.h"
 #include "YSTraceObject.generated.h"
@@ -61,7 +62,7 @@ private:
 	TWeakPtr<FYSAbilityHitContext> HitContext;
 
 	// 투사체는 노드가 넘어간 뒤에 맞으므로 만들 때 정한다.
-	bool bHeavyAttack = false;
+	EYSHitTrait HitTraits = EYSHitTrait::None;
 
 	bool bEnded = false;
 

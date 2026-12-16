@@ -24,7 +24,7 @@ UYSTraceObject* UYSTraceObject::Create(UObject* InOuter, AActor* InOwnerActor, A
 	TraceObject->TraceConfig = InConfig;
 	TraceObject->EffectScale = InEffectScale;
 	TraceObject->HitContext = InHitContext;
-	TraceObject->bHeavyAttack = InHitContext.IsValid() && InHitContext->IsHeavyAttack();
+	TraceObject->HitTraits = InHitContext.IsValid() ? InHitContext->GetHitTraits() : EYSHitTrait::None;
 	TraceObject->RemainHitProcessCount = InConfig.LimitHitCount;
 	return TraceObject;
 }
@@ -252,7 +252,7 @@ void UYSTraceObject::_ProcessValidHit(const TArray<FHitResult>& InProcessedHits)
 
 		// 연속 히트가 저스트 창 안에서 HitTimeCheck 마다 GE 를 다시 걸지 않게 대상별 기록을 넘긴다.
 		if (!UYSBlueprintFunctionLibrary::ApplyHitToTarget(OwnerActor, Instigator, HitActor, TraceConfig.DamageRow, EffectScale,
-			HitResult, EffectRotation, &JustAvoidGrantedActors, bHeavyAttack))
+			HitResult, EffectRotation, &JustAvoidGrantedActors, HitTraits))
 			continue;
 
 		ValidHits.Add(HitResult);
