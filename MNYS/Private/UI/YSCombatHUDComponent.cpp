@@ -8,6 +8,7 @@
 #include "TimerManager.h"
 #include "YSAbilitySystemComponent.h"
 #include "Ability/YSActionJudge.h"
+#include "Ability/YSGameplayAbility.h"
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Character/AttributeSet/YSGroggyAttributeSet.h"
 #include "Character/Components/YSCombatTargetComponent.h"
@@ -23,6 +24,7 @@
 #include "UI/YSCombatHUDWidget.h"
 #include "UI/YSHUDWindowRowWidget.h"
 #include "UI/YSNearbyRadarWidget.h"
+#include "UI/YSSkillSlotWidget.h"
 #include "UI/YSSwitchAttackToastWidget.h"
 #include "UI/YSTargetMarkerWidget.h"
 
@@ -232,6 +234,13 @@ void UYSCombatHUDComponent::BindPawnASC(APawn* Pawn)
 	PawnASC = ASC;
 	EffectAddedHandle = ASC->OnActiveGameplayEffectAddedDelegateToSelf.AddUObject(this, &UYSCombatHUDComponent::HandleEffectAdded);
 	EffectRemovedHandle = ASC->OnAnyGameplayEffectRemovedDelegate().AddUObject(this, &UYSCombatHUDComponent::HandleEffectRemoved);
+
+	if ( UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(ASC) )
+	{
+		CooldownChangedHandle = YSASC->OnCooldownChanged.AddUObject(this, &UYSCombatHUDComponent::HandleCooldownChanged);
+	}
+
+	RefreshSkillSlots();
 }
 
 void UYSCombatHUDComponent::UnbindPawnASC()
@@ -240,11 +249,17 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 	{
 		ASC->OnActiveGameplayEffectAddedDelegateToSelf.Remove(EffectAddedHandle);
 		ASC->OnAnyGameplayEffectRemovedDelegate().Remove(EffectRemovedHandle);
+
+		if ( UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(ASC) )
+		{
+			YSASC->OnCooldownChanged.Remove(CooldownChangedHandle);
+		}
 	}
 
 	PawnASC.Reset();
 	EffectAddedHandle.Reset();
 	EffectRemovedHandle.Reset();
+	CooldownChangedHandle.Reset();
 
 	if ( IsValid(HUDWidget) )
 	{
@@ -252,6 +267,39 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 		{
 			Row->ClearWindows();
 		}
+	}
+}
+
+void UYSCombatHUDComponent::HandleCooldownChanged(TSubclassOf<UGameplayAbility> Ability)
+{
+	RefreshSkillSlots(Ability);
+}
+
+void UYSCombatHUDComponent::RefreshSkillSlots(TSubclassOf<UGameplayAbility> Ability)
+{
+	const UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(PawnASC.Get());
+
+	if ( IsValid(HUDWidget) == false || IsValid(YSASC) == false )
+	{
+		return;
+	}
+
+	// Ability 가 비면 모든 칸을 다시 그린다 (폰 교대).
+	for ( UYSSkillSlotWidget* SkillSlot : HUDWidget->GetSkillSlots() )
+	{
+		const TSubclassOf<UGameplayAbility> SlotAbility = SkillSlot->GetAbility();
+
+		if ( SlotAbility == nullptr || (Ability != nullptr && SlotAbility != Ability) )
+		{
+			continue;
+		}
+
+		const UYSGameplayAbility* AbilityCDO = Cast<UYSGameplayAbility>(SlotAbility->GetDefaultObject());
+		const int32 MaxCharges = IsValid(AbilityCDO) ? AbilityCDO->GetMaxCharges() : 1;
+		const int32 Available = FMath::Max(MaxCharges - YSASC->GetRechargingCount(SlotAbility), 0);
+
+		SkillSlot->SetCharges(Available, MaxCharges);
+		SkillSlot->SetRecharge(YSASC->GetNextRechargeEndTime(SlotAbility), YSASC->GetRechargeDuration(SlotAbility));
 	}
 }
 

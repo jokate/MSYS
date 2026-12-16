@@ -11,6 +11,7 @@ class UYSHUDWindowRowWidget;
 class UYSGroggyGaugeWidget;
 class UYSSwitchAttackToastWidget;
 class UYSNearbyRadarWidget;
+class UYSSkillSlotWidget;
 class UTextBlock;
 
 /** 전투 HUD 루트. 요소 위젯을 묶기만 한다. 무엇을 언제 보일지는 UYSCombatHUDComponent 가 이벤트를 받아 각 요소에 내린다. */
@@ -25,6 +26,9 @@ public :
 	UYSGroggyGaugeWidget* GetGroggyGauge() const { return GroggyGauge; }
 	UYSSwitchAttackToastWidget* GetSwitchAttackToast() const { return SwitchAttackToast; }
 	UYSNearbyRadarWidget* GetNearbyRadar() const { return NearbyRadar; }
+
+	/** HUD 에 놓인 스킬 칸 전부. */
+	TArray<UYSSkillSlotWidget*> GetSkillSlots() const;
 
 	/** 상호작용 안내 한 줄. 안내가 비면 줄을 숨긴다. */
 	void SetInteractPrompt(const FText& Key, const FText& Prompt);

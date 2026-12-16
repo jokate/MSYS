@@ -5,6 +5,7 @@
 
 #include "YSAbilitySystemComponent.h"
 #include "Ability/YSGameplayAbility.h"
+#include "Ability/GameplayEffectComponents/YSInputStateGEComponent.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
 #include "General/YSGameplayTag.h"
 
@@ -117,6 +118,7 @@ UGameplayAbility* UYSActionJudge::JudgeStart(const TArray<FGameplayTag>& Intents
 
 			if ( ASC->TryActivateAbility(AbilitySpecHandle) )
 			{
+				UYSInputStateGEComponent::EndWindowsForIntent(ASC, Intent);
 				return AbilitySpec->GetPrimaryInstance() ? AbilitySpec->GetPrimaryInstance() : AbilitySpec->Ability.Get();
 			}
 

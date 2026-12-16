@@ -19,6 +19,7 @@
 #include "General/YSStruct.h"
 #include "Input/YSInputSaveData.h"
 #include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 #include "Subsystem/YSSquadSubsystem.h"
 
 
@@ -379,12 +380,45 @@ bool UYSAbilitySystemComponent::IsOnCooldown(TSubclassOf<UGameplayAbility> Abili
 	return GetRechargingCount(Ability) >= FMath::Max(MaxCharges, 1);
 }
 
-int32 UYSAbilitySystemComponent::GetRechargingCount(TSubclassOf<UGameplayAbility> Ability) const
+const FYSCooldownEntry* UYSAbilitySystemComponent::FindCooldownEntry(TSubclassOf<UGameplayAbility> Ability) const
 {
-	const FYSCooldownEntry* Entry = CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
+	return CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
 	{
 		return Entry.AbilityClass == Ability;
 	});
+}
+
+float UYSAbilitySystemComponent::GetNextRechargeEndTime(TSubclassOf<UGameplayAbility> Ability) const
+{
+	const FYSCooldownEntry* Entry = FindCooldownEntry(Ability);
+
+	if ( Entry == nullptr )
+	{
+		return 0.f;
+	}
+
+	const float Now = GetWorld()->GetTimeSeconds();
+
+	for ( const float EndTime : Entry->RechargeEndTimes )
+	{
+		if ( EndTime > Now )
+		{
+			return EndTime;
+		}
+	}
+
+	return 0.f;
+}
+
+float UYSAbilitySystemComponent::GetRechargeDuration(TSubclassOf<UGameplayAbility> Ability) const
+{
+	const FYSCooldownEntry* Entry = FindCooldownEntry(Ability);
+	return Entry ? Entry->RechargeDuration : 0.f;
+}
+
+int32 UYSAbilitySystemComponent::GetRechargingCount(TSubclassOf<UGameplayAbility> Ability) const
+{
+	const FYSCooldownEntry* Entry = FindCooldownEntry(Ability);
 
 	if ( Entry == nullptr )
 	{
@@ -426,6 +460,39 @@ void UYSAbilitySystemComponent::StartCoolDown(TSubclassOf<UGameplayAbility> Abil
 	// 충전은 한 칸씩 차례로 찬다. 앞 칸이 다 차야 다음 칸이 차기 시작한다.
 	const float StartTime = Entry->RechargeEndTimes.Num() > 0 ? Entry->RechargeEndTimes.Last() : Now;
 	Entry->RechargeEndTimes.Add(StartTime + Duration);
+	Entry->RechargeDuration = Duration;
+
+	ScheduleRechargeTimer(Ability);
+	OnCooldownChanged.Broadcast(Ability);
+}
+
+void UYSAbilitySystemComponent::ScheduleRechargeTimer(TSubclassOf<UGameplayAbility> Ability)
+{
+	FYSCooldownEntry* Entry = CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
+	{
+		return Entry.AbilityClass == Ability;
+	});
+
+	UWorld* World = GetWorld();
+
+	if ( Entry == nullptr || IsValid(World) == false )
+	{
+		return;
+	}
+
+	const float NextEndTime = GetNextRechargeEndTime(Ability);
+
+	if ( NextEndTime <= 0.f )
+	{
+		World->GetTimerManager().ClearTimer(Entry->RechargeTimer);
+		return;
+	}
+
+	World->GetTimerManager().SetTimer(Entry->RechargeTimer, FTimerDelegate::CreateWeakLambda(this, [this, Ability]()
+	{
+		ScheduleRechargeTimer(Ability);
+		OnCooldownChanged.Broadcast(Ability);
+	}), FMath::Max(NextEndTime - World->GetTimeSeconds(), KINDA_SMALL_NUMBER), false);
 }
 
 void UYSAbilitySystemComponent::ApplyStatInitialization()

@@ -25,6 +25,13 @@ struct FYSCooldownEntry
 	// 쓴 충전마다 다시 차는 시각. 오름차순이다.
 	UPROPERTY()
 	TArray<float> RechargeEndTimes;
+
+	// 마지막으로 쓴 쿨다운 길이. HUD 막대의 분모다.
+	UPROPERTY()
+	float RechargeDuration = 0.f;
+
+	// 다음 충전이 차는 순간 알리는 타이머.
+	FTimerHandle RechargeTimer;
 };
 
 
@@ -39,6 +46,7 @@ struct FYSNotifyTagShare
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnGameplayTagStateChanged, const FGameplayTag&, Tag, bool, IsActive);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnAbilityHit, UYSGameplayAbility*, const TArray<FHitResult>&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnCooldownChanged, TSubclassOf<UGameplayAbility>);
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MNYS_API UYSAbilitySystemComponent : public UAbilitySystemComponent
@@ -83,6 +91,14 @@ public:
 	/** 다시 차는 중인 충전 수. */
 	int32 GetRechargingCount(TSubclassOf<UGameplayAbility> Ability) const;
 
+	/** 다음 충전이 차는 시각. 차는 중인 충전이 없으면 0. */
+	float GetNextRechargeEndTime(TSubclassOf<UGameplayAbility> Ability) const;
+
+	float GetRechargeDuration(TSubclassOf<UGameplayAbility> Ability) const;
+
+	/** 충전을 쓰거나 한 칸이 다시 찰 때 알린다. */
+	FOnCooldownChanged OnCooldownChanged;
+
 	/** 이 입력에 묶인 어빌리티가 하나 이상 있고 모두 쿨타임이면 true. */
 	bool AreInputAbilitiesOnCooldown(const FGameplayTagContainer& InputTags) const;
 
@@ -108,6 +124,9 @@ protected:
 	void SaveInputBindings();
 
 	FGameplayTagContainer GetDataInputTag(const UClass* AbilityClass) const;
+
+	const FYSCooldownEntry* FindCooldownEntry(TSubclassOf<UGameplayAbility> Ability) const;
+	void ScheduleRechargeTimer(TSubclassOf<UGameplayAbility> Ability);
 
 public :
 	UPROPERTY()

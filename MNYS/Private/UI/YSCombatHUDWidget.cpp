@@ -3,7 +3,9 @@
 
 #include "UI/YSCombatHUDWidget.h"
 
+#include "Blueprint/WidgetTree.h"
 #include "Components/TextBlock.h"
+#include "UI/YSSkillSlotWidget.h"
 
 void UYSCombatHUDWidget::SetInteractPrompt(const FText& Key, const FText& Prompt)
 {
@@ -39,4 +41,24 @@ void UYSCombatHUDWidget::SetSpecialSkill(const FText& Key, const FText& SkillNam
 	{
 		SpecialSkill->SetRenderOpacity(bAvailable ? 1.f : SpecialSkillDimOpacity);
 	}
+}
+
+TArray<UYSSkillSlotWidget*> UYSCombatHUDWidget::GetSkillSlots() const
+{
+	TArray<UYSSkillSlotWidget*> Slots;
+
+	if ( IsValid(WidgetTree) == false )
+	{
+		return Slots;
+	}
+
+	WidgetTree->ForEachWidget([&Slots](UWidget* Widget)
+	{
+		if ( UYSSkillSlotWidget* SkillSlot = Cast<UYSSkillSlotWidget>(Widget) )
+		{
+			Slots.Add(SkillSlot);
+		}
+	});
+
+	return Slots;
 }

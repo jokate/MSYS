@@ -10,6 +10,7 @@
 #include "YSCombatHUDComponent.generated.h"
 
 class UAbilitySystemComponent;
+class UGameplayAbility;
 class UYSAbilityPlaybackBase;
 class UYSCombatHUDWidget;
 struct FActiveGameplayEffect;
@@ -55,6 +56,10 @@ private :
 	void HandleEffectAdded(UAbilitySystemComponent* ASC, const FGameplayEffectSpec& Spec, FActiveGameplayEffectHandle Handle);
 	void HandleEffectRemoved(const FActiveGameplayEffect& Effect);
 
+	// 플레이어 쪽: 스킬 칸 충전 · 쿨다운
+	void HandleCooldownChanged(TSubclassOf<UGameplayAbility> Ability);
+	void RefreshSkillSlots(TSubclassOf<UGameplayAbility> Ability = nullptr);
+
 	// 타겟 쪽: 그로기 게이지
 	void BindTargetASC(AActor* Target);
 	void UnbindTargetASC();
@@ -88,6 +93,7 @@ private :
 	TWeakObjectPtr<UAbilitySystemComponent> PawnASC;
 	FDelegateHandle EffectAddedHandle;
 	FDelegateHandle EffectRemovedHandle;
+	FDelegateHandle CooldownChangedHandle;
 
 	TWeakObjectPtr<UAbilitySystemComponent> TargetASC;
 	FDelegateHandle GroggyChangedHandle;

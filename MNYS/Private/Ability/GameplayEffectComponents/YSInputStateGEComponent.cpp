@@ -7,6 +7,40 @@
 #include "GameplayEffect.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
 
+void UYSInputStateGEComponent::EndWindowsForIntent(UAbilitySystemComponent* ASC, const FGameplayTag& Intent)
+{
+	if ( IsValid(ASC) == false || Intent.IsValid() == false )
+	{
+		return;
+	}
+
+	// 의도 태그는 "<State>.Input.<키>" 꼴이다.
+	const FString IntentName = Intent.ToString();
+	TArray<FActiveGameplayEffectHandle> ToRemove;
+
+	for ( auto It = ASC->GetActiveGameplayEffects().CreateConstIterator(); It; ++It )
+	{
+		const UYSInputStateGEComponent* Component = It->Spec.Def ? It->Spec.Def->FindComponent<UYSInputStateGEComponent>() : nullptr;
+
+		if ( Component == nullptr || Component->bEndOnStateInputUsed == false )
+		{
+			continue;
+		}
+
+		if ( IntentName.StartsWith(Component->TargetToChange.ToString() + TEXT(".")) == false )
+		{
+			continue;
+		}
+
+		ToRemove.Add(It->Handle);
+	}
+
+	for ( const FActiveGameplayEffectHandle& Handle : ToRemove )
+	{
+		ASC->RemoveActiveGameplayEffect(Handle);
+	}
+}
+
 void UYSInputStateGEComponent::OnGameplayEffectApplied(FActiveGameplayEffectsContainer& ActiveGEContainer,
                                                        FGameplayEffectSpec& GESpec, FPredictionKey& PredictionKey) const
 {
