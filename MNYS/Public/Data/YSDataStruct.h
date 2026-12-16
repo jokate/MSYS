@@ -92,7 +92,11 @@ public :
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float Cooldown = 0.f;
-	
+
+	// 2 이상이면 충전형이다. 충전마다 Cooldown 초에 한 칸씩 찬다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Cooldown", meta = (DisplayName = "최대 충전 수", ClampMin = "1", EditCondition = "bHasCooldown"))
+	int32 MaxCharges = 1;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Type")
 	EYSSkillType SkillType = EYSSkillType::Basic;
 };

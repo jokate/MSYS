@@ -22,8 +22,9 @@ struct FYSCooldownEntry
 	UPROPERTY()
 	TSubclassOf<UGameplayAbility> AbilityClass;
 
+	// 쓴 충전마다 다시 차는 시각. 오름차순이다.
 	UPROPERTY()
-	float EndTime = 0.f;
+	TArray<float> RechargeEndTimes;
 };
 
 
@@ -76,10 +77,11 @@ public:
 	
 	void AllocateSkillToAbilityTag(const FGameplayTag& SkillTag, const TSubclassOf<UGameplayAbility> AbilityClass);
 	
-	bool IsOnCooldown(TSubclassOf<UGameplayAbility> Ability) const
-	{
-		return GetRemaining(Ability) > 0.f;
-	}
+	/** 충전을 MaxCharges 만큼 다 썼으면 true. 최대 충전 수는 기록에 두지 않고 부를 때 받아, 강화로 바뀌면 바로 따른다. */
+	bool IsOnCooldown(TSubclassOf<UGameplayAbility> Ability, int32 MaxCharges = 1) const;
+
+	/** 다시 차는 중인 충전 수. */
+	int32 GetRechargingCount(TSubclassOf<UGameplayAbility> Ability) const;
 
 	/** 이 입력에 묶인 어빌리티가 하나 이상 있고 모두 쿨타임이면 true. */
 	bool AreInputAbilitiesOnCooldown(const FGameplayTagContainer& InputTags) const;
@@ -91,19 +93,7 @@ public:
 	
 	void ClearAirUsage();
 	
-	float GetRemaining(TSubclassOf<UGameplayAbility> Ability) const
-	{
-		for (const FYSCooldownEntry& Entry : CooldownEntries)
-		{
-			if (Entry.AbilityClass == Ability)
-			{
-				return FMath::Max(0.f, Entry.EndTime - GetWorld()->GetTimeSeconds());
-			}
-		}
-		return 0.f;
-	}
-	
-	void StartCoolDown(TSubclassOf<UGameplayAbility> Ability, float TargetToCooldownTime);
+	void StartCoolDown(TSubclassOf<UGameplayAbility> Ability, float Duration);
 
 	AActor* GetLastJustAvoidInstigator() const { return LastJustAvoidInstigator.Get(); }
 	

@@ -230,7 +230,7 @@ bool UYSGameplayAbility::CheckCooldown(const FGameplayAbilitySpecHandle Handle,
 		return true;
 	}
 
-	return !YSASC->IsOnCooldown(GetClass());
+	return YSASC->IsOnCooldown(GetClass(), GetMaxCharges()) == false;
 }
 
 void UYSGameplayAbility::ApplyCooldown(const FGameplayAbilitySpecHandle Handle,
@@ -249,7 +249,7 @@ void UYSGameplayAbility::ApplyCooldown(const FGameplayAbilitySpecHandle Handle,
 		return;
 	}
 	
-	YSASC->StartCoolDown(GetClass(), GetWorld()->GetTimeSeconds() + SkillInfo->Cooldown);
+	YSASC->StartCoolDown(GetClass(), SkillInfo->Cooldown);
 }
 
 void UYSGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
@@ -663,6 +663,18 @@ const FYSSkillInfo* UYSGameplayAbility::GetSkillInfo() const
 	}
 	
 	return SkillRow.GetRow<FYSSkillInfo>(TEXT("context"));
+}
+
+int32 UYSGameplayAbility::GetMaxCharges() const
+{
+	const FYSSkillInfo* SkillInfo = GetSkillInfo();
+
+	if ( SkillInfo == nullptr )
+	{
+		return 1;
+	}
+
+	return FMath::Max(SkillInfo->MaxCharges, 1);
 }
 
 bool UYSGameplayAbility::HasCommitOnEnterNode()

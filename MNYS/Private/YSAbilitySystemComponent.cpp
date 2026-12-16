@@ -374,20 +374,58 @@ bool UYSAbilitySystemComponent::AreInputAbilitiesOnCooldown(const FGameplayTagCo
 	return bAnyBound;
 }
 
-void UYSAbilitySystemComponent::StartCoolDown(TSubclassOf<UGameplayAbility> Ability, float TargetToCooldownTime)
+bool UYSAbilitySystemComponent::IsOnCooldown(TSubclassOf<UGameplayAbility> Ability, int32 MaxCharges) const
+{
+	return GetRechargingCount(Ability) >= FMath::Max(MaxCharges, 1);
+}
+
+int32 UYSAbilitySystemComponent::GetRechargingCount(TSubclassOf<UGameplayAbility> Ability) const
+{
+	const FYSCooldownEntry* Entry = CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
+	{
+		return Entry.AbilityClass == Ability;
+	});
+
+	if ( Entry == nullptr )
+	{
+		return 0;
+	}
+
+	const float Now = GetWorld()->GetTimeSeconds();
+	int32 Count = 0;
+
+	for ( const float EndTime : Entry->RechargeEndTimes )
+	{
+		if ( EndTime > Now )
+		{
+			++Count;
+		}
+	}
+
+	return Count;
+}
+
+void UYSAbilitySystemComponent::StartCoolDown(TSubclassOf<UGameplayAbility> Ability, float Duration)
 {
 	FYSCooldownEntry* Entry = CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
 	{
 		return Entry.AbilityClass == Ability;
 	});
-	
+
 	if ( Entry == nullptr )
 	{
-		CooldownEntries.Add(FYSCooldownEntry{ Ability, TargetToCooldownTime });
-		return;
+		Entry = &CooldownEntries.Add_GetRef(FYSCooldownEntry{ Ability });
 	}
-	
-	Entry->EndTime = TargetToCooldownTime;
+
+	const float Now = GetWorld()->GetTimeSeconds();
+	Entry->RechargeEndTimes.RemoveAll([Now](const float EndTime)
+	{
+		return EndTime <= Now;
+	});
+
+	// 충전은 한 칸씩 차례로 찬다. 앞 칸이 다 차야 다음 칸이 차기 시작한다.
+	const float StartTime = Entry->RechargeEndTimes.Num() > 0 ? Entry->RechargeEndTimes.Last() : Now;
+	Entry->RechargeEndTimes.Add(StartTime + Duration);
 }
 
 void UYSAbilitySystemComponent::ApplyStatInitialization()

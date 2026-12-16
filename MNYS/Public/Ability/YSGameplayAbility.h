@@ -227,6 +227,9 @@ protected:
 
 	const FYSSkillInfo* GetSkillInfo() const;
 
+	// 쿨다운을 확인할 때마다 여기서 읽는다. 강화로 충전 수가 바뀌면 이 한 곳을 고친다.
+	int32 GetMaxCharges() const;
+
 	bool HasCommitOnEnterNode();
 
 	virtual const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& GetPlaybackNodes() override { return GetPlaybackArray(); }
