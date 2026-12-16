@@ -12,7 +12,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(IdleInputDown, "Idle.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(IdleInputLeft, "Idle.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(IdleInputRight, "Idle.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(IdleInputAim, "Idle.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(IdleInputSpecial, "Idle.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(IdleInputDeploy, "Idle.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(IdleInputSkill1, "Idle.Input.Skill1");
@@ -37,7 +36,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(AttackInputDown, "Attack.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(AttackInputLeft, "Attack.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(AttackInputRight, "Attack.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(AttackInputAim, "Attack.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(AttackInputSpecial, "Attack.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(AttackInputDeploy, "Attack.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(AttackInputSkill1, "Attack.Input.Skill1");
@@ -62,7 +60,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(SkillInputDown, "Skill.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(SkillInputLeft, "Skill.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(SkillInputRight, "Skill.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(SkillInputAim, "Skill.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(SkillInputSpecial, "Skill.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(SkillInputDeploy, "Skill.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(SkillInputSkill1, "Skill.Input.Skill1");
@@ -87,7 +84,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(DodgeInputDown, "Dodge.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(DodgeInputLeft, "Dodge.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(DodgeInputRight, "Dodge.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(DodgeInputAim, "Dodge.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(DodgeInputSpecial, "Dodge.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(DodgeInputDeploy, "Dodge.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(DodgeInputSkill1, "Dodge.Input.Skill1");
@@ -112,7 +108,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputDown, "Ready.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputLeft, "Ready.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputRight, "Ready.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(ReadyInputAim, "Ready.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputSpecial, "Ready.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputDeploy, "Ready.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputSkill1, "Ready.Input.Skill1");
@@ -127,31 +122,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputUpAttack, "Ready.Input.Command.UpAttack");
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputDownAttack, "Ready.Input.Command.DownAttack");
 	UE_DEFINE_GAMEPLAY_TAG(ReadyInputBackDodgeAttack, "Ready.Input.Command.BackDodgeAttack");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputMove, "Aim.Input.Move");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputLook, "Aim.Input.Look");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputAttack, "Aim.Input.Attack");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputDodge, "Aim.Input.Dodge");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputJump, "Aim.Input.Jump");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputSprint, "Aim.Input.Sprint");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputUp, "Aim.Input.Up");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputDown, "Aim.Input.Down");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputLeft, "Aim.Input.Left");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputRight, "Aim.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputAim, "Aim.Input.Aim");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputSpecial, "Aim.Input.Special");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputDeploy, "Aim.Input.Deploy");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputSkill1, "Aim.Input.Skill1");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputSkill2, "Aim.Input.Skill2");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputUltimate, "Aim.Input.Ultimate");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputSave, "Aim.Input.Save");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputForm, "Aim.Input.Form");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputTargetPrev, "Aim.Input.Target.Prev");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputTargetNext, "Aim.Input.Target.Next");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputSwap1, "Aim.Input.Swap1");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputSwap2, "Aim.Input.Swap2");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputUpAttack, "Aim.Input.Command.UpAttack");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputDownAttack, "Aim.Input.Command.DownAttack");
-	UE_DEFINE_GAMEPLAY_TAG(AimInputBackDodgeAttack, "Aim.Input.Command.BackDodgeAttack");
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputMove, "Falling.Input.Move");
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputLook, "Falling.Input.Look");
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputAttack, "Falling.Input.Attack");
@@ -162,7 +132,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputDown, "Falling.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputLeft, "Falling.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputRight, "Falling.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(FallingInputAim, "Falling.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputSpecial, "Falling.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputDeploy, "Falling.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(FallingInputSkill1, "Falling.Input.Skill1");
@@ -187,7 +156,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(JumpAttackInputDown, "JumpAttack.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(JumpAttackInputLeft, "JumpAttack.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(JumpAttackInputRight, "JumpAttack.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(JumpAttackInputAim, "JumpAttack.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(JumpAttackInputSpecial, "JumpAttack.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(JumpAttackInputDeploy, "JumpAttack.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(JumpAttackInputSkill1, "JumpAttack.Input.Skill1");
@@ -212,7 +180,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(DamagedInputDown, "Damaged.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(DamagedInputLeft, "Damaged.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(DamagedInputRight, "Damaged.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(DamagedInputAim, "Damaged.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(DamagedInputSpecial, "Damaged.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(DamagedInputDeploy, "Damaged.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(DamagedInputSkill1, "Damaged.Input.Skill1");
@@ -237,7 +204,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(DeathInputDown, "Death.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(DeathInputLeft, "Death.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(DeathInputRight, "Death.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(DeathInputAim, "Death.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(DeathInputSpecial, "Death.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(DeathInputDeploy, "Death.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(DeathInputSkill1, "Death.Input.Skill1");
@@ -262,7 +228,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(JustAvoidInputDown, "JustAvoid.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(JustAvoidInputLeft, "JustAvoid.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(JustAvoidInputRight, "JustAvoid.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(JustAvoidInputAim, "JustAvoid.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(JustAvoidInputSpecial, "JustAvoid.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(JustAvoidInputDeploy, "JustAvoid.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(JustAvoidInputSkill1, "JustAvoid.Input.Skill1");
@@ -287,7 +252,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(SwitchInputDown, "Switch.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(SwitchInputLeft, "Switch.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(SwitchInputRight, "Switch.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(SwitchInputAim, "Switch.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(SwitchInputSpecial, "Switch.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(SwitchInputDeploy, "Switch.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(SwitchInputSkill1, "Switch.Input.Skill1");
@@ -312,7 +276,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(GroundedInputDown, "Grounded.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(GroundedInputLeft, "Grounded.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(GroundedInputRight, "Grounded.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(GroundedInputAim, "Grounded.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(GroundedInputSpecial, "Grounded.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(GroundedInputDeploy, "Grounded.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(GroundedInputSkill1, "Grounded.Input.Skill1");
@@ -337,7 +300,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(ActionableInputDown, "Actionable.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(ActionableInputLeft, "Actionable.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(ActionableInputRight, "Actionable.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(ActionableInputAim, "Actionable.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(ActionableInputSpecial, "Actionable.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(ActionableInputDeploy, "Actionable.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(ActionableInputSkill1, "Actionable.Input.Skill1");
@@ -362,7 +324,6 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(AliveInputDown, "Alive.Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(AliveInputLeft, "Alive.Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(AliveInputRight, "Alive.Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(AliveInputAim, "Alive.Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(AliveInputSpecial, "Alive.Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(AliveInputDeploy, "Alive.Input.Deploy");
 	UE_DEFINE_GAMEPLAY_TAG(AliveInputSkill1, "Alive.Input.Skill1");

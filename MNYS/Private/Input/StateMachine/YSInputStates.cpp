@@ -23,19 +23,6 @@ bool UYSInputStates::ProcessInput(const FGameplayTag& InputGameplayTag, EYSInput
 
 	const FYSInputWindowRule* WindowRule = GetWindowRule();
 
-	// 조준 중엔 창이 아니라 조준 상태가 해석한다 (창 안에서도 LMB 는 사격).
-	if ( WindowRule != nullptr
-		&& WindowRule->AimHeldPassThroughInputs.Contains(InputGameplayTag)
-		&& InputStateMachineComponent->IsInputHeld(YSInputTags::InputAim) )
-	{
-		UYSInputStates* AimState = InputStateMachineComponent->FindState(InputStateMachineComponent->AimInputState);
-
-		if ( IsValid(AimState) && AimState != this )
-		{
-			return AimState->ProcessInput(InputGameplayTag, InputPhase, bBuffered);
-		}
-	}
-
 	// 받는 입력을 정한 창은 나머지를 버린다 (스위치 공격 끊기 창은 회피 · 공격만).
 	if ( WindowRule != nullptr && WindowRule->AcceptInputs.Num() > 0 && WindowRule->AcceptInputs.Contains(InputGameplayTag) == false )
 	{

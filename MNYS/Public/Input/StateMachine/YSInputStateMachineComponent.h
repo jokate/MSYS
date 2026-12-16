@@ -145,9 +145,6 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Input", meta = (DisplayName = "바닥 상태", GetOptions = "MNYS.YSDeveloperSettings.GetInputStateOptions"))
 	FName BaseInputState = TEXT("Idle");
 
-	// 창 규칙의 '조준 중엔 조준 상태로 넘길 입력'이 넘어갈 상태.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Input", meta = (DisplayName = "조준 상태", GetOptions = "MNYS.YSDeveloperSettings.GetInputStateOptions"))
-	FName AimInputState = TEXT("Aim");
 
 	// 현재 InputState 에 대한 요청들을 담아둔다. Transition 이 불가능해도 요청은 남고, 제거될 때 최상단 State 로 바뀐다.
 	UPROPERTY(VisibleAnywhere)

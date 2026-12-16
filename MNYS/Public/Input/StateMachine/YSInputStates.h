@@ -24,10 +24,6 @@ struct FYSInputWindowRule
 	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "창을 닫는 입력", Categories = "Input"))
 	TArray<FGameplayTag> CloseInputs;
 
-	// 조준(Input.Aim)을 누르고 있는 동안 창이 아니라 조준 상태로 해석할 입력.
-	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "조준 중엔 조준 상태로 넘길 입력", Categories = "Input"))
-	TArray<FGameplayTag> AimHeldPassThroughInputs;
-
 	// 창 상태에서 아무 어빌리티도 받지 않았을 때 창 아래 상태로 다시 해석할 입력. 창은 그 뒤에 닫는다.
 	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "못 받으면 아래 상태로 넘길 입력", Categories = "Input"))
 	TArray<FGameplayTag> UnhandledFallThroughInputs;

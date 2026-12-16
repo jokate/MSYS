@@ -15,7 +15,6 @@ namespace YSInputTags
 	UE_DEFINE_GAMEPLAY_TAG(InputDown, "Input.Down");
 	UE_DEFINE_GAMEPLAY_TAG(InputLeft, "Input.Left");
 	UE_DEFINE_GAMEPLAY_TAG(InputRight, "Input.Right");
-	UE_DEFINE_GAMEPLAY_TAG(InputAim, "Input.Aim");
 	UE_DEFINE_GAMEPLAY_TAG(InputSpecial, "Input.Special");
 	UE_DEFINE_GAMEPLAY_TAG(InputDeploy, "Input.Deploy");
 
