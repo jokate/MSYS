@@ -211,6 +211,30 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "태그 게이지 최대", ClampMin = "0"))
 	float MaxTagGauge = 3.f;
 
+	// 아래 수급량은 스쿼드가 2인 이상일 때만 들어오고, 필드 대원의 TagGaugeRate 를 곱한다. 적중 세 가지는 맞은 적마다 센다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "게이지 수급: 공격 적중", ClampMin = "0"))
+	float TagGaugeGainOnHit = 0.02f;
+
+	// 캐릭터 어빌리티 데이터의 스킬 목록에 든 어빌리티의 적중이다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "게이지 수급: 스킬 적중", ClampMin = "0"))
+	float TagGaugeGainOnSkillHit = 0.05f;
+
+	// 플레이백 노드의 "콤보 막타" 가 켜진 노드의 적중이다. 스킬 적중보다 먼저 본다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "게이지 수급: 콤보 최종타 적중", ClampMin = "0"))
+	float TagGaugeGainOnComboFinisherHit = 0.08f;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "게이지 수급: 피격", ClampMin = "0"))
+	float TagGaugeGainOnDamaged = 0.05f;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "게이지 수급: 처치", ClampMin = "0"))
+	float TagGaugeGainOnKill = 0.15f;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "게이지 수급: 교전 종료", ClampMin = "0"))
+	float TagGaugeGainOnZoneCleared = 0.4f;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "게이지 수급: 저스트 회피", ClampMin = "0"))
+	float TagGaugeGainOnJustAvoid = 0.5f;
+
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Squad", meta = (DisplayName = "스위치 어택 게이지 소모", ClampMin = "0"))
 	float SwitchAttackCost = 1.f;
 

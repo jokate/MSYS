@@ -5,6 +5,8 @@
 
 #include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
+#include "Ability/YSGameplayAbility.h"
+#include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Abilities/GameplayAbilityTypes.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCombatTargetComponent.h"
@@ -33,6 +35,10 @@ void UYSSquadSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if ( UYSCombatEventSubsystem* CombatEvents = Collection.InitializeDependency<UYSCombatEventSubsystem>() )
 	{
 		ManualTargetSwitchedHandle = CombatEvents->OnManualTargetSwitched.AddUObject(this, &ThisClass::HandleManualTargetSwitched);
+		ActorDefeatedHandle = CombatEvents->OnActorDefeated.AddUObject(this, &ThisClass::HandleActorDefeated);
+		ZoneClearedHandle = CombatEvents->OnZoneCleared.AddUObject(this, &ThisClass::HandleZoneCleared);
+		JustAvoidedHandle = CombatEvents->OnJustAvoided.AddUObject(this, &ThisClass::HandleJustAvoided);
+		DamageTakenHandle = CombatEvents->OnDamageTaken.AddUObject(this, &ThisClass::HandleDamageTaken);
 	}
 }
 
@@ -44,6 +50,10 @@ void UYSSquadSubsystem::Deinitialize()
 	if ( UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>() )
 	{
 		CombatEvents->OnManualTargetSwitched.Remove(ManualTargetSwitchedHandle);
+		CombatEvents->OnActorDefeated.Remove(ActorDefeatedHandle);
+		CombatEvents->OnZoneCleared.Remove(ZoneClearedHandle);
+		CombatEvents->OnJustAvoided.Remove(JustAvoidedHandle);
+		CombatEvents->OnDamageTaken.Remove(DamageTakenHandle);
 	}
 
 	Super::Deinitialize();
@@ -53,6 +63,95 @@ void UYSSquadSubsystem::HandleManualTargetSwitched(AActor* NewTarget)
 {
 	// 타겟 전환도 스위치 창을 열 수 있다. 열지 말지 · 남용 제어는 설정을 보고 정한다.
 	TryOpenSwitchWindow(EYSSwitchTrigger::TargetSwitch, NewTarget, 0.f);
+}
+
+void UYSSquadSubsystem::HandleAbilityHit(UYSGameplayAbility* Ability, const TArray<FHitResult>& HitResults)
+{
+	if ( IsValid(Ability) == false || Ability->GetAbilitySystemComponentFromActorInfo() != GetASC(ActiveSlot) )
+	{
+		return;
+	}
+
+	TSet<const AActor*> HitActors;
+
+	for ( const FHitResult& HitResult : HitResults )
+	{
+		if ( const AActor* HitActor = HitResult.GetActor() )
+		{
+			HitActors.Add(HitActor);
+		}
+	}
+
+	GainTagGauge(GetHitGaugeGain(Ability) * HitActors.Num());
+}
+
+void UYSSquadSubsystem::HandleActorDefeated(AActor* Defeated)
+{
+	GainTagGauge(GetDefault<UYSDeveloperSettings>()->TagGaugeGainOnKill);
+}
+
+void UYSSquadSubsystem::HandleZoneCleared(int32 ZoneSlotIndex)
+{
+	GainTagGauge(GetDefault<UYSDeveloperSettings>()->TagGaugeGainOnZoneCleared);
+}
+
+void UYSSquadSubsystem::HandleJustAvoided(AActor* Avoider)
+{
+	if ( Avoider == nullptr || Avoider != GetActivePawn() )
+	{
+		return;
+	}
+
+	GainTagGauge(GetDefault<UYSDeveloperSettings>()->TagGaugeGainOnJustAvoid);
+}
+
+void UYSSquadSubsystem::HandleDamageTaken(AActor* Target)
+{
+	if ( Target == nullptr || Target != GetActivePawn() )
+	{
+		return;
+	}
+
+	GainTagGauge(GetDefault<UYSDeveloperSettings>()->TagGaugeGainOnDamaged);
+}
+
+float UYSSquadSubsystem::GetHitGaugeGain(UYSGameplayAbility* Ability) const
+{
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const UYSAbilityPlaybackBase* Node = Ability->GetPlaybackMachine().GetCurrent();
+
+	// ReportHit 은 노드를 넘기기 전에 알린다. 지금 노드가 맞힌 노드다.
+	if ( IsValid(Node) && Node->bComboFinisher )
+	{
+		return Settings->TagGaugeGainOnComboFinisherHit;
+	}
+
+	UYSAbilitySystemComponent* ASC = GetASC(ActiveSlot);
+	const UYSAbilityDataAsset* AbilityData = IsValid(ASC) ? UYSAbilityDataAsset::GetDataAssetFromAbilitySystemComponent(ASC) : nullptr;
+
+	if ( IsValid(AbilityData) && AbilityData->IsSkillAbility(Ability->GetClass()) )
+	{
+		return Settings->TagGaugeGainOnSkillHit;
+	}
+
+	return Settings->TagGaugeGainOnHit;
+}
+
+void UYSSquadSubsystem::GainTagGauge(float BaseAmount)
+{
+	if ( Slots.Num() < 2 || BaseAmount <= 0.f )
+	{
+		return;
+	}
+
+	const UYSAbilitySystemComponent* ASC = GetASC(ActiveSlot);
+
+	if ( IsValid(ASC) == false )
+	{
+		return;
+	}
+
+	AddTagGauge(BaseAmount * ASC->GetNumericAttribute(UYSCharacterAttributeSetBase::GetTagGaugeRateAttribute()));
 }
 
 void UYSSquadSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources)
@@ -823,6 +922,12 @@ void UYSSquadSubsystem::BindSlotInputs()
 
 	for (const FYSSquadSlot& Slot : Slots)
 	{
+		if ( UYSAbilitySystemComponent* ASC = UYSAbilitySystemComponent::Get(Slot.Pawn) )
+		{
+			ASC->OnAbilityHit.RemoveAll(this);
+			ASC->OnAbilityHit.AddUObject(this, &ThisClass::HandleAbilityHit);
+		}
+
 		UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(Slot.Pawn);
 
 		if (IsValid(InputStateMachine) == false)
@@ -844,6 +949,11 @@ void UYSSquadSubsystem::UnbindSlotInputs()
 {
 	for (const FYSSquadSlot& Slot : Slots)
 	{
+		if ( UYSAbilitySystemComponent* ASC = IsValid(Slot.Pawn) ? UYSAbilitySystemComponent::Get(Slot.Pawn) : nullptr )
+		{
+			ASC->OnAbilityHit.RemoveAll(this);
+		}
+
 		UYSInputStateMachineComponent* InputStateMachine = IsValid(Slot.Pawn) ? UYSInputStateMachineComponent::Get(Slot.Pawn) : nullptr;
 
 		if (IsValid(InputStateMachine) == false)

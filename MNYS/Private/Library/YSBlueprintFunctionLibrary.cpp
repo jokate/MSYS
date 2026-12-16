@@ -29,6 +29,7 @@
 #include "Interface/YSDamageProxy.h"
 #include "Interface/YSLinkedActor.h"
 #include "Perception/AISense_Damage.h"
+#include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSObjectPoolingSubsystem.h"
 
 namespace
@@ -119,6 +120,13 @@ bool UYSBlueprintFunctionLibrary::AdmitHit(AActor* Instigator, AActor* Target, T
 			OwnerASC->ApplyGameplayEffectSpecToTarget(Spec, TargetASC);
 		}
 
+		UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(Target);
+
+		if ( bAlreadyGranted == false && IsValid(CombatEvents) )
+		{
+			CombatEvents->OnJustAvoided.Broadcast(Target);
+		}
+
 		return false;
 	}
 
@@ -160,6 +168,11 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 	EventData.EventMagnitude = FinalDamage;
 
 	ASC->HandleDamageEvent(YSTags::Event_OnHit, &EventData, DamageInfo->DamageType);
+
+	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(Target) )
+	{
+		CombatEvents->OnDamageTaken.Broadcast(Target);
+	}
 
 	if ( bWasAlive && TargetSet->GetHp() <= 0.f )
 	{

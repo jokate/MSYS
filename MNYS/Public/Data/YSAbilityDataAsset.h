@@ -42,6 +42,7 @@ class MNYS_API UYSAbilityDataAsset : public UDataAsset
 public : 
 	static UYSAbilityDataAsset* GetDataAssetFromAbilitySystemComponent(UYSAbilitySystemComponent* InASC);
 	TArray<FYSGrantedAbilityData> GetAllAbilities() const;
+	bool IsSkillAbility(const UClass* AbilityClass) const;
 	TSubclassOf<UGameplayEffect> GetBackupPassiveEffect() const { return BackupPassiveEffect; }
 	TSubclassOf<UGameplayEffect> GetStatInitEffect() const { return StatInitEffect; }
 	

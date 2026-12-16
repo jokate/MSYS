@@ -10,6 +10,8 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnManualTargetSwitched, AActor* /*NewTarg
 DECLARE_MULTICAST_DELEGATE_TwoParams(FYSOnCombatPhaseChanged, AActor* /*PhaseOwner*/, int32 /*NewPhase*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnActorDefeated, AActor* /*Defeated*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnZoneCleared, int32 /*SlotIndex*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnJustAvoided, AActor* /*Avoider*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnDamageTaken, AActor* /*Target*/);
 DECLARE_MULTICAST_DELEGATE(FYSOnSquadWiped);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnStageCleared, FName /*StageRow*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnMidBossDefeated, FName /*StageRow*/);
@@ -39,6 +41,12 @@ public :
 
 	// 구역의 남은 적이 0 이 되어 정화된 직후. 키는 구역 자리 번호.
 	FYSOnZoneCleared OnZoneCleared;
+
+	// 저스트 회피가 성공한 직후. 같은 저스트 창에서는 한 번.
+	FYSOnJustAvoided OnJustAvoided;
+
+	// 피해가 들어간 직후. 피아를 가리지 않는다. 무적으로 버려진 피해는 오지 않는다.
+	FYSOnDamageTaken OnDamageTaken;
 
 	// 스쿼드 전원이 다운됐을 때 한 번.
 	FYSOnSquadWiped OnSquadWiped;

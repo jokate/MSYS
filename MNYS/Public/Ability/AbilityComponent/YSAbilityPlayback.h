@@ -96,6 +96,10 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "표시 이름", ToolTip = "HUD 기술 칸에 보이는 이름. 비면 경로 이름의 잎을 보인다."))
 	FText DisplayName;
 
+	// 태그 게이지가 이 노드의 적중을 콤보 최종타 양으로 센다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "콤보 막타"))
+	bool bComboFinisher = false;
+
 	/** 이 노드를 담은 묶음의 번호. 맨 바깥이면 -1. 컴파일러가 채운다. */
 	UPROPERTY(VisibleAnywhere, Category = "YS | Playback", meta = (DisplayName = "부모 번호"))
 	int32 ParentIndex = INDEX_NONE;

@@ -13,6 +13,7 @@
 
 class UAbilitySystemComponent;
 class UYSAbilitySystemComponent;
+class UYSGameplayAbility;
 struct FYSCharacterInfo;
 USTRUCT()
 struct FYSSquadSlot
@@ -185,6 +186,18 @@ protected:
 
 	void HandleManualTargetSwitched(AActor* NewTarget);
 
+	void HandleAbilityHit(UYSGameplayAbility* Ability, const TArray<FHitResult>& HitResults);
+	void HandleActorDefeated(AActor* Defeated);
+	void HandleZoneCleared(int32 ZoneSlotIndex);
+	void HandleJustAvoided(AActor* Avoider);
+	void HandleDamageTaken(AActor* Target);
+
+	/** 맞은 적 하나당 수급량. 콤보 막타 노드 → 스킬 목록 → 공격 적중 순으로 본다. */
+	float GetHitGaugeGain(UYSGameplayAbility* Ability) const;
+
+	/** 스쿼드가 2인 이상일 때만 채운다. 필드 대원의 TagGaugeRate 를 곱한다. */
+	void GainTagGauge(float BaseAmount);
+
 	/** 교대 키(벤치 번호)를 받는다. 대원마다 입력 상태 머신의 원본 통로로 들어온다. */
 	UFUNCTION()
 	void HandleRawInput(const FGameplayTag& InputTag, EYSInputPhase InputPhase);
@@ -243,4 +256,8 @@ private:
 
 	FDelegateHandle WorldCleanupHandle;
 	FDelegateHandle ManualTargetSwitchedHandle;
+	FDelegateHandle ActorDefeatedHandle;
+	FDelegateHandle ZoneClearedHandle;
+	FDelegateHandle JustAvoidedHandle;
+	FDelegateHandle DamageTakenHandle;
 };

@@ -26,6 +26,19 @@ TArray<FYSGrantedAbilityData> UYSAbilityDataAsset::GetAllAbilities() const
 	return RetVal;
 }
 
+bool UYSAbilityDataAsset::IsSkillAbility(const UClass* AbilityClass) const
+{
+	if ( AbilityClass == nullptr )
+	{
+		return false;
+	}
+
+	return SkillAbilities.ContainsByPredicate([AbilityClass](const FYSGrantedAbilityData& Data)
+	{
+		return Data.AbilityClass.Get() == AbilityClass;
+	});
+}
+
 #if WITH_EDITOR
 void UYSAbilityDataAsset::PostEditChangeChainProperty(struct FPropertyChangedChainEvent& PropertyChangedEvent)
 {
