@@ -104,6 +104,10 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "강공격"))
 	bool bHeavyAttack = false;
 
+	// 노드에 들어갈 때 주인에게 붙이고 나올 때 뗀다. 어빌리티가 끝나거나 취소돼도 뗀다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "노드 동안 붙는 태그"))
+	FGameplayTagContainer OwnedTags;
+
 	/** 이 노드를 담은 묶음의 번호. 맨 바깥이면 -1. 컴파일러가 채운다. */
 	UPROPERTY(VisibleAnywhere, Category = "YS | Playback", meta = (DisplayName = "부모 번호"))
 	int32 ParentIndex = INDEX_NONE;

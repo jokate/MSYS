@@ -6,6 +6,7 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayEffect.h"
+#include "GameFramework/Character.h"
 #include "YSAbilitySystemComponent.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/Payload/YSAbilityTriggerPayload.h"
@@ -121,4 +122,16 @@ void UYSPlaybackAction_ApplyEffect::Execute(const TSharedPtr<FYSPlaybackContext>
 	}
 
 	ASC->ApplyGameplayEffectToSelf(Effect->GetDefaultObject<UGameplayEffect>(), 1.f, ASC->MakeEffectContext());
+}
+
+void UYSPlaybackAction_Launch::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const
+{
+	ACharacter* Character = Context.IsValid() ? Cast<ACharacter>(Context->Instigator) : nullptr;
+
+	if ( IsValid(Character) == false )
+	{
+		return;
+	}
+
+	Character->LaunchCharacter(FVector(0.f, 0.f, LiftSpeed), false, true);
 }

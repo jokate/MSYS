@@ -90,3 +90,17 @@ public :
 	UPROPERTY(EditAnywhere, Category = "YS | ApplyEffect", meta = (DisplayName = "걸 GE"))
 	TSubclassOf<UGameplayEffect> Effect;
 };
+
+// 주인을 위로 띄운다. 위 속도를 덮어쓰므로 떨어지던 중이면 다시 올라간다.
+UCLASS(DisplayName = "띄우기")
+class MNYS_API UYSPlaybackAction_Launch : public UYSPlaybackAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(const TSharedPtr<FYSPlaybackContext>& Context) const override;
+
+public :
+	UPROPERTY(EditAnywhere, Category = "YS | Launch", meta = (DisplayName = "위 속도 (cm/s)", ClampMin = "0"))
+	float LiftSpeed = 400.f;
+};

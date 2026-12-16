@@ -240,6 +240,7 @@ protected:
 	virtual TSharedPtr<FYSPlaybackContext> GetPlaybackContextForMachine() const override { return PlaybackContext; }
 	virtual void OnPlaybackEntering(UYSAbilityPlaybackBase& Node) override;
 	virtual void OnPlaybackEntered(UYSAbilityPlaybackBase& Node) override;
+	virtual void OnPlaybackExited(UYSAbilityPlaybackBase& Node) override;
 	virtual void OnPlaybackChainFinished() override { NotifyPlaybackChainFinished(); }
 
 private :

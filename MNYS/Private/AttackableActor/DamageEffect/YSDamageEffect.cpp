@@ -66,7 +66,8 @@ void FYSDamageEffect_Knockback::Apply(const FYSDamageEffectContext& Context) con
 		Direction.Z = 0.f;
 	}
 
-	TargetCharacter->LaunchCharacter(Direction.GetSafeNormal() * Strength + FVector::UpVector * Lift, true, true);
+	const float AppliedLift = UYSBlueprintFunctionLibrary::CanBeLaunched(TargetCharacter) ? Lift : 0.f;
+	TargetCharacter->LaunchCharacter(Direction.GetSafeNormal() * Strength + FVector::UpVector * AppliedLift, true, true);
 }
 
 void FYSDamageEffect_ApplyGameplayEffect::Apply(const FYSDamageEffectContext& Context) const

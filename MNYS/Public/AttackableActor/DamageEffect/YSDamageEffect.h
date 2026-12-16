@@ -38,6 +38,9 @@ struct MNYS_API FYSDamageEffectBase
 	virtual ~FYSDamageEffectBase() = default;
 	virtual void Apply(const FYSDamageEffectContext& Context) const {}
 
+	// 대상을 띄우는 효과인가. 피격 리액션이 맞는 순간 공중 갈래를 고르는 데 쓴다. 띄우기는 다음 틱에야 일어난다.
+	virtual bool LaunchesTarget() const { return false; }
+
 	bool CanApply(const FYSDamageEffectContext& Context) const;
 
 	// 비면 늘 적용한다. 예: 스위치 어택 적중 강조는 State.Groggy.Broken.
@@ -63,6 +66,7 @@ struct FYSDamageEffect_Knockback : public FYSDamageEffectBase
 	GENERATED_BODY()
 
 	virtual void Apply(const FYSDamageEffectContext& Context) const override;
+	virtual bool LaunchesTarget() const override { return Lift > 0.f; }
 
 	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "밀어내는 세기"))
 	float Strength = 900.f;

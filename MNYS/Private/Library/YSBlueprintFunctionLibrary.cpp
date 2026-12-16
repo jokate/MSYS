@@ -44,6 +44,24 @@ namespace
 		const bool bTargetHealthier = Owner->GetHp() * Target->GetMaxHp() < Target->GetHp() * Owner->GetMaxHp();
 		return bTargetHealthier ? GetDefault<UYSDeveloperSettings>()->RelativeEvaluationBonus : 1.f;
 	}
+
+	bool LaunchesTarget(const FYSDamageInfo& DamageInfo, AActor* Target)
+	{
+		FYSDamageEffectContext Context;
+		Context.Target = Target;
+
+		for ( const FInstancedStruct& Instanced : DamageInfo.DamageEffects )
+		{
+			const FYSDamageEffectBase* Effect = Instanced.GetPtr<FYSDamageEffectBase>();
+
+			if ( Effect != nullptr && Effect->LaunchesTarget() && Effect->CanApply(Context) )
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
 }
 
 float UYSBlueprintFunctionLibrary::GetFinalDamage(const UYSCharacterAttributeSetBase* Owner,
@@ -187,15 +205,36 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 	}
 
 	const AYSMonster* Monster = Cast<AYSMonster>(Target);
-	const bool bSuperArmor = IsValid(Monster) && Monster->StaggerGrade == EYSStaggerGrade::Firm && bHeavyAttack == false;
+	const bool bFirm = IsValid(Monster) && Monster->StaggerGrade == EYSStaggerGrade::Firm;
 
-	if ( bSuperArmor == false )
+	if ( bFirm == false || bHeavyAttack )
 	{
-		TargetASC->HandleGameplayEvent(DamageInfo->HitTag, &EventData);
+		const bool bLaunch = LaunchesTarget(*DamageInfo, Target);
+		FGameplayTag HitTag = DamageInfo->HitTag;
+
+		// 정예는 띄우거나 눕히는 공격도 강경직까지만 받는다.
+		if ( bFirm && ( bLaunch || HitTag == FGameplayTag::RequestGameplayTag(TEXT("Reaction.Knockdown"), false) ) )
+		{
+			HitTag = YSTags::Hit_Big;
+		}
+
+		// 띄우기는 이 이벤트 뒤 ApplyHitEffects 에서 걸리고 다음 틱에 뜬다. 리액션이 지금 공중 갈래를 고르게 알려 준다.
+		if ( bLaunch && CanBeLaunched(Target) )
+		{
+			EventData.TargetTags.AddTag(YSTags::State_Airborne);
+		}
+
+		TargetASC->HandleGameplayEvent(HitTag, &EventData);
 	}
 
 	// 세기 0 이하 자극은 엔진이 무효로 본다. 피해 0 히트도 ASC 이벤트처럼 맞음으로 남긴다.
 	UAISense_Damage::ReportDamageEvent(Target, Target, Instigator, FMath::Max(FinalDamage, UE_KINDA_SMALL_NUMBER), Instigator->GetActorLocation(), Target->GetActorLocation());
+}
+
+bool UYSBlueprintFunctionLibrary::CanBeLaunched(const AActor* Target)
+{
+	const AYSMonster* Monster = Cast<AYSMonster>(Target);
+	return IsValid(Monster) == false || Monster->StaggerGrade == EYSStaggerGrade::Soft;
 }
 
 FName UYSBlueprintFunctionLibrary::ResolveDamageRow(const AActor* Target, const FName& DamageRow)

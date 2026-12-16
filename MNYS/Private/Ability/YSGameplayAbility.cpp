@@ -205,6 +205,13 @@ void UYSGameplayAbility::ActivePlayback(int32 Index)
 
 void UYSGameplayAbility::OnPlaybackEntering(UYSAbilityPlaybackBase& Node)
 {
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+
+	if ( IsValid(ASC) && Node.OwnedTags.IsEmpty() == false )
+	{
+		ASC->AddLooseGameplayTags(Node.OwnedTags);
+	}
+
 	// 조준하다 취소해도 쿨다운이 돌지 않게, 시전이 확정되는 노드까지 커밋을 미룰 수 있다.
 	if ( Node.bCommitOnEnter == false || bHasCommitted )
 	{
@@ -224,6 +231,18 @@ void UYSGameplayAbility::OnPlaybackEntered(UYSAbilityPlaybackBase& Node)
 	}
 
 	bPlaybackDidWork |= Node.DidWork();
+}
+
+void UYSGameplayAbility::OnPlaybackExited(UYSAbilityPlaybackBase& Node)
+{
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+
+	if ( IsValid(ASC) == false || Node.OwnedTags.IsEmpty() )
+	{
+		return;
+	}
+
+	ASC->RemoveLooseGameplayTags(Node.OwnedTags);
 }
 
 bool UYSGameplayAbility::CheckCooldown(const FGameplayAbilitySpecHandle Handle,

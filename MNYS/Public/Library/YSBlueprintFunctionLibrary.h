@@ -36,6 +36,9 @@ public :
 	UFUNCTION(BlueprintCallable)
 	static void SendHitEventToTarget(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale = 1.f, bool bHeavyAttack = true);
 
+	/** 정예 · 보스(경직 등급 1 · 2)는 띄우거나 눕히지 않는다. */
+	static bool CanBeLaunched(const AActor* Target);
+
 	/** 이 대상에게 실제로 쓸 피해 행. 등급 0 · 1 몬스터이고 행에 대체 행이 있으면 그 행, 아니면 그대로. */
 	static FName ResolveDamageRow(const AActor* Target, const FName& DamageRow);
 	
