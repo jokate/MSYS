@@ -4,6 +4,7 @@
 #include "Subsystem/YSRunSubsystem.h"
 
 #include "YSDeveloperSettings.h"
+#include "Algo/Count.h"
 #include "Data/YSDataStruct.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
@@ -12,6 +13,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Stage/YSZoneSlot.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
+#include "Subsystem/YSRunSaveData.h"
 #include "TimerManager.h"
 
 void UYSRunSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -111,6 +113,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 	Roster = InRoster;
 	CurrentStageIndex = 0;
 	RunPhase = EYSRunPhase::InProgress;
+	SaveRun();
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 시작 — 편성 %s · 스테이지 %d개 · 첫 스테이지 %s"),
 		*FString::JoinBy(Roster, TEXT(", "), [](const FName& Row) { return Row.ToString(); }), StagePlans.Num(), *StagePlans[0].StageRow.ToString());
 	OpenCurrentStage();
@@ -126,6 +129,7 @@ bool UYSRunSubsystem::AdvanceStage()
 
 	++CurrentStageIndex;
 	ZoneStates.Reset();
+	SaveRun();
 	UE_LOG(LogTemp, Log, TEXT("[Run] 다음 스테이지 %d/%d — %s"), CurrentStageIndex + 1, StagePlans.Num(), *StagePlans[CurrentStageIndex].StageRow.ToString());
 	OpenCurrentStage();
 	return true;
@@ -139,6 +143,7 @@ void UYSRunSubsystem::EndRun(EYSRunResult Result)
 	}
 
 	RunPhase = EYSRunPhase::Ended;
+	DeleteSavedRun();
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 끝 — %s · 스테이지 %d/%d"), *UEnum::GetDisplayValueAsText(Result).ToString(), CurrentStageIndex + 1, StagePlans.Num());
 
 	if ( UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>() )
@@ -248,6 +253,7 @@ void UYSRunSubsystem::HandleStageCleared(FName StageRow)
 	}
 
 	RunPhase = EYSRunPhase::AwaitingChoice;
+	SaveRun();
 	UE_LOG(LogTemp, Log, TEXT("[Run] 스테이지 %s 클리어 — 귀환 · 계속 선택 대기. 영수증 재화 %d"), *StageRow.ToString(), Receipt.Currency);
 }
 
@@ -264,6 +270,93 @@ void UYSRunSubsystem::ResetRunData()
 	CurrentStageIndex = INDEX_NONE;
 	RiftAlert = 0;
 	Receipt = FYSRunReceipt();
+}
+
+bool UYSRunSubsystem::HasSavedRun() const
+{
+	return UGameplayStatics::DoesSaveGameExist(GetDefault<UYSDeveloperSettings>()->RunSaveSlotName, 0);
+}
+
+bool UYSRunSubsystem::ResumeSavedRun()
+{
+	if ( IsRunActive() || HasSavedRun() == false )
+	{
+		return false;
+	}
+
+	const FString& SlotName = GetDefault<UYSDeveloperSettings>()->RunSaveSlotName;
+	const UYSRunSaveData* SaveData = Cast<UYSRunSaveData>(UGameplayStatics::LoadGameFromSlot(SlotName, 0));
+
+	if ( IsValid(SaveData) == false || SaveData->Version != UYSRunSaveData::CurrentVersion )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 런 저장 %s 을 읽지 못했거나 칸 모양이 달라 버렸다."), *SlotName);
+		DeleteSavedRun();
+		return false;
+	}
+
+	const bool bActivePhase = SaveData->RunPhase == EYSRunPhase::InProgress || SaveData->RunPhase == EYSRunPhase::AwaitingChoice;
+
+	if ( bActivePhase == false || SaveData->StagePlans.IsValidIndex(SaveData->CurrentStageIndex) == false || SaveData->StagePlans[SaveData->CurrentStageIndex].StageMap.IsNull() )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 런 저장 %s 에 이어 할 스테이지가 없어 버렸다."), *SlotName);
+		DeleteSavedRun();
+		return false;
+	}
+
+	RunPhase = SaveData->RunPhase;
+	Roster = SaveData->Roster;
+	StagePlans = SaveData->StagePlans;
+	CurrentStageIndex = SaveData->CurrentStageIndex;
+	ZoneStates = SaveData->ZoneStates;
+	Receipt = SaveData->Receipt;
+	RiftAlert = SaveData->RiftAlert;
+
+	UE_LOG(LogTemp, Log, TEXT("[Run] 런 이어 하기 — 스테이지 %d/%d %s · 위협도 %d · 정화한 구역 %d곳"), CurrentStageIndex + 1, StagePlans.Num(),
+		*StagePlans[CurrentStageIndex].StageRow.ToString(), RiftAlert, Algo::CountIf(ZoneStates, [](const TPair<int32, FYSZoneState>& Pair) { return Pair.Value.bCleared; }));
+	OpenCurrentStage();
+	return true;
+}
+
+void UYSRunSubsystem::SaveRun() const
+{
+	if ( IsRunActive() == false )
+	{
+		return;
+	}
+
+	const FString& SlotName = GetDefault<UYSDeveloperSettings>()->RunSaveSlotName;
+	UYSRunSaveData* SaveData = Cast<UYSRunSaveData>(UGameplayStatics::CreateSaveGameObject(UYSRunSaveData::StaticClass()));
+
+	if ( IsValid(SaveData) == false )
+	{
+		return;
+	}
+
+	SaveData->Version = UYSRunSaveData::CurrentVersion;
+	SaveData->RunPhase = RunPhase;
+	SaveData->Roster = Roster;
+	SaveData->StagePlans = StagePlans;
+	SaveData->CurrentStageIndex = CurrentStageIndex;
+	SaveData->ZoneStates = ZoneStates;
+	SaveData->Receipt = Receipt;
+	SaveData->RiftAlert = RiftAlert;
+
+	if ( UGameplayStatics::SaveGameToSlot(SaveData, SlotName, 0) == false )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 런 저장 %s 에 쓰지 못했다."), *SlotName);
+	}
+}
+
+void UYSRunSubsystem::DeleteSavedRun() const
+{
+	const FString& SlotName = GetDefault<UYSDeveloperSettings>()->RunSaveSlotName;
+
+	if ( UGameplayStatics::DoesSaveGameExist(SlotName, 0) == false )
+	{
+		return;
+	}
+
+	UGameplayStatics::DeleteGameInSlot(SlotName, 0);
 }
 
 bool UYSRunSubsystem::IsCurrentStage(const UWorld* World) const
@@ -308,6 +401,7 @@ bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
 
 	if ( State.RemainingEnemies > 0 )
 	{
+		SaveRun();
 		return false;
 	}
 
@@ -318,6 +412,7 @@ bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
 void UYSRunSubsystem::MarkZoneCleared(int32 SlotIndex)
 {
 	ZoneStates.FindOrAdd(SlotIndex).bCleared = true;
+	SaveRun();
 }
 
 void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZoneSlot*>& Slots)
@@ -401,6 +496,7 @@ void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZo
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 스테이지 %s 거점 %d개 — %s"), *Plan.StageRow.ToString(), Plan.Outposts.Num(),
 		*FString::JoinBy(Plan.Outposts, TEXT(", "), [](const FYSOutpostPlacement& Placement) { return FString::Printf(TEXT("%s@%d"), *Placement.OutpostRow.ToString(), Placement.SlotIndex); }));
+	SaveRun();
 }
 
 TArray<FName> UYSRunSubsystem::RollOutpostKinds(const FYSStageDefinition& Definition, FRandomStream& Stream)
@@ -519,6 +615,7 @@ bool UYSRunSubsystem::CompleteOutpost(const UWorld* World, int32 OutpostIndex)
 		SetRiftAlert(RiftAlert + Increase);
 	}
 
+	SaveRun();
 	return true;
 }
 

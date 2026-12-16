@@ -113,6 +113,7 @@ namespace
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SwitchWindowInputs),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, StartingUnlocks),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, MetaSaveSlotName),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, RunSaveSlotName),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, RiftAlertHpCoefficient),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, RiftAlertDamageCoefficient),
 	};

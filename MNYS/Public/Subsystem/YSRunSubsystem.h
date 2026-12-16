@@ -97,7 +97,7 @@ struct FYSZoneState
 	int32 RemainingEnemies = 0;
 };
 
-/** 런 배치와 지금 스테이지의 구역 상태를 런 동안 메모리에 둔다. */
+/** 런 배치와 지금 스테이지의 구역 상태를 런 동안 메모리에 두고, 바뀔 때마다 런 저장 슬롯에도 쓴다. 런이 끝나면 슬롯을 지운다. */
 UCLASS()
 class MNYS_API UYSRunSubsystem : public UGameInstanceSubsystem
 {
@@ -121,6 +121,13 @@ public :
 	/** 보스를 깬 뒤 선택을 기다릴 때만 영수증을 남기고 런을 끝낸다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	bool ReturnFromRun();
+
+	UFUNCTION(BlueprintPure, Category = "YS | Run")
+	bool HasSavedRun() const;
+
+	/** 런 중이 아니고 저장한 런이 있으면 그 상태로 되돌리고 그 스테이지 맵을 연다. 칸 모양이 다르거나 맵이 비었으면 저장을 버린다. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Run")
+	bool ResumeSavedRun();
 
 	/** 런 배치를 비우고 본부 맵을 연다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
@@ -180,6 +187,10 @@ private :
 	void HandleStageCleared(FName StageRow);
 	void HandleSquadWiped();
 	void ResetRunData();
+
+	/** 런 중일 때만 쓴다. 상태를 바꾸는 곳마다 부른다. */
+	void SaveRun() const;
+	void DeleteSavedRun() const;
 
 	UPROPERTY()
 	EYSRunPhase RunPhase = EYSRunPhase::None;

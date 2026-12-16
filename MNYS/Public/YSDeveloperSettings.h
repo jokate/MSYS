@@ -96,6 +96,9 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Unlock", meta = (DisplayName = "메타 저장 슬롯 이름"))
 	FString MetaSaveSlotName = TEXT("MetaSaveSlot");
 
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "런 저장 슬롯 이름"))
+	FString RunSaveSlotName = TEXT("RunSaveSlot");
+
 	// 비어 있으면 런이 끝나도 그 맵에 머문다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "본부 맵"))
 	TSoftObjectPtr<UWorld> HQMap;
