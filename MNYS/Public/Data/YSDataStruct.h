@@ -164,7 +164,7 @@ public :
 	TObjectPtr<UYSCombatProfile> CombatProfile;
 };
 
-/** 몬스터 종 하나. 숫자 칸은 자각 배율을 곱해 UYSGE_MonsterStatInit 으로 넣는다. */
+/** 몬스터 종 하나. 숫자 칸은 위협도 배율을 곱해 UYSGE_MonsterStatInit 으로 넣는다. */
 USTRUCT()
 struct FYSMonsterSpecies : public FTableRowBase
 {

@@ -270,12 +270,12 @@ public :
 #pragma endregion
 
 #pragma region Monster
-	// 종 행이 있는 몬스터의 HP 에 (1 + 자각 × 계수) 를 곱한다.
-	UPROPERTY(EditAnywhere, Config, Category = "YS | Monster", meta = (DisplayName = "자각 HP 계수", ClampMin = "0"))
+	// 종 행이 있는 몬스터의 HP 에 (1 + 위협도 × 계수) 를 곱한다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Monster", meta = (DisplayName = "위협도 HP 계수", ClampMin = "0"))
 	float RiftAlertHpCoefficient = 0.06f;
 
-	// 종 행이 있는 몬스터의 근접 · 원거리 피해에 (1 + 자각 × 계수) 를 곱한다.
-	UPROPERTY(EditAnywhere, Config, Category = "YS | Monster", meta = (DisplayName = "자각 피해 계수", ClampMin = "0"))
+	// 종 행이 있는 몬스터의 근접 · 원거리 피해에 (1 + 위협도 × 계수) 를 곱한다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Monster", meta = (DisplayName = "위협도 피해 계수", ClampMin = "0"))
 	float RiftAlertDamageCoefficient = 0.035f;
 #pragma endregion
 

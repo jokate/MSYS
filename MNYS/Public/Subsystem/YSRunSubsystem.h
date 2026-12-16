@@ -126,7 +126,7 @@ public :
 	int32 GetRiftAlert() const { return RiftAlert; }
 	void SetRiftAlert(int32 Value);
 
-	/** 자각과 YS Developer Settings 의 계수로 낸 배율. 종 행이 있는 적에게 곱한다. */
+	/** 위협도와 YS Developer Settings 의 계수로 낸 배율. 종 행이 있는 적에게 곱한다. */
 	float GetRiftAlertHpScale() const;
 	float GetRiftAlertDamageScale() const;
 
@@ -163,7 +163,7 @@ private :
 	UPROPERTY()
 	FYSRunReceipt Receipt;
 
-	// 자각. 적 감지 Awareness 와 겹치지 않게 이름을 따로 둔다.
+	// 위협도. 타게팅의 Threat 점수와 겹치지 않게 이름을 따로 둔다.
 	UPROPERTY()
 	int32 RiftAlert = 0;
 };

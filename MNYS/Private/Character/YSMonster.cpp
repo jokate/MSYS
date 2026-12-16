@@ -121,7 +121,7 @@ void AYSMonster::LogStats() const
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[MonsterStat] %s 종 행=%s 자각=%d 경직=%d HP=%.2f/%.2f 근접=%.2f 원거리=%.2f 감소율=%.3f 이동=%.0f"),
+	UE_LOG(LogTemp, Log, TEXT("[MonsterStat] %s 종 행=%s 위협도=%d 경직=%d HP=%.2f/%.2f 근접=%.2f 원거리=%.2f 감소율=%.3f 이동=%.0f"),
 		*GetName(),
 		SpeciesRow.IsNull() ? TEXT("없음") : *SpeciesRow.RowName.ToString(),
 		IsValid(Run) ? Run->GetRiftAlert() : 0,

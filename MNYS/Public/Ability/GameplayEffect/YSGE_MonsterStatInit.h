@@ -6,7 +6,7 @@
 #include "GameplayEffect.h"
 #include "YSGE_MonsterStatInit.generated.h"
 
-/** 종 행의 숫자 칸을 덮어쓴다. 값은 AYSMonster 가 자각 배율을 곱해 SetByCaller 이름으로 넣는다. */
+/** 종 행의 숫자 칸을 덮어쓴다. 값은 AYSMonster 가 위협도 배율을 곱해 SetByCaller 이름으로 넣는다. */
 UCLASS()
 class MNYS_API UYSGE_MonsterStatInit : public UGameplayEffect
 {

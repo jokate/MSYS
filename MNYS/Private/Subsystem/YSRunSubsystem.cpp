@@ -329,7 +329,7 @@ void UYSRunSubsystem::MarkZoneCleared(int32 SlotIndex)
 void UYSRunSubsystem::SetRiftAlert(int32 Value)
 {
 	RiftAlert = FMath::Max(Value, 0);
-	UE_LOG(LogTemp, Log, TEXT("[Run] 자각 %d"), RiftAlert);
+	UE_LOG(LogTemp, Log, TEXT("[Run] 위협도 %d"), RiftAlert);
 }
 
 float UYSRunSubsystem::GetRiftAlertHpScale() const
@@ -377,7 +377,7 @@ namespace YSRunTest
 
 		if (IsValid(Run) == false || Args.IsEmpty())
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[Run] 자각 설정 실패 — 도는 게임 월드가 없거나 값이 없다. 예: YS.Run.RiftAlert 5"));
+			UE_LOG(LogTemp, Warning, TEXT("[Run] 위협도 설정 실패 — 도는 게임 월드가 없거나 값이 없다. 예: YS.Run.RiftAlert 5"));
 			return;
 		}
 
@@ -386,7 +386,7 @@ namespace YSRunTest
 
 	FAutoConsoleCommandWithWorldAndArgs Command(
 		TEXT("YS.Run.RiftAlert"),
-		TEXT("시험용으로 자각을 바꾼다. 그 뒤에 스폰한 종 행 몬스터부터 배율이 걸린다. 예: YS.Run.RiftAlert 5"),
+		TEXT("시험용으로 위협도를 바꾼다. 그 뒤에 스폰한 종 행 몬스터부터 배율이 걸린다. 예: YS.Run.RiftAlert 5"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SetRiftAlert));
 
 	void ContinueRun(UWorld* InWorld)
