@@ -116,6 +116,24 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "구역 내리는 거리", ClampMin = "0"))
 	float ZoneUnloadDistance = 4500.f;
 
+	/** 행 구조가 FYSOutpostDefinition 이 아니면 nullptr. */
+	const UDataTable* GetOutpostTable() const;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "거점 종류 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSOutpostDefinition"))
+	TSoftObjectPtr<UDataTable> OutpostTable;
+
+	// 수평 거리(cm). 구역이 달라도 잰다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "거점 간 최소 거리", ClampMin = "0"))
+	float OutpostMinDistance = 1500.f;
+
+	// 거점 하나의 위치를 이만큼 다시 뽑아도 최소 거리를 못 지키면 그 거점은 깔지 않는다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "거점 위치 다시 뽑기 횟수", ClampMin = "1"))
+	int32 OutpostPlacementTries = 30;
+
+	// 구역이 뜬 뒤 거점 위치에서 위아래로 이만큼 바닥을 찾는다(cm).
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "거점 바닥 찾기 높이", ClampMin = "0"))
+	float OutpostGroundTraceHeight = 5000.f;
+
 	// 비어 있으면 정화 판정만 하고 큐는 내지 않는다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "「상황 종료」 큐", Categories = "GameplayCue"))
 	FGameplayTag ZoneClearedCue;

@@ -22,6 +22,9 @@ public :
 	/** 상자 밖까지의 거리(cm). 안에 있으면 0. */
 	float GetDistanceTo(const FVector& Location) const;
 
+	/** 상자 안의 무작위 점(월드). 높이는 상자 가운데. */
+	FVector GetRandomPoint(FRandomStream& Stream) const;
+
 private :
 	// 스테이지 정의 표의 자리 배열 순번과 맞춘다.
 	UPROPERTY(EditInstanceOnly, Category = "YS | Stage", meta = (DisplayName = "자리 번호", ClampMin = "0"))

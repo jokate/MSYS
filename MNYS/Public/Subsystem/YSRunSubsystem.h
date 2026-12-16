@@ -7,6 +7,9 @@
 #include "General/YSStruct.h"
 #include "YSRunSubsystem.generated.h"
 
+class AYSZoneSlot;
+struct FYSStageDefinition;
+
 UENUM()
 enum class EYSRunPhase : uint8
 {
@@ -23,6 +26,25 @@ enum class EYSRunResult : uint8
 	Returned		UMETA(DisplayName = "귀환"),
 	Wiped			UMETA(DisplayName = "전멸"),
 	SortieFailed	UMETA(DisplayName = "출격 실패"),
+};
+
+USTRUCT()
+struct FYSOutpostPlacement
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName OutpostRow;
+
+	UPROPERTY()
+	int32 SlotIndex = INDEX_NONE;
+
+	// 구역 자리 액터 기준. 구역 레벨도 자리 액터 변환으로 뜨므로 다시 띄워도 같은 곳이다.
+	UPROPERTY()
+	FVector LocalLocation = FVector::ZeroVector;
+
+	UPROPERTY()
+	bool bCompleted = false;
 };
 
 /** 런 시작 때 정한 스테이지 하나의 배치. 이후 다시 뽑지 않는다. */
@@ -49,6 +71,13 @@ struct FYSStagePlan
 
 	UPROPERTY()
 	int32 ReturnCurrency = 0;
+
+	// 스테이지 맵이 처음 열릴 때 한 번 뽑는다. 자리 상자가 그 맵에 있어서 런 시작 때는 뽑지 못한다.
+	UPROPERTY()
+	bool bOutpostsRolled = false;
+
+	UPROPERTY()
+	TArray<FYSOutpostPlacement> Outposts;
 };
 
 /** 구역 하나의 런 중 상태. 처치한 액터는 구역 레벨 안의 액터 이름으로 남긴다. */
@@ -123,6 +152,15 @@ public :
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	void MarkZoneCleared(int32 SlotIndex);
 
+	/** 지금 스테이지의 거점을 아직 안 뽑았으면 자리 상자 안에서 뽑는다. 보스방 자리와 구역이 빈 자리에는 깔지 않는다. */
+	void RollOutposts(const UWorld* World, const TArray<const AYSZoneSlot*>& Slots);
+
+	/** World 가 지금 스테이지 맵이 아니면 nullptr. */
+	const TArray<FYSOutpostPlacement>* GetOutposts(const UWorld* World) const;
+
+	/** 처리하지 않은 거점이면 처리로 남기고 그 종류의 위협도 증가량만큼 올린다. */
+	bool CompleteOutpost(const UWorld* World, int32 OutpostIndex);
+
 	int32 GetRiftAlert() const { return RiftAlert; }
 	void SetRiftAlert(int32 Value);
 
@@ -134,6 +172,9 @@ private :
 	bool IsRunActive() const { return RunPhase == EYSRunPhase::InProgress || RunPhase == EYSRunPhase::AwaitingChoice; }
 
 	void OpenCurrentStage() const;
+
+	/** 종류마다 최소를 먼저 넣고 총량까지 최대가 남은 종류를 가중치로 더한 뒤 섞는다. */
+	static TArray<FName> RollOutpostKinds(const FYSStageDefinition& Definition, FRandomStream& Stream);
 
 	void HandleZoneCleared(int32 SlotIndex);
 	void HandleStageCleared(FName StageRow);

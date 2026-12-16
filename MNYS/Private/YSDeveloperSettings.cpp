@@ -107,6 +107,9 @@ namespace
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, RunEndReturnDelay),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, ZoneLoadDistance),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, ZoneUnloadDistance),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, OutpostMinDistance),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, OutpostPlacementTries),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, OutpostGroundTraceHeight),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SwitchWindowInputs),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, StartingUnlocks),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, MetaSaveSlotName),
@@ -249,6 +252,18 @@ const UDataTable* UYSDeveloperSettings::GetStageTable() const
 	const UDataTable* Table = StageTable.LoadSynchronous();
 
 	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSStageDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
+const UDataTable* UYSDeveloperSettings::GetOutpostTable() const
+{
+	const UDataTable* Table = OutpostTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSOutpostDefinition::StaticStruct()) == false )
 	{
 		return nullptr;
 	}

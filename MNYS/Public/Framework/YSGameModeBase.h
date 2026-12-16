@@ -106,6 +106,9 @@ private :
 
 	void ApplyZoneState(int32 SlotIndex, const ULevel* Level) const;
 
+	/** 이 자리의 처리하지 않은 거점을 구역 레벨 안에 스폰한다. 구역을 내리면 레벨과 함께 사라진다. */
+	void SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Level);
+
 	UPROPERTY()
 	TArray<TWeakObjectPtr<AYSZoneSlot>> ZoneSlots;
 

@@ -13,6 +13,7 @@
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "GameFramework/PlayerController.h"
+#include "Stage/YSOutpost.h"
 #include "Stage/YSZoneSlot.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
@@ -136,9 +137,17 @@ void AYSGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 
+	TArray<const AYSZoneSlot*> FoundSlots;
+
 	for ( TActorIterator<AYSZoneSlot> It(GetWorld()); It; ++It )
 	{
 		ZoneSlots.Add(*It);
+		FoundSlots.Add(*It);
+	}
+
+	if ( UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr )
+	{
+		Run->RollOutposts(GetWorld(), FoundSlots);
 	}
 
 	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
@@ -337,6 +346,7 @@ void AYSGameModeBase::UpdateZoneStreaming()
 		if ( Loaded->bStateApplied == false && Loaded->Streaming != nullptr && Loaded->Streaming->IsLevelVisible() )
 		{
 			ApplyZoneState(SlotIndex, Loaded->Streaming->GetLoadedLevel());
+			SpawnZoneOutposts(*ZoneSlot, Loaded->Streaming->GetLoadedLevel());
 			Loaded->bStateApplied = true;
 		}
 	}
@@ -384,4 +394,71 @@ void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, const ULevel* Level) const
 	}
 
 	Run->SetRemainingEnemies(SlotIndex, RemainingEnemies);
+}
+
+void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Level)
+{
+	UWorld* World = GetWorld();
+	const UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
+	const TArray<FYSOutpostPlacement>* Outposts = Run ? Run->GetOutposts(World) : nullptr;
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const UDataTable* Table = Settings->GetOutpostTable();
+
+	if ( World == nullptr || Level == nullptr || Outposts == nullptr )
+	{
+		return;
+	}
+
+	if ( Table == nullptr )
+	{
+		UE_CLOG(Outposts->IsEmpty() == false, LogTemp, Warning, TEXT("[Stage] 거점 종류 표가 없거나 행 구조가 FYSOutpostDefinition 이 아니라 거점을 띄우지 못했다."));
+		return;
+	}
+
+	const FVector TraceOffset(0.f, 0.f, Settings->OutpostGroundTraceHeight);
+
+	for ( int32 Index = 0; Index < Outposts->Num(); ++Index )
+	{
+		const FYSOutpostPlacement& Placement = (*Outposts)[Index];
+
+		if ( Placement.SlotIndex != ZoneSlot.GetSlotIndex() || Placement.bCompleted )
+		{
+			continue;
+		}
+
+		const FYSOutpostDefinition* Definition = Table->FindRow<FYSOutpostDefinition>(Placement.OutpostRow, TEXT("SpawnZoneOutposts"), false);
+		UClass* OutpostClass = Definition ? Definition->OutpostClass.LoadSynchronous() : nullptr;
+
+		if ( OutpostClass == nullptr )
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Stage] 거점 종류 %s 의 행이나 액터가 비어 거점 %d 을 띄우지 못했다."), *Placement.OutpostRow.ToString(), Index);
+			continue;
+		}
+
+		// 위치는 구역 레벨이 뜨기 전에 뽑았다. 위에서 아래로 쏴서 바닥에 올린다. 폰에 맞지 않게 지형만 본다.
+		const FVector Point = ZoneSlot.GetActorTransform().TransformPosition(Placement.LocalLocation);
+		FHitResult Hit;
+
+		if ( World->LineTraceSingleByObjectType(Hit, Point + TraceOffset, Point - TraceOffset, FCollisionObjectQueryParams(ECC_WorldStatic)) == false )
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Stage] 거점 %d (%s) 아래에 바닥이 없어 띄우지 못했다. 자리 %d"), Index, *Placement.OutpostRow.ToString(), Placement.SlotIndex);
+			continue;
+		}
+
+		FActorSpawnParameters Params;
+		Params.OverrideLevel = Level;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.bDeferConstruction = true;
+
+		const FTransform SpawnTransform(ZoneSlot.GetActorRotation(), Hit.ImpactPoint);
+		AYSOutpost* Outpost = World->SpawnActor<AYSOutpost>(OutpostClass, SpawnTransform, Params);
+
+		if ( Outpost == nullptr )
+		{
+			continue;
+		}
+
+		Outpost->InitOutpost(Index, Placement.OutpostRow);
+		Outpost->FinishSpawning(SpawnTransform);
+	}
 }

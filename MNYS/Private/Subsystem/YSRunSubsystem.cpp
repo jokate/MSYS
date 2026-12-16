@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Stage/YSZoneSlot.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "TimerManager.h"
 
@@ -188,13 +189,6 @@ void UYSRunSubsystem::HandleZoneCleared(int32 SlotIndex)
 	}
 
 	const FYSStagePlan& Plan = StagePlans[CurrentStageIndex];
-
-	// 보스방은 거점이 아니다. 깨면 스테이지가 끝난다.
-	if ( SlotIndex != Plan.BossSlotIndex )
-	{
-		SetRiftAlert(RiftAlert + 1);
-	}
-
 	UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>();
 
 	if ( CombatEvents == nullptr )
@@ -324,6 +318,199 @@ bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
 void UYSRunSubsystem::MarkZoneCleared(int32 SlotIndex)
 {
 	ZoneStates.FindOrAdd(SlotIndex).bCleared = true;
+}
+
+void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZoneSlot*>& Slots)
+{
+	if ( IsCurrentStage(World) == false || StagePlans[CurrentStageIndex].bOutpostsRolled )
+	{
+		return;
+	}
+
+	FYSStagePlan& Plan = StagePlans[CurrentStageIndex];
+	Plan.bOutpostsRolled = true;
+
+	const UDataTable* StageTable = GetDefault<UYSDeveloperSettings>()->GetStageTable();
+	const FYSStageDefinition* Definition = StageTable ? StageTable->FindRow<FYSStageDefinition>(Plan.StageRow, TEXT("Outposts"), false) : nullptr;
+
+	if ( Definition == nullptr || Definition->Outposts.IsEmpty() )
+	{
+		return;
+	}
+
+	TArray<const AYSZoneSlot*> OpenSlots;
+
+	for ( const AYSZoneSlot* ZoneSlot : Slots )
+	{
+		if ( IsValid(ZoneSlot) == false )
+		{
+			continue;
+		}
+
+		const int32 SlotIndex = ZoneSlot->GetSlotIndex();
+
+		if ( SlotIndex == Plan.BossSlotIndex || Plan.SlotZones.IsValidIndex(SlotIndex) == false || Plan.SlotZones[SlotIndex].IsNull() )
+		{
+			continue;
+		}
+
+		OpenSlots.Add(ZoneSlot);
+	}
+
+	if ( OpenSlots.IsEmpty() )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 스테이지 %s 에 거점을 깔 자리가 없다. 보스방 자리와 구역이 빈 자리는 뺀다."), *Plan.StageRow.ToString());
+		return;
+	}
+
+	FRandomStream Stream(FMath::Rand());
+	const TArray<FName> Kinds = RollOutpostKinds(*Definition, Stream);
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const float MinDistanceSquared = FMath::Square(Settings->OutpostMinDistance);
+	TArray<FVector> Placed;
+
+	for ( const FName& Kind : Kinds )
+	{
+		bool bPlaced = false;
+
+		for ( int32 Try = 0; Try < Settings->OutpostPlacementTries && bPlaced == false; ++Try )
+		{
+			const AYSZoneSlot* ZoneSlot = OpenSlots[Stream.RandRange(0, OpenSlots.Num() - 1)];
+			const FVector Point = ZoneSlot->GetRandomPoint(Stream);
+
+			const bool bTooClose = Placed.ContainsByPredicate([&Point, MinDistanceSquared](const FVector& Other)
+			{
+				return FVector::DistSquared2D(Point, Other) < MinDistanceSquared;
+			});
+
+			if ( bTooClose )
+			{
+				continue;
+			}
+
+			FYSOutpostPlacement& Placement = Plan.Outposts.AddDefaulted_GetRef();
+			Placement.OutpostRow = Kind;
+			Placement.SlotIndex = ZoneSlot->GetSlotIndex();
+			Placement.LocalLocation = ZoneSlot->GetActorTransform().InverseTransformPosition(Point);
+			Placed.Add(Point);
+			bPlaced = true;
+		}
+
+		UE_CLOG(bPlaced == false, LogTemp, Warning, TEXT("[Run] 거점 %s 을 최소 거리 안에서 깔 곳을 못 찾아 뺐다."), *Kind.ToString());
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Run] 스테이지 %s 거점 %d개 — %s"), *Plan.StageRow.ToString(), Plan.Outposts.Num(),
+		*FString::JoinBy(Plan.Outposts, TEXT(", "), [](const FYSOutpostPlacement& Placement) { return FString::Printf(TEXT("%s@%d"), *Placement.OutpostRow.ToString(), Placement.SlotIndex); }));
+}
+
+TArray<FName> UYSRunSubsystem::RollOutpostKinds(const FYSStageDefinition& Definition, FRandomStream& Stream)
+{
+	TArray<int32> Counts;
+	int32 Total = 0;
+	int32 Capacity = 0;
+
+	for ( const FYSOutpostQuota& Quota : Definition.Outposts )
+	{
+		Counts.Add(Quota.MinCount);
+		Total += Quota.MinCount;
+		Capacity += FMath::Max(Quota.MaxCount, Quota.MinCount);
+	}
+
+	const int32 TotalMin = FMath::Max(Definition.OutpostTotalMin, Total);
+	const int32 TotalMax = FMath::Clamp(Definition.OutpostTotalMax, TotalMin, FMath::Max(Capacity, TotalMin));
+	const int32 Target = Stream.RandRange(TotalMin, TotalMax);
+
+	while ( Total < Target )
+	{
+		float WeightSum = 0.f;
+
+		for ( int32 Index = 0; Index < Counts.Num(); ++Index )
+		{
+			WeightSum += Counts[Index] < Definition.Outposts[Index].MaxCount ? Definition.Outposts[Index].Weight : 0.f;
+		}
+
+		if ( WeightSum <= 0.f )
+		{
+			break;
+		}
+
+		float Pick = Stream.FRandRange(0.f, WeightSum);
+
+		for ( int32 Index = 0; Index < Counts.Num(); ++Index )
+		{
+			const float Weight = Counts[Index] < Definition.Outposts[Index].MaxCount ? Definition.Outposts[Index].Weight : 0.f;
+
+			if ( Weight <= 0.f || Pick > Weight )
+			{
+				Pick -= Weight;
+				continue;
+			}
+
+			++Counts[Index];
+			++Total;
+			break;
+		}
+	}
+
+	TArray<FName> Kinds;
+
+	for ( int32 Index = 0; Index < Counts.Num(); ++Index )
+	{
+		for ( int32 Count = 0; Count < Counts[Index]; ++Count )
+		{
+			Kinds.Add(Definition.Outposts[Index].OutpostRow);
+		}
+	}
+
+	// 앞 종류가 자리를 먼저 차지하지 않게 섞는다. 최소 거리에 걸려 빠지는 종류가 한쪽으로 몰리지 않는다.
+	for ( int32 Index = Kinds.Num() - 1; Index > 0; --Index )
+	{
+		Kinds.Swap(Index, Stream.RandRange(0, Index));
+	}
+
+	return Kinds;
+}
+
+const TArray<FYSOutpostPlacement>* UYSRunSubsystem::GetOutposts(const UWorld* World) const
+{
+	if ( IsCurrentStage(World) == false )
+	{
+		return nullptr;
+	}
+
+	return &StagePlans[CurrentStageIndex].Outposts;
+}
+
+bool UYSRunSubsystem::CompleteOutpost(const UWorld* World, int32 OutpostIndex)
+{
+	if ( RunPhase != EYSRunPhase::InProgress || IsCurrentStage(World) == false )
+	{
+		return false;
+	}
+
+	TArray<FYSOutpostPlacement>& Outposts = StagePlans[CurrentStageIndex].Outposts;
+
+	if ( Outposts.IsValidIndex(OutpostIndex) == false || Outposts[OutpostIndex].bCompleted )
+	{
+		return false;
+	}
+
+	FYSOutpostPlacement& Placement = Outposts[OutpostIndex];
+	Placement.bCompleted = true;
+
+	const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetOutpostTable();
+	const FYSOutpostDefinition* Definition = Table ? Table->FindRow<FYSOutpostDefinition>(Placement.OutpostRow, TEXT("CompleteOutpost"), false) : nullptr;
+	const int32 Increase = Definition ? Definition->ThreatIncrease : 0;
+
+	UE_CLOG(Definition == nullptr, LogTemp, Warning, TEXT("[Run] 거점 종류 표에 %s 행이 없어 위협도를 올리지 않았다."), *Placement.OutpostRow.ToString());
+	UE_LOG(LogTemp, Log, TEXT("[Run] 거점 %d (%s) 처리 — 위협도 +%d"), OutpostIndex, *Placement.OutpostRow.ToString(), Increase);
+
+	if ( Increase > 0 )
+	{
+		SetRiftAlert(RiftAlert + Increase);
+	}
+
+	return true;
 }
 
 void UYSRunSubsystem::SetRiftAlert(int32 Value)

@@ -15,6 +15,7 @@ class UNiagaraSystem;
 class UGameplayEffect;
 class UYSCombatProfile;
 class UYSGroggyProfile;
+class AYSOutpost;
 
 UENUM(BlueprintType)
 enum class EYSDamageType : uint8
@@ -212,6 +213,39 @@ struct FYSZoneSlotCandidates
 	TArray<TSoftObjectPtr<UWorld>> ZoneLevels;
 };
 
+/** 거점 종류 표의 행. 행 이름이 거점 종류다. */
+USTRUCT()
+struct FYSOutpostDefinition : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "거점 액터"))
+	TSoftClassPtr<AYSOutpost> OutpostClass;
+
+	// 이 거점을 처리하면 위협도에 더한다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "위협도 증가량", ClampMin = "0"))
+	int32 ThreatIncrease = 1;
+};
+
+/** 스테이지 하나에 거점 종류 하나를 몇 개 깔지. */
+USTRUCT()
+struct FYSOutpostQuota
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "거점 종류 (거점 종류 표의 행)"))
+	FName OutpostRow;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "최소", ClampMin = "0"))
+	int32 MinCount = 0;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "최대", ClampMin = "0"))
+	int32 MaxCount = 1;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "가중치", ClampMin = "0"))
+	float Weight = 1.f;
+};
+
 /** 스테이지 정의 표의 행. 자리 배열의 순번이 스테이지 맵에 놓인 구역 자리 액터의 자리 번호다. */
 USTRUCT()
 struct FYSStageDefinition : public FTableRowBase
@@ -235,6 +269,16 @@ struct FYSStageDefinition : public FTableRowBase
 	// 이 스테이지 보스를 깨면 런 영수증에 더한다. 귀환하거나 런을 깨야 남는다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "귀환 재화", ClampMin = "0"))
 	int32 ReturnCurrency = 0;
+
+	// 종류마다 최소만큼 먼저 깔고, 총량까지 가중치로 더 뽑는다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "거점 종류별 개수"))
+	TArray<FYSOutpostQuota> Outposts;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "거점 총량 최소", ClampMin = "0"))
+	int32 OutpostTotalMin = 6;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "거점 총량 최대", ClampMin = "0"))
+	int32 OutpostTotalMax = 9;
 };
 
 /** 해금 표의 행. 행 이름이 해금 ID 다 — 캐릭터면 캐릭터 표의 행 이름. */

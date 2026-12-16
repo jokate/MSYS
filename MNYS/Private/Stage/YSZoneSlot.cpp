@@ -23,3 +23,10 @@ float AYSZoneSlot::GetDistanceTo(const FVector& Location) const
 	const FVector Extent = Bounds->GetScaledBoxExtent();
 	return FMath::Sqrt(FBox(-Extent, Extent).ComputeSquaredDistanceToPoint(Local));
 }
+
+FVector AYSZoneSlot::GetRandomPoint(FRandomStream& Stream) const
+{
+	const FVector Extent = Bounds->GetScaledBoxExtent();
+	const FVector Local(Stream.FRandRange(-Extent.X, Extent.X), Stream.FRandRange(-Extent.Y, Extent.Y), 0.f);
+	return Bounds->GetComponentTransform().TransformPositionNoScale(Local);
+}
