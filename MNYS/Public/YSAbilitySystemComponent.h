@@ -22,6 +22,9 @@ struct FYSCooldownEntry
 	UPROPERTY()
 	TSubclassOf<UGameplayAbility> AbilityClass;
 
+	UPROPERTY()
+	FName CooldownGroup;
+
 	// 쓴 충전마다 다시 차는 시각. 오름차순이다.
 	UPROPERTY()
 	TArray<float> RechargeEndTimes;
@@ -111,6 +114,9 @@ public:
 	
 	void StartCoolDown(TSubclassOf<UGameplayAbility> Ability, float Duration);
 
+	/** 두 어빌리티가 같은 쿨다운을 세는가. 같은 클래스이거나 같은 쿨다운 묶음이다. */
+	bool SharesCooldown(TSubclassOf<UGameplayAbility> A, TSubclassOf<UGameplayAbility> B) const;
+
 	AActor* GetLastJustAvoidInstigator() const { return LastJustAvoidInstigator.Get(); }
 	
 protected:
@@ -126,6 +132,9 @@ protected:
 	FGameplayTagContainer GetDataInputTag(const UClass* AbilityClass) const;
 
 	const FYSCooldownEntry* FindCooldownEntry(TSubclassOf<UGameplayAbility> Ability) const;
+	FYSCooldownEntry* FindCooldownEntry(TSubclassOf<UGameplayAbility> Ability);
+	static FName GetCooldownGroup(TSubclassOf<UGameplayAbility> Ability);
+	static bool IsCooldownEntryOf(const FYSCooldownEntry& Entry, TSubclassOf<UGameplayAbility> Ability);
 	void ScheduleRechargeTimer(TSubclassOf<UGameplayAbility> Ability);
 
 public :

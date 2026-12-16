@@ -733,6 +733,18 @@ int32 UYSGameplayAbility::GetMaxCharges() const
 	return FMath::Max(SkillInfo->MaxCharges, 1);
 }
 
+FName UYSGameplayAbility::GetCooldownGroup() const
+{
+	const FYSSkillInfo* SkillInfo = GetSkillInfo();
+
+	if ( SkillInfo == nullptr )
+	{
+		return NAME_None;
+	}
+
+	return SkillInfo->CooldownGroup;
+}
+
 bool UYSGameplayAbility::HasCommitOnEnterNode()
 {
 	for ( const TObjectPtr<UYSAbilityPlaybackBase>& Playback : GetPlaybackArray() )

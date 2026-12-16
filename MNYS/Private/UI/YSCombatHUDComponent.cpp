@@ -334,7 +334,7 @@ void UYSCombatHUDComponent::RefreshSkillSlots(TSubclassOf<UGameplayAbility> Abil
 	{
 		const TSubclassOf<UGameplayAbility> SlotAbility = SkillSlot->GetAbility();
 
-		if ( SlotAbility == nullptr || (Ability != nullptr && SlotAbility != Ability) )
+		if ( SlotAbility == nullptr || (Ability != nullptr && YSASC->SharesCooldown(SlotAbility, Ability) == false) )
 		{
 			continue;
 		}

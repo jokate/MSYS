@@ -175,6 +175,8 @@ public:
 	// 쿨다운을 확인할 때마다 여기서 읽는다. 강화로 충전 수가 바뀌면 이 한 곳을 고친다.
 	int32 GetMaxCharges() const;
 
+	FName GetCooldownGroup() const;
+
 	/** 그래프 에셋의 사본, 그래프가 없으면 클래스 기본. 첫 호출에서 사본을 만들므로 const 가 아니다 (EnsureRuntimePlaybacks). */
 	const TArray<TObjectPtr<UYSAbilityPlaybackBase>>& GetPlaybackArray();
 

@@ -97,6 +97,10 @@ public :
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Cooldown", meta = (DisplayName = "최대 충전 수", ClampMin = "1", EditCondition = "bHasCooldown"))
 	int32 MaxCharges = 1;
 
+	// 같은 이름을 적은 행끼리 쿨다운을 같이 센다. 어빌리티가 바뀌어도 쿨다운이 이어진다. 비면 어빌리티마다 따로 센다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Cooldown", meta = (DisplayName = "쿨다운 묶음", EditCondition = "bHasCooldown"))
+	FName CooldownGroup;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Type")
 	EYSSkillType SkillType = EYSSkillType::Basic;
 };

@@ -384,8 +384,56 @@ const FYSCooldownEntry* UYSAbilitySystemComponent::FindCooldownEntry(TSubclassOf
 {
 	return CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
 	{
-		return Entry.AbilityClass == Ability;
+		return IsCooldownEntryOf(Entry, Ability);
 	});
+}
+
+FYSCooldownEntry* UYSAbilitySystemComponent::FindCooldownEntry(TSubclassOf<UGameplayAbility> Ability)
+{
+	return CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
+	{
+		return IsCooldownEntryOf(Entry, Ability);
+	});
+}
+
+FName UYSAbilitySystemComponent::GetCooldownGroup(TSubclassOf<UGameplayAbility> Ability)
+{
+	if ( Ability == nullptr )
+	{
+		return NAME_None;
+	}
+
+	const UYSGameplayAbility* AbilityCDO = Cast<UYSGameplayAbility>(Ability->GetDefaultObject());
+
+	if ( IsValid(AbilityCDO) == false )
+	{
+		return NAME_None;
+	}
+
+	return AbilityCDO->GetCooldownGroup();
+}
+
+bool UYSAbilitySystemComponent::IsCooldownEntryOf(const FYSCooldownEntry& Entry, TSubclassOf<UGameplayAbility> Ability)
+{
+	const FName Group = GetCooldownGroup(Ability);
+
+	if ( Group.IsNone() )
+	{
+		return Entry.CooldownGroup.IsNone() && Entry.AbilityClass == Ability;
+	}
+
+	return Entry.CooldownGroup == Group;
+}
+
+bool UYSAbilitySystemComponent::SharesCooldown(TSubclassOf<UGameplayAbility> A, TSubclassOf<UGameplayAbility> B) const
+{
+	if ( A == B )
+	{
+		return true;
+	}
+
+	const FName Group = GetCooldownGroup(A);
+	return Group.IsNone() == false && Group == GetCooldownGroup(B);
 }
 
 float UYSAbilitySystemComponent::GetNextRechargeEndTime(TSubclassOf<UGameplayAbility> Ability) const
@@ -441,14 +489,11 @@ int32 UYSAbilitySystemComponent::GetRechargingCount(TSubclassOf<UGameplayAbility
 
 void UYSAbilitySystemComponent::StartCoolDown(TSubclassOf<UGameplayAbility> Ability, float Duration)
 {
-	FYSCooldownEntry* Entry = CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
-	{
-		return Entry.AbilityClass == Ability;
-	});
+	FYSCooldownEntry* Entry = FindCooldownEntry(Ability);
 
 	if ( Entry == nullptr )
 	{
-		Entry = &CooldownEntries.Add_GetRef(FYSCooldownEntry{ Ability });
+		Entry = &CooldownEntries.Add_GetRef(FYSCooldownEntry{ Ability, GetCooldownGroup(Ability) });
 	}
 
 	const float Now = GetWorld()->GetTimeSeconds();
@@ -468,10 +513,7 @@ void UYSAbilitySystemComponent::StartCoolDown(TSubclassOf<UGameplayAbility> Abil
 
 void UYSAbilitySystemComponent::ScheduleRechargeTimer(TSubclassOf<UGameplayAbility> Ability)
 {
-	FYSCooldownEntry* Entry = CooldownEntries.FindByPredicate([Ability](const FYSCooldownEntry& Entry)
-	{
-		return Entry.AbilityClass == Ability;
-	});
+	FYSCooldownEntry* Entry = FindCooldownEntry(Ability);
 
 	UWorld* World = GetWorld();
 
