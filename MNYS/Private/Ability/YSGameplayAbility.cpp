@@ -170,7 +170,7 @@ float FYSAbilityHitContext::GetEffectScale() const
 
 bool FYSAbilityHitContext::IsHeavyAttack() const
 {
-	const UYSGameplayAbility* Ability = OwningAbility.Get();
+	UYSGameplayAbility* Ability = OwningAbility.Get();
 
 	if ( IsValid(Ability) == false )
 	{
