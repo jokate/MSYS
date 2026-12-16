@@ -4,6 +4,7 @@
 #include "Ability/Ability/YSGameplayAbility_Hit.h"
 
 #include "AbilitySystemComponent.h"
+#include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "YSBattleActor.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "General/YSGameplayTag.h"
@@ -14,6 +15,22 @@ void UYSGameplayAbility_Hit::ActivateAbility(const FGameplayAbilitySpecHandle Ha
                                              const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+
+	if ( IsActive() == false )
+	{
+		return;
+	}
+
+	// 착지 대기 · 다운 유지 노드는 몽타주가 없어 사망 몽타주에 끊기지 않는다.
+	UAbilityTask_WaitGameplayEvent* WaitDead = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, YSTags::Event_OnDead, nullptr, true);
+
+	if ( IsValid(WaitDead) == false )
+	{
+		return;
+	}
+
+	WaitDead->EventReceived.AddDynamic(this, &ThisClass::OnOwnerDead);
+	WaitDead->ReadyForActivation();
 	
 	//_ProcessDamage(TriggerEventData);
 }
@@ -61,6 +78,11 @@ void UYSGameplayAbility_Hit::SetupPlayBack(const FGameplayEventData* TriggerEven
 	}
 
 	Super::SetupPlayBack(TriggerEventData);
+}
+
+void UYSGameplayAbility_Hit::OnOwnerDead(FGameplayEventData Payload)
+{
+	CancelAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true);
 }
 
 bool UYSGameplayAbility_Hit::CanActivateAbility(const FGameplayAbilitySpecHandle Handle,
