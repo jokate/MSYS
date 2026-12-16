@@ -47,6 +47,9 @@ public:
 	/** 폰이나 컨트롤러 어느 쪽을 넘겨도 찾는다. */
 	static UYSCombatTargetComponent* Get(const AActor* PawnOrController);
 
+	/** 폰에서 현재 타겟을 보는 수평 회전. 컴포넌트 · 타겟이 없거나 겹쳐 있으면 false. */
+	static bool GetRotationToCurrentTarget(const AActor* Pawn, FRotator& OutRotation);
+
 	UFUNCTION(BlueprintPure, Category = "YS | CombatTarget")
 	AActor* GetCurrentTarget() const { return CurrentTarget.Get(); }
 

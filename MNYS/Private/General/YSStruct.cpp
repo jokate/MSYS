@@ -67,3 +67,11 @@ void FGameplayEventSendData::SendToActor(AActor* Actor) const
 
 	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Actor, TargetToTrigger, MakeEventData(Actor));
 }
+
+bool FGameplayEventSendData::CarriesHit() const
+{
+	return TriggerPayloads.ContainsByPredicate([](const UYSAbilityTriggerPayload* Payload)
+	{
+		return ::IsValid(Payload) && ( Payload->IsA<UYSAbilityTriggerPayload_Trace>() || Payload->IsA<UYSAbilityTriggerPayload_DirectHit>() );
+	});
+}

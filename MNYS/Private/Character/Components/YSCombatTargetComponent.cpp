@@ -43,6 +43,27 @@ UYSCombatTargetComponent* UYSCombatTargetComponent::Get(const AActor* PawnOrCont
 	return PawnOrController->FindComponentByClass<UYSCombatTargetComponent>();
 }
 
+bool UYSCombatTargetComponent::GetRotationToCurrentTarget(const AActor* Pawn, FRotator& OutRotation)
+{
+	const UYSCombatTargetComponent* CombatTarget = Get(Pawn);
+	const AActor* Target = IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
+
+	if ( IsValid(Target) == false )
+	{
+		return false;
+	}
+
+	const FVector ToTarget = (Target->GetActorLocation() - Pawn->GetActorLocation()).GetSafeNormal2D();
+
+	if ( ToTarget.IsNearlyZero() )
+	{
+		return false;
+	}
+
+	OutRotation = ToTarget.Rotation();
+	return true;
+}
+
 void UYSCombatTargetComponent::BeginPlay()
 {
 	Super::BeginPlay();

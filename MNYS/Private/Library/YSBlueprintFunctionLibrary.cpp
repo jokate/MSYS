@@ -13,6 +13,9 @@
 #include "YSDeveloperSettings.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
+#include "AnimNotify/YSAnimNotify_SendGameplayEvent.h"
+#include "AnimNotifyState/YSAnimNotifyState_SendGameplayTagEvent.h"
+#include "Animation/AnimMontage.h"
 #include "AttackableActor/YSAttackableBase.h"
 #include "AttackableActor/YSTelegraphActor.h"
 #include "AttackableActor/DamageEffect/YSDamageEffect.h"
@@ -579,3 +582,21 @@ bool UYSBlueprintFunctionLibrary::ApplyHitToTarget(AActor* Source, AActor* Damag
 	return true;
 }
 
+bool UYSBlueprintFunctionLibrary::MontageCarriesHit(const UAnimMontage* Montage)
+{
+	if ( IsValid(Montage) == false )
+	{
+		return false;
+	}
+
+	return Montage->Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event)
+	{
+		if ( const UYSAnimNotifyState_SendGameplayTagEvent* State = Cast<UYSAnimNotifyState_SendGameplayTagEvent>(Event.NotifyStateClass) )
+		{
+			return State->TriggerGameplayData.CarriesHit() || State->EndTriggerGameplayData.CarriesHit();
+		}
+
+		const UYSAnimNotify_SendGameplayEvent* Notify = Cast<UYSAnimNotify_SendGameplayEvent>(Event.Notify);
+		return IsValid(Notify) && Notify->TriggerGameplayData.CarriesHit();
+	});
+}

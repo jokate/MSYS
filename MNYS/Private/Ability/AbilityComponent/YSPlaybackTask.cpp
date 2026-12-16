@@ -186,10 +186,30 @@ void UYSPlaybackTask_PlayMontage::OnStart()
 	}
 
 	// 재생 시작 중 동기로 취소돼 노드가 이미 멈췄으면 워프를 걸지 않는다. 푸는 쪽(OnStop)이 이미 지나갔다.
-	if ( IsRunning() )
+	if ( IsRunning() == false )
 	{
-		Selector->SetMotionWarp(Ability, true);
+		return;
 	}
+
+	FaceCurrentTargetForAttack(Ability->GetAvatarActorFromActorInfo(), Montage);
+	Selector->SetMotionWarp(Ability, true);
+}
+
+void UYSPlaybackTask_PlayMontage::FaceCurrentTargetForAttack(AActor* Avatar, const UAnimMontage* Montage) const
+{
+	if ( IsValid(Avatar) == false || UYSBlueprintFunctionLibrary::MontageCarriesHit(Montage) == false )
+	{
+		return;
+	}
+
+	FRotator ToTarget;
+
+	if ( UYSCombatTargetComponent::GetRotationToCurrentTarget(Avatar, ToTarget) == false )
+	{
+		return;
+	}
+
+	Avatar->SetActorRotation(FRotator(0.f, ToTarget.Yaw, 0.f));
 }
 
 void UYSPlaybackTask_PlayMontage::OnStop()

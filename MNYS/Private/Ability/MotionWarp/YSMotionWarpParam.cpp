@@ -10,6 +10,7 @@
 #include "Animation/AnimMontage.h"
 #include "Character/YSPlayerController.h"
 #include "Character/Components/YSCombatTargetComponent.h"
+#include "Library/YSBlueprintFunctionLibrary.h"
 #include "MotionWarp/UYSMotionWarpingComponent.h"
 
 namespace
@@ -94,27 +95,19 @@ void FYSMotionWarpParam::ResolveMotionWarp(const UYSGameplayAbility* InAbility) 
 
 void FYSMotionWarpParam::FaceCombatTarget(const UYSGameplayAbility* InAbility, const AActor* OwnerActor, FMotionWarpingTarget& InOutTarget) const
 {
-	if ( InAbility->bFaceCombatTarget == false )
+	if ( UYSBlueprintFunctionLibrary::MontageCarriesHit(InAbility->GetCurrentMontage()) == false )
 	{
 		return;
 	}
 
-	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(OwnerActor);
-	const AActor* TargetActor = IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
+	FRotator ToTarget;
 
-	if ( IsValid(TargetActor) == false )
+	if ( UYSCombatTargetComponent::GetRotationToCurrentTarget(OwnerActor, ToTarget) == false )
 	{
 		return;
 	}
 
-	const FVector ToTarget = (TargetActor->GetActorLocation() - OwnerActor->GetActorLocation()).GetSafeNormal2D();
-
-	if ( ToTarget.IsNearlyZero() )
-	{
-		return;
-	}
-
-	InOutTarget.Rotation = ToTarget.Rotation();
+	InOutTarget.Rotation = ToTarget;
 }
 
 void FYSMotionWarpParam::ReleaseMotionWarp(const UYSGameplayAbility* InAbility) const

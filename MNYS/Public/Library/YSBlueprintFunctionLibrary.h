@@ -15,6 +15,7 @@ struct FYSSpawnActorConfig;
 struct FYSStaggerRule;
 struct FYSTransformPolicyContext;
 class UYSGameplayAbility;
+class UAnimMontage;
 class UAbilitySystemComponent;
 class UYSCharacterAttributeSetBase;
 class UWorld;
@@ -70,5 +71,8 @@ public :
 	/** 임팩트는 공격 1회에 한 번이라 여기 넣지 않고 호출자가 대상 루프 밖에서 부른다. */
 	static bool ApplyHitToTarget(AActor* Source, AActor* DamageInstigator, AActor* Target, const FName& DamageRow, float EffectScale,
 		const FHitResult& HitResult, const FRotator& EffectRotation, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr, EYSHitTrait HitTraits = EYSHitTrait::None);
+
+	/** 몽타주에 공격 판정(트레이스 · 확정 히트) 노티파이가 있나. 회피 · 버프 · 피격 몽타주를 공격과 가르는 기준이다. */
+	static bool MontageCarriesHit(const UAnimMontage* Montage);
 };
 

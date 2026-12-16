@@ -271,10 +271,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Movement", meta = (DisplayName = "어빌리티 중 캐릭터 통과"))
 	bool bPassThroughPawnsDuringAbility = false;
 
-	// 켜면 몽타주 워프가 현재 전투 타겟 쪽을 본다 (워프의 회전만 바꾼다). 타겟이 없으면 워프 설정 그대로.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Movement", meta = (DisplayName = "공격은 현재 타겟을 향한다"))
-	bool bFaceCombatTarget = false;
-
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Event Actions", meta = (Categories = "Event"))
 	TMap<FGameplayTag, FYSEventPayload> EventActionMap;
 

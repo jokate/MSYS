@@ -58,6 +58,9 @@ public :
 	/** 액터 자신이 보낸 이벤트로 그 액터의 ASC 에 보낸다 (애님 노티파이용). */
 	void SendToActor(AActor* Actor) const;
 
+	/** 트레이스나 확정 히트 페이로드를 실었나. */
+	bool CarriesHit() const;
+
 public :
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FGameplayTag TargetToTrigger;
