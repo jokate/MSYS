@@ -100,6 +100,10 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "콤보 막타"))
 	bool bComboFinisher = false;
 
+	// 정예(경직 등급 1)는 이 노드가 낸 판정에만 경직한다. 판정이 시작될 때의 노드로 정한다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "강공격"))
+	bool bHeavyAttack = false;
+
 	/** 이 노드를 담은 묶음의 번호. 맨 바깥이면 -1. 컴파일러가 채운다. */
 	UPROPERTY(VisibleAnywhere, Category = "YS | Playback", meta = (DisplayName = "부모 번호"))
 	int32 ParentIndex = INDEX_NONE;

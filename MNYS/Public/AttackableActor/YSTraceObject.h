@@ -60,6 +60,9 @@ private:
 
 	TWeakPtr<FYSAbilityHitContext> HitContext;
 
+	// 투사체는 노드가 넘어간 뒤에 맞으므로 만들 때 정한다.
+	bool bHeavyAttack = false;
+
 	bool bEnded = false;
 
 	UPROPERTY()

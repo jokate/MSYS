@@ -139,7 +139,7 @@ bool UYSBlueprintFunctionLibrary::AdmitHit(AActor* Instigator, AActor* Target, T
 	return TargetASC->HasMatchingGameplayTag(YSTags::Invincible) == false;
 }
 
-void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale)
+void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale, bool bHeavyAttack)
 {
 	const FYSDamageInfo* DamageInfo = UYSDeveloperSettings::GetDamageInfo(SkillID);
 
@@ -186,7 +186,14 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 		UYSGroggyAttributeSet::ApplyGroggyDamage(Instigator, Target, DamageInfo->GroggyDamage * EffectScale);
 	}
 
-	TargetASC->HandleGameplayEvent(DamageInfo->HitTag, &EventData);
+	const AYSMonster* Monster = Cast<AYSMonster>(Target);
+	const bool bSuperArmor = IsValid(Monster) && Monster->StaggerGrade == EYSStaggerGrade::Firm && bHeavyAttack == false;
+
+	if ( bSuperArmor == false )
+	{
+		TargetASC->HandleGameplayEvent(DamageInfo->HitTag, &EventData);
+	}
+
 	// 세기 0 이하 자극은 엔진이 무효로 본다. 피해 0 히트도 ASC 이벤트처럼 맞음으로 남긴다.
 	UAISense_Damage::ReportDamageEvent(Target, Target, Instigator, FMath::Max(FinalDamage, UE_KINDA_SMALL_NUMBER), Instigator->GetActorLocation(), Target->GetActorLocation());
 }
@@ -500,14 +507,14 @@ AActor* UYSBlueprintFunctionLibrary::ResolveDamageInstigator(AActor* Actor)
 
 bool UYSBlueprintFunctionLibrary::ApplyHitToTarget(AActor* Source, AActor* DamageInstigator, AActor* Target,
 	const FName& DamageRow, float EffectScale, const FHitResult& HitResult, const FRotator& EffectRotation,
-	TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted)
+	TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, bool bHeavyAttack)
 {
 	if ( AdmitHit(DamageInstigator, Target, JustAvoidGranted) == false )
 		return false;
 
 	const FName ResolvedRow = ResolveDamageRow(Target, DamageRow);
 
-	SendHitEventToTarget(DamageInstigator, Target, ResolvedRow, EffectScale);
+	SendHitEventToTarget(DamageInstigator, Target, ResolvedRow, EffectScale, bHeavyAttack);
 	SpawnEffects(DamageInstigator, ResolvedRow, HitResult.ImpactPoint, EffectRotation);
 	ApplyHitEffects(Source, DamageInstigator, Target, ResolvedRow, HitResult);
 

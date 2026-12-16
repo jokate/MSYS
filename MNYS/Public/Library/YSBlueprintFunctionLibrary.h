@@ -31,9 +31,10 @@ public :
 	/** 피해 입구 검사. 아군 → 사망 → ASC · 속성 유효 → 저스트 회피 창 → 무적 순으로 거른다. 저스트 회피 창이면 피해 대신 저스트 회피 GE 를 부여하고 false. JustAvoidGranted 는 연속 히트처럼 같은 대상을 반복 검사하는 호출자의 기록이다 (창 안에서는 GE 를 한 번만 걸고 창 밖이면 지운다. nullptr 이면 매번 건다). true 면 피해 · 히트 이벤트 · 이펙트를 보내도 된다. */
 	static bool AdmitHit(AActor* Instigator, AActor* Target, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr);
 
-	/** @param EffectScale  HP 피해(고정 피해 제외)와 그로기 피해에 곱한다 (스위치 남용 감쇠 등). 무적 대상에게는 아무것도 보내지 않는다. */
+	/** @param EffectScale  HP 피해(고정 피해 제외)와 그로기 피해에 곱한다 (스위치 남용 감쇠 등). 무적 대상에게는 아무것도 보내지 않는다.
+	 *  @param bHeavyAttack  false 면 정예(경직 등급 1)에게 피격 모션(HitTag)을 보내지 않는다. BP 호출은 기본값으로 지금처럼 모두 경직시킨다. */
 	UFUNCTION(BlueprintCallable)
-	static void SendHitEventToTarget(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale = 1.f);
+	static void SendHitEventToTarget(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale = 1.f, bool bHeavyAttack = true);
 
 	/** 이 대상에게 실제로 쓸 피해 행. 등급 0 · 1 몬스터이고 행에 대체 행이 있으면 그 행, 아니면 그대로. */
 	static FName ResolveDamageRow(const AActor* Target, const FName& DamageRow);
@@ -59,6 +60,6 @@ public :
 
 	/** 임팩트는 공격 1회에 한 번이라 여기 넣지 않고 호출자가 대상 루프 밖에서 부른다. */
 	static bool ApplyHitToTarget(AActor* Source, AActor* DamageInstigator, AActor* Target, const FName& DamageRow, float EffectScale,
-		const FHitResult& HitResult, const FRotator& EffectRotation, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr);
+		const FHitResult& HitResult, const FRotator& EffectRotation, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr, bool bHeavyAttack = false);
 };
 

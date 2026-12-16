@@ -168,6 +168,19 @@ float FYSAbilityHitContext::GetEffectScale() const
 	return IsValid(Ability) ? Ability->GetEffectScale() : EndedEffectScale;
 }
 
+bool FYSAbilityHitContext::IsHeavyAttack() const
+{
+	const UYSGameplayAbility* Ability = OwningAbility.Get();
+
+	if ( IsValid(Ability) == false )
+	{
+		return false;
+	}
+
+	const UYSAbilityPlaybackBase* Node = Ability->GetPlaybackMachine().GetCurrent();
+	return Node != nullptr && Node->bHeavyAttack;
+}
+
 UYSGameplayAbility::UYSGameplayAbility()
 {
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
