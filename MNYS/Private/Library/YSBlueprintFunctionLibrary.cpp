@@ -212,10 +212,10 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 		const bool bLaunch = LaunchesTarget(*DamageInfo, Target);
 		FGameplayTag HitTag = DamageInfo->HitTag;
 
-		// 정예는 띄우거나 눕히는 공격도 강경직까지만 받는다.
-		if ( bFirm && ( bLaunch || HitTag == FGameplayTag::RequestGameplayTag(TEXT("Reaction.Knockdown"), false) ) )
+		// 정예는 약경직만 받는다. 강경직은 다운으로 이어져서 띄우기 · 넉다운과 함께 막는다.
+		if ( bFirm && ( bLaunch || HitTag == YSTags::Hit_Big || HitTag == FGameplayTag::RequestGameplayTag(TEXT("Reaction.Knockdown"), false) ) )
 		{
-			HitTag = YSTags::Hit_Big;
+			HitTag = YSTags::Hit_Normal;
 		}
 
 		// 띄우기는 이 이벤트 뒤 ApplyHitEffects 에서 걸리고 다음 틱에 뜬다. 리액션이 지금 공중 갈래를 고르게 알려 준다.
