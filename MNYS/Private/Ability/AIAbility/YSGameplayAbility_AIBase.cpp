@@ -8,6 +8,7 @@
 #include "AI/Component/YSAIPerceptionComponent.h"
 #include "Data/YSAbilityDataAsset.h"
 #include "EnvironmentQuery/EnvQuery.h"
+#include "General/YSGameplayTag.h"
 #include "General/YSStruct.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
@@ -152,6 +153,20 @@ FYSAIAbilitySelection UYSGameplayAbility_AIBase::SelectAbility(UYSAbilitySystemC
 
 	CollectRequestPermits(Selection);
 	return Selection;
+}
+
+bool UYSGameplayAbility_AIBase::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
+{
+	const UAbilitySystemComponent* ASC = ActorInfo != nullptr ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+
+	// 리액션 몽타주가 공격 몽타주를 끊으면 AI 가 같은 프레임에 공격을 다시 걸어 리액션을 덮는다.
+	if ( IsValid(ASC) && ASC->HasMatchingGameplayTag(YSTags::AISuppress_HitReact) )
+	{
+		return false;
+	}
+
+	return Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);
 }
 
 FYSAIAbilityScore UYSGameplayAbility_AIBase::EvaluateScore(const FGameplayAbilitySpec& Spec,

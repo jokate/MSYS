@@ -87,6 +87,8 @@ namespace YSTags
 
 	// 브레이크 중인 적. UYSGE_GroggyBreak 가 부여한다 (UI · 상태별 피해 배율 · 페이즈 전환 보류).
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Groggy_Broken);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Airborne);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Down);
 
 	// AI 억제 — 캐릭터 고유 (ASC에 부여, ActivationOwnedTags/루즈 태그)
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(AISuppress);

@@ -79,6 +79,8 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(State_Save_TripleEcho, "State.Save.TripleEcho");
 
 	UE_DEFINE_GAMEPLAY_TAG(State_Groggy_Broken, "State.Groggy.Broken");
+	UE_DEFINE_GAMEPLAY_TAG(State_Airborne, "State.Airborne");
+	UE_DEFINE_GAMEPLAY_TAG(State_Down, "State.Down");
 
 	UE_DEFINE_GAMEPLAY_TAG(AISuppress, "AI.Suppress");
 	UE_DEFINE_GAMEPLAY_TAG(AISuppress_HitReact, "AI.Suppress.HitReact");

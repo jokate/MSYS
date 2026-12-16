@@ -53,6 +53,7 @@ public :
 	FYSAIAbilityScore EvaluateScore(const FGameplayAbilitySpec& Spec, const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingCollections) const;
 
 	virtual void SetupPlayBack(const FGameplayEventData* TriggerEventData) override;
+	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags = nullptr, const FGameplayTagContainer* TargetTags = nullptr, FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 
 	UEnvQuery* GetQueryToReposition() const;
 public :
