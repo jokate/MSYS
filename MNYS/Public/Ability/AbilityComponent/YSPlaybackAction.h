@@ -8,6 +8,7 @@
 #include "UObject/Object.h"
 #include "YSPlaybackAction.generated.h"
 
+class UGameplayEffect;
 class UYSGameplayAbility;
 
 UCLASS(Abstract, EditInlineNew, DefaultToInstanced, CollapseCategories)
@@ -74,4 +75,18 @@ public :
 public :
 	UPROPERTY(EditAnywhere, Category = "YS | ReleaseBuff")
 	FGameplayTagContainer BuffTags;
+};
+
+// 버프 해제의 짝이다. 지속 시간이 끝나거나 버프 해제가 지울 때까지 남는다.
+UCLASS(DisplayName = "GE 적용")
+class MNYS_API UYSPlaybackAction_ApplyEffect : public UYSPlaybackAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(const TSharedPtr<FYSPlaybackContext>& Context) const override;
+
+public :
+	UPROPERTY(EditAnywhere, Category = "YS | ApplyEffect", meta = (DisplayName = "걸 GE"))
+	TSubclassOf<UGameplayEffect> Effect;
 };

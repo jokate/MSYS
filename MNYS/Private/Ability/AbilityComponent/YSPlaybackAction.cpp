@@ -5,6 +5,7 @@
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
+#include "GameplayEffect.h"
 #include "YSAbilitySystemComponent.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/Payload/YSAbilityTriggerPayload.h"
@@ -103,4 +104,21 @@ void UYSPlaybackAction_ReleaseBuff::Execute(const TSharedPtr<FYSPlaybackContext>
 	{
 		ASC->RemoveActiveEffectsWithTags(BuffTags);
 	}
+}
+
+void UYSPlaybackAction_ApplyEffect::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const
+{
+	if ( Context.IsValid() == false || Effect == nullptr )
+	{
+		return;
+	}
+
+	UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Context->Instigator);
+
+	if ( IsValid(ASC) == false )
+	{
+		return;
+	}
+
+	ASC->ApplyGameplayEffectToSelf(Effect->GetDefaultObject<UGameplayEffect>(), 1.f, ASC->MakeEffectContext());
 }
