@@ -188,6 +188,13 @@ void UYSRunSubsystem::HandleZoneCleared(int32 SlotIndex)
 	}
 
 	const FYSStagePlan& Plan = StagePlans[CurrentStageIndex];
+
+	// 보스방은 거점이 아니다. 깨면 스테이지가 끝난다.
+	if ( SlotIndex != Plan.BossSlotIndex )
+	{
+		SetRiftAlert(RiftAlert + 1);
+	}
+
 	UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>();
 
 	if ( CombatEvents == nullptr )
