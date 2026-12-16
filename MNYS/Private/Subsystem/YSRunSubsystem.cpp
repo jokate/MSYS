@@ -452,23 +452,32 @@ TArray<FName> UYSRunSubsystem::RollOutpostKinds(const FYSStageDefinition& Defini
 		}
 	}
 
-	TArray<FName> Kinds;
+	TArray<FName> Required;
+	TArray<FName> Extra;
 
 	for ( int32 Index = 0; Index < Counts.Num(); ++Index )
 	{
 		for ( int32 Count = 0; Count < Counts[Index]; ++Count )
 		{
-			Kinds.Add(Definition.Outposts[Index].OutpostRow);
+			TArray<FName>& Bucket = Count < Definition.Outposts[Index].MinCount ? Required : Extra;
+			Bucket.Add(Definition.Outposts[Index].OutpostRow);
 		}
 	}
 
-	// 앞 종류가 자리를 먼저 차지하지 않게 섞는다. 최소 거리에 걸려 빠지는 종류가 한쪽으로 몰리지 않는다.
-	for ( int32 Index = Kinds.Num() - 1; Index > 0; --Index )
+	// 자리가 모자라면 뒤에서부터 빠진다. 최소 개수 몫을 앞에 두고, 몫 안에서는 섞어 한 종류만 밀리지 않게 한다.
+	auto Shuffle = [&Stream](TArray<FName>& Kinds)
 	{
-		Kinds.Swap(Index, Stream.RandRange(0, Index));
-	}
+		for ( int32 Index = Kinds.Num() - 1; Index > 0; --Index )
+		{
+			Kinds.Swap(Index, Stream.RandRange(0, Index));
+		}
+	};
 
-	return Kinds;
+	Shuffle(Required);
+	Shuffle(Extra);
+	Required.Append(Extra);
+
+	return Required;
 }
 
 const TArray<FYSOutpostPlacement>* UYSRunSubsystem::GetOutposts(const UWorld* World) const
