@@ -401,7 +401,6 @@ bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
 
 	if ( State.RemainingEnemies > 0 )
 	{
-		SaveRun();
 		return false;
 	}
 

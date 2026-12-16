@@ -21,6 +21,39 @@ void FYSInteractionAction_Sortie::Execute(AYSPlayerController& Controller, AActo
 	Run->StartRun(Controller.GetSortieRoster());
 }
 
+void FYSInteractionAction_ResumeRun::Execute(AYSPlayerController& Controller, AActor* Target) const
+{
+	UGameInstance* GameInstance = Controller.GetGameInstance();
+
+	if ( IsValid(GameInstance) == false )
+	{
+		return;
+	}
+
+	UYSRunSubsystem* Run = GameInstance->GetSubsystem<UYSRunSubsystem>();
+
+	if ( IsValid(Run) == false )
+	{
+		return;
+	}
+
+	Run->ResumeSavedRun();
+}
+
+FText FYSInteractionAction_ResumeRun::GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const
+{
+	const UGameInstance* GameInstance = Controller.GetGameInstance();
+
+	if ( IsValid(GameInstance) == false )
+	{
+		return FText::GetEmpty();
+	}
+
+	const UYSRunSubsystem* Run = GameInstance->GetSubsystem<UYSRunSubsystem>();
+
+	return IsValid(Run) && Run->HasSavedRun() ? Prompt : FText::GetEmpty();
+}
+
 void FYSInteractionAction_ToggleRosterMember::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	Controller.ToggleSortieRosterMember(CharacterRow);

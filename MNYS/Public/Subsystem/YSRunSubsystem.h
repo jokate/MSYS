@@ -97,7 +97,7 @@ struct FYSZoneState
 	int32 RemainingEnemies = 0;
 };
 
-/** 런 배치와 지금 스테이지의 구역 상태를 런 동안 메모리에 두고, 바뀔 때마다 런 저장 슬롯에도 쓴다. 런이 끝나면 슬롯을 지운다. */
+/** 런 배치와 지금 스테이지의 구역 상태를 런 동안 메모리에 두고, 고비마다 런 저장 슬롯에도 쓴다. 런이 끝나면 슬롯을 지운다. */
 UCLASS()
 class MNYS_API UYSRunSubsystem : public UGameInstanceSubsystem
 {
@@ -188,7 +188,7 @@ private :
 	void HandleSquadWiped();
 	void ResetRunData();
 
-	/** 런 중일 때만 쓴다. 상태를 바꾸는 곳마다 부른다. */
+	/** 런 중일 때만 쓴다. 구역 정화 · 스테이지 진입 · 거점 처리 같은 고비에서 부른다. 처치마다 쓰지 않아 이어 하면 정화 전 처치는 되살아난다. */
 	void SaveRun() const;
 	void DeleteSavedRun() const;
 

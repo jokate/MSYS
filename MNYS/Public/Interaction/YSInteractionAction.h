@@ -31,6 +31,17 @@ public :
 	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
 };
 
+/** 본부에서 저장해 둔 런을 이어 한다. 저장한 런이 없으면 프롬프트를 띄우지 않는다. */
+USTRUCT(meta = (DisplayName = "런 이어 하기"))
+struct MNYS_API FYSInteractionAction_ResumeRun : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
+};
+
 /** 대원 한 명을 출격 편성에 넣거나 뺀다. */
 USTRUCT(meta = (DisplayName = "편성 넣기 · 빼기"))
 struct MNYS_API FYSInteractionAction_ToggleRosterMember : public FYSInteractionAction
