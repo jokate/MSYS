@@ -1043,15 +1043,21 @@ void UYSSquadSubsystem::InitializeSlotHp(int32 SlotIndex, float HpRatio) const
 bool UYSSquadSubsystem::GetMemberHpRatio(int32 MemberIndex, float& OutRatio) const
 {
 	const int32 SlotIndex = Slots.IndexOfByPredicate([MemberIndex](const FYSSquadSlot& Slot) { return Slot.MemberIndex == MemberIndex; });
-	const UYSAbilitySystemComponent* ASC = GetASC(SlotIndex);
-	const UYSCharacterAttributeSetBase* Attributes = IsValid(ASC) ? ASC->GetSet<UYSCharacterAttributeSetBase>() : nullptr;
 
-	if (Attributes == nullptr || Attributes->GetMaxHp() <= 0.f)
+	if (Slots.IsValidIndex(SlotIndex) == false)
 	{
 		return false;
 	}
 
-	OutRatio = Attributes->GetHp() / Attributes->GetMaxHp();
+	// 쓰러진 폰은 사망 몽타주 뒤에 파괴된다. 슬롯은 있는데 폰이 없으면 다운이다.
+	if (IsSlotAlive(SlotIndex) == false)
+	{
+		OutRatio = 0.f;
+		return true;
+	}
+
+	const UYSCharacterAttributeSetBase* Attributes = GetASC(SlotIndex)->GetSet<UYSCharacterAttributeSetBase>();
+	OutRatio = Attributes->GetHp() / FMath::Max(Attributes->GetMaxHp(), UE_KINDA_SMALL_NUMBER);
 	return true;
 }
 

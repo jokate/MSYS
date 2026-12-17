@@ -92,7 +92,7 @@ public :
 	UFUNCTION(BlueprintCallable, Category = "YS | Squad", meta = (AutoCreateRefTerm = "HpRatios"))
 	void InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios);
 
-	/** 폰이 없는 대원이면 false 이고 OutRatio 를 건드리지 않는다. */
+	/** 쓰러졌으면 0. 슬롯에 없는 대원이면 false 이고 OutRatio 를 건드리지 않는다. */
 	bool GetMemberHpRatio(int32 MemberIndex, float& OutRatio) const;
 	
 	UFUNCTION(BlueprintCallable, Category = "YS | Squad")
