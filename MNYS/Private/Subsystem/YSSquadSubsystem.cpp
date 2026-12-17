@@ -164,7 +164,7 @@ void UYSSquadSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bo
 	}
 }
 
-void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform)
+void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios)
 {
 	UWorld* World = GetWorld();
 	if (!IsValid(World))
@@ -190,8 +190,10 @@ void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definiti
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-	for (const FYSCharacterInfo& Definition : Definitions)
+	for (int32 MemberIndex = 0; MemberIndex < Definitions.Num(); ++MemberIndex)
 	{
+		const FYSCharacterInfo& Definition = Definitions[MemberIndex];
+
 		if (IsValid(Definition.PawnClass) == false )
 		{
 			continue;
@@ -199,6 +201,7 @@ void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definiti
 
 		FYSSquadSlot Slot;
 		Slot.CharacterInfo = Definition;
+		Slot.MemberIndex = MemberIndex;
 		Slot.Pawn = World->SpawnActor<APawn>(Definition.PawnClass, SpawnTransform, Params);
 
 		if (Slot.Pawn)
@@ -212,7 +215,20 @@ void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definiti
 		return;
 	}
 
-	ActiveSlot = 0;
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		const int32 MemberIndex = Slots[Index].MemberIndex;
+		InitializeSlotHp(Index, HpRatios.IsValidIndex(MemberIndex) ? HpRatios[MemberIndex] : 1.f);
+	}
+
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		if (IsSlotAlive(Index))
+		{
+			ActiveSlot = Index;
+			break;
+		}
+	}
 
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
@@ -1001,6 +1017,44 @@ bool UYSSquadSubsystem::IsSlotAlive(int32 SlotIndex) const
 	return Attributes->GetHp() > 0.f;
 }
 
+void UYSSquadSubsystem::InitializeSlotHp(int32 SlotIndex, float HpRatio) const
+{
+	UYSAbilitySystemComponent* ASC = GetASC(SlotIndex);
+
+	if (IsValid(ASC) == false)
+	{
+		return;
+	}
+
+	// 첫 빙의에 맡기면 벤치 대원이 처음 나올 때 체력이 가득 찬다. 한 번만 도는 초기화라 여기서 먼저 끝낸다.
+	ASC->ApplyStatInitialization();
+
+	UYSCharacterAttributeSetBase* Attributes = const_cast<UYSCharacterAttributeSetBase*>(ASC->GetSet<UYSCharacterAttributeSetBase>());
+
+	if (Attributes == nullptr)
+	{
+		return;
+	}
+
+	// SetHp 로 0 을 넣으면 방금 쓰러진 것으로 처리돼 처치 알림과 강제 교대가 나간다.
+	Attributes->InitHp(Attributes->GetMaxHp() * FMath::Clamp(HpRatio, 0.f, 1.f));
+}
+
+bool UYSSquadSubsystem::GetMemberHpRatio(int32 MemberIndex, float& OutRatio) const
+{
+	const int32 SlotIndex = Slots.IndexOfByPredicate([MemberIndex](const FYSSquadSlot& Slot) { return Slot.MemberIndex == MemberIndex; });
+	const UYSAbilitySystemComponent* ASC = GetASC(SlotIndex);
+	const UYSCharacterAttributeSetBase* Attributes = IsValid(ASC) ? ASC->GetSet<UYSCharacterAttributeSetBase>() : nullptr;
+
+	if (Attributes == nullptr || Attributes->GetMaxHp() <= 0.f)
+	{
+		return false;
+	}
+
+	OutRatio = Attributes->GetHp() / Attributes->GetMaxHp();
+	return true;
+}
+
 void UYSSquadSubsystem::ApplyTagSwapEnterEffect(int32 SlotIndex) const
 {
 	const TSubclassOf<UGameplayEffect> EnterEffect = GetDefault<UYSDeveloperSettings>()->TagSwapEnterEffect;
@@ -1115,7 +1169,7 @@ namespace YSSquadTest
 			OldPawn->SetActorEnableCollision(false);
 		}
 
-		Squad->InitializeSquad(Definitions, SpawnTransform);
+		Squad->InitializeSquad(Definitions, SpawnTransform, TArray<float>());
 
 		for (AActor* OldPawn : OldPawns)
 		{

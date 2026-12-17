@@ -97,6 +97,20 @@ struct FYSZoneState
 	int32 RemainingEnemies = 0;
 };
 
+/** 편성한 대원 하나가 스테이지를 넘어 이어 가는 상태. */
+USTRUCT()
+struct FYSRunMember
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName CharacterRow;
+
+	// 최대 체력 대비. 0 이면 쓰러져 있다.
+	UPROPERTY()
+	float HpRatio = 1.f;
+};
+
 /** 런 배치와 지금 스테이지의 구역 상태를 런 동안 메모리에 두고, 고비마다 런 저장 슬롯에도 쓴다. 런이 끝나면 슬롯을 지운다. */
 UCLASS()
 class MNYS_API UYSRunSubsystem : public UGameInstanceSubsystem
@@ -137,12 +151,12 @@ public :
 
 	bool IsAwaitingChoice() const { return RunPhase == EYSRunPhase::AwaitingChoice; }
 
-	const TArray<FName>& GetRoster() const { return Roster; }
+	const TArray<FYSRunMember>& GetMembers() const { return Members; }
 
 	/** 런 중이거나 선택 대기이고 World 가 지금 스테이지 맵이면 true. */
 	bool IsCurrentStage(const UWorld* World) const;
 
-	/** 다음 스테이지로 간다. 지난 스테이지의 구역 상태는 버린다. 마지막 스테이지였으면 false. */
+	/** 다음 스테이지로 간다. 대원 체력은 이어 가고, 쓰러진 대원 중 편성 순서가 앞선 한 명을 부활시킨다. 지난 스테이지의 구역 상태는 버린다. 마지막 스테이지였으면 false. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	bool AdvanceStage();
 
@@ -188,6 +202,10 @@ private :
 	void HandleSquadWiped();
 	void ResetRunData();
 
+	/** 지금 떠 있는 스쿼드의 체력을 옮겨 적는다. 폰은 스테이지마다 새로 생겨서 맵이 바뀌기 전에 불러야 한다. */
+	void CaptureMembers();
+	void ReviveFirstDowned();
+
 	/** 런 중일 때만 쓴다. 구역 정화 · 스테이지 진입 · 거점 처리 같은 고비에서 부른다. 처치마다 쓰지 않아 이어 하면 정화 전 처치는 되살아난다. */
 	void SaveRun() const;
 	void DeleteSavedRun() const;
@@ -201,7 +219,7 @@ private :
 	FDelegateHandle SquadWipedHandle;
 
 	UPROPERTY()
-	TArray<FName> Roster;
+	TArray<FYSRunMember> Members;
 
 	UPROPERTY()
 	TArray<FYSStagePlan> StagePlans;

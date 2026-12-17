@@ -107,6 +107,9 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "런 끝 뒤 본부 복귀 대기", ClampMin = "0"))
 	float RunEndReturnDelay = 3.f;
 
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Run", meta = (DisplayName = "심층 진입 부활 체력 비율", ClampMin = "0.01", ClampMax = "1"))
+	float AdvanceReviveHpRatio = 0.5f;
+
 	// 표의 행이 이보다 적으면 있는 행만 쓴다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "런당 스테이지 수", ClampMin = "1"))
 	int32 RunStageCount = 3;

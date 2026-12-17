@@ -25,6 +25,9 @@ struct FYSSquadSlot
 	
 	UPROPERTY()
 	TObjectPtr<APawn> Pawn = nullptr;
+
+	// InitializeSquad 가 받은 Definitions 의 번호. 스폰하지 못한 대원이 있으면 슬롯 번호와 다르다.
+	int32 MemberIndex = INDEX_NONE;
 	
 	FActiveGameplayEffectHandle BackupHandleOnField;
 };
@@ -85,9 +88,12 @@ public :
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** 런 시작 시 3인 스쿼드를 구성한다. Definitions 의 0번이 시작 캐릭터. */
-	UFUNCTION(BlueprintCallable, Category = "YS | Squad")
-	void InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform);
+	/** 3인 스쿼드를 구성한다. 살아 있는 첫 대원이 시작 캐릭터다. HpRatios 는 Definitions 와 같은 순서의 최대 체력 대비 비율이고(0 이면 쓰러진 채), 비우면 모두 가득 찬다. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Squad", meta = (AutoCreateRefTerm = "HpRatios"))
+	void InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios);
+
+	/** 폰이 없는 대원이면 false 이고 OutRatio 를 건드리지 않는다. */
+	bool GetMemberHpRatio(int32 MemberIndex, float& OutRatio) const;
 	
 	UFUNCTION(BlueprintCallable, Category = "YS | Squad")
 	bool RequestTag(int32 SlotIndex, bool bSwitchAttack);
@@ -215,6 +221,7 @@ protected:
 	int32 GetBenchSlot(int32 BenchIndex) const;
 
 	bool IsSlotAlive(int32 SlotIndex) const;
+	void InitializeSlotHp(int32 SlotIndex, float HpRatio) const;
 
 	void ApplyTagSwapEnterEffect(int32 SlotIndex) const;
 

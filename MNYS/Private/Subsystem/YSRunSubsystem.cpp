@@ -14,6 +14,7 @@
 #include "Stage/YSZoneSlot.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSaveData.h"
+#include "Subsystem/YSSquadSubsystem.h"
 #include "TimerManager.h"
 
 void UYSRunSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -110,12 +111,18 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 		return false;
 	}
 
-	Roster = InRoster;
+	Members.Reset();
+
+	for ( const FName& Row : InRoster )
+	{
+		Members.AddDefaulted_GetRef().CharacterRow = Row;
+	}
+
 	CurrentStageIndex = 0;
 	RunPhase = EYSRunPhase::InProgress;
 	SaveRun();
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 시작 — 편성 %s · 스테이지 %d개 · 첫 스테이지 %s"),
-		*FString::JoinBy(Roster, TEXT(", "), [](const FName& Row) { return Row.ToString(); }), StagePlans.Num(), *StagePlans[0].StageRow.ToString());
+		*FString::JoinBy(InRoster, TEXT(", "), [](const FName& Row) { return Row.ToString(); }), StagePlans.Num(), *StagePlans[0].StageRow.ToString());
 	OpenCurrentStage();
 	return true;
 }
@@ -126,6 +133,9 @@ bool UYSRunSubsystem::AdvanceStage()
 	{
 		return false;
 	}
+
+	CaptureMembers();
+	ReviveFirstDowned();
 
 	++CurrentStageIndex;
 	ZoneStates.Reset();
@@ -253,6 +263,7 @@ void UYSRunSubsystem::HandleStageCleared(FName StageRow)
 	}
 
 	RunPhase = EYSRunPhase::AwaitingChoice;
+	CaptureMembers();
 	SaveRun();
 	UE_LOG(LogTemp, Log, TEXT("[Run] 스테이지 %s 클리어 — 귀환 · 계속 선택 대기. 영수증 재화 %d"), *StageRow.ToString(), Receipt.Currency);
 }
@@ -264,12 +275,40 @@ void UYSRunSubsystem::HandleSquadWiped()
 
 void UYSRunSubsystem::ResetRunData()
 {
-	Roster.Reset();
+	Members.Reset();
 	StagePlans.Reset();
 	ZoneStates.Reset();
 	CurrentStageIndex = INDEX_NONE;
 	RiftAlert = 0;
 	Receipt = FYSRunReceipt();
+}
+
+void UYSRunSubsystem::CaptureMembers()
+{
+	const UYSSquadSubsystem* Squad = GetGameInstance()->GetSubsystem<UYSSquadSubsystem>();
+
+	if ( IsValid(Squad) == false )
+	{
+		return;
+	}
+
+	for ( int32 Index = 0; Index < Members.Num(); ++Index )
+	{
+		Squad->GetMemberHpRatio(Index, Members[Index].HpRatio);
+	}
+}
+
+void UYSRunSubsystem::ReviveFirstDowned()
+{
+	FYSRunMember* Downed = Members.FindByPredicate([](const FYSRunMember& Member) { return Member.HpRatio <= 0.f; });
+
+	if ( Downed == nullptr )
+	{
+		return;
+	}
+
+	Downed->HpRatio = GetDefault<UYSDeveloperSettings>()->AdvanceReviveHpRatio;
+	UE_LOG(LogTemp, Log, TEXT("[Run] 부활 — 편성 %d번 %s, 체력 %.0f%%"), UE_PTRDIFF_TO_INT32(Downed - Members.GetData()), *Downed->CharacterRow.ToString(), Downed->HpRatio * 100.f);
 }
 
 bool UYSRunSubsystem::HasSavedRun() const
@@ -304,7 +343,7 @@ bool UYSRunSubsystem::ResumeSavedRun()
 	}
 
 	RunPhase = SaveData->RunPhase;
-	Roster = SaveData->Roster;
+	Members = SaveData->Members;
 	StagePlans = SaveData->StagePlans;
 	CurrentStageIndex = SaveData->CurrentStageIndex;
 	ZoneStates = SaveData->ZoneStates;
@@ -334,7 +373,7 @@ void UYSRunSubsystem::SaveRun() const
 
 	SaveData->Version = UYSRunSaveData::CurrentVersion;
 	SaveData->RunPhase = RunPhase;
-	SaveData->Roster = Roster;
+	SaveData->Members = Members;
 	SaveData->StagePlans = StagePlans;
 	SaveData->CurrentStageIndex = CurrentStageIndex;
 	SaveData->ZoneStates = ZoneStates;
@@ -411,6 +450,7 @@ bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
 void UYSRunSubsystem::MarkZoneCleared(int32 SlotIndex)
 {
 	ZoneStates.FindOrAdd(SlotIndex).bCleared = true;
+	CaptureMembers();
 	SaveRun();
 }
 
@@ -614,6 +654,7 @@ bool UYSRunSubsystem::CompleteOutpost(const UWorld* World, int32 OutpostIndex)
 		SetRiftAlert(RiftAlert + Increase);
 	}
 
+	CaptureMembers();
 	SaveRun();
 	return true;
 }

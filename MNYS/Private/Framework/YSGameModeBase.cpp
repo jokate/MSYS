@@ -190,24 +190,30 @@ void AYSGameModeBase::SpawnRunSquad()
 	}
 
 	TArray<FYSCharacterInfo> Definitions;
+	TArray<float> HpRatios;
 
-	for ( const FName& Row : Run->GetRoster() )
+	for ( const FYSRunMember& Member : Run->GetMembers() )
 	{
-		if ( const FYSCharacterInfo* Info = Table->FindRow<FYSCharacterInfo>(Row, TEXT("RunSquad"), false) )
+		// 행이 없어도 빈 정의로 자리를 채운다. 스쿼드의 대원 번호가 편성 번호와 같아야 체력을 되돌려 적는다.
+		FYSCharacterInfo& Definition = Definitions.AddDefaulted_GetRef();
+		HpRatios.Add(Member.HpRatio);
+
+		const FYSCharacterInfo* Info = Table->FindRow<FYSCharacterInfo>(Member.CharacterRow, TEXT("RunSquad"), false);
+
+		if ( Info == nullptr )
 		{
-			Definitions.Add(*Info);
+			UE_LOG(LogTemp, Warning, TEXT("[Run] 캐릭터 표에 편성 행 %s 이 없어 뺐다."), *Member.CharacterRow.ToString());
+			continue;
 		}
-		else
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Run] 캐릭터 표에 편성 행 %s 이 없어 뺐다."), *Row.ToString());
-		}
+
+		Definition = *Info;
 	}
 
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const AActor* Start = PC ? FindPlayerStart(PC) : nullptr;
-	Squad->InitializeSquad(Definitions, Start ? Start->GetActorTransform() : FTransform::Identity);
+	Squad->InitializeSquad(Definitions, Start ? Start->GetActorTransform() : FTransform::Identity, HpRatios);
 
-	UE_LOG(LogTemp, Log, TEXT("[Run] 스쿼드 %d명 스폰 (편성 %d명)"), Squad->GetSlotCount(), Run->GetRoster().Num());
+	UE_LOG(LogTemp, Log, TEXT("[Run] 스쿼드 %d명 스폰 (편성 %d명)"), Squad->GetSlotCount(), Run->GetMembers().Num());
 
 	if ( Squad->GetSlotCount() == 0 )
 	{
