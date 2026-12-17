@@ -47,8 +47,11 @@ public:
 	/** 폰이나 컨트롤러 어느 쪽을 넘겨도 찾는다. */
 	static UYSCombatTargetComponent* Get(const AActor* PawnOrController);
 
-	/** 공격을 받아 낸 뒤 돌아설 대상. 근거리(판정을 낸 액터가 공격자 자신)면 공격자, 원거리면 공격자가 공격 사정거리 안일 때만 공격자이고 밖이면 지금 타겟이다. */
-	AActor* ResolveCounterTarget(AActor* Attacker, const AActor* HitSource) const;
+	/** 지금 조종 중인 플레이어의 것. 분신처럼 주인이 벤치로 교대돼 컨트롤러를 잃어도 남아 있는 액터가 쓴다. */
+	static UYSCombatTargetComponent* GetLocalPlayer(const UObject* WorldContext);
+
+	/** 공격을 받아 낸 뒤 돌아설 대상. 근거리면 공격자, 원거리면 공격자가 공격 사정거리 안일 때만 공격자이고 밖이면 지금 타겟이다. */
+	AActor* ResolveCounterTarget(AActor* Attacker, bool bRangedHit) const;
 
 	UFUNCTION(BlueprintPure, Category = "YS | CombatTarget")
 	AActor* GetCurrentTarget() const { return CurrentTarget.Get(); }

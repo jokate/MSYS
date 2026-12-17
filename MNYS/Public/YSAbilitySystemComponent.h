@@ -119,8 +119,8 @@ public:
 
 	AActor* GetLastJustAvoidInstigator() const { return LastJustAvoidInstigator.Get(); }
 
-	/** 피한 판정을 낸 액터. 공격자 자신이면 근거리, 투사체 같은 다른 액터면 원거리다. */
-	AActor* GetLastJustAvoidHitSource() const { return LastJustAvoidHitSource.Get(); }
+	/** 피한 판정이 원거리였나. 투사체는 반격 전에 풀 정리로 사라질 수 있어 피한 순간에 가려 둔다. */
+	bool WasLastJustAvoidRanged() const { return bLastJustAvoidRanged; }
 	
 protected:
 	virtual void OnGiveAbility(FGameplayAbilitySpec& AbilitySpec) override;
@@ -168,7 +168,7 @@ private:
 	TArray<FYSNotifyTagShare> NotifyTagShares;
 
 	TWeakObjectPtr<AActor> LastJustAvoidInstigator;
-	TWeakObjectPtr<AActor> LastJustAvoidHitSource;
+	bool bLastJustAvoidRanged = false;
 
 	// PossessedBy 는 교대마다 온다. 부여 · 스탯 초기화는 한 번만 해야 해서 끝난 것을 기억한다.
 	bool bInitAbilityGiven = false;

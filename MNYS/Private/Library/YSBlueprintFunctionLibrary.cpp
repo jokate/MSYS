@@ -584,6 +584,12 @@ bool UYSBlueprintFunctionLibrary::ApplyHitToTarget(AActor* Source, AActor* Damag
 	return true;
 }
 
+bool UYSBlueprintFunctionLibrary::IsRangedHit(const FGameplayEffectContextHandle& Context)
+{
+	const AActor* Source = Context.GetEffectCauser();
+	return IsValid(Source) && Source != Context.GetInstigator();
+}
+
 bool UYSBlueprintFunctionLibrary::MontageCarriesHit(const UAnimMontage* Montage)
 {
 	if ( IsValid(Montage) == false )
@@ -612,8 +618,9 @@ AActor* UYSBlueprintFunctionLibrary::FindAttackFacingTarget(const UYSGameplayAbi
 		return nullptr;
 	}
 
-	// 분신은 컨트롤러가 없다. 피해 주체(주인 플레이어)의 지금 전투 타겟을 본다.
-	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(ResolveDamageInstigator(Avatar));
+	// 분신은 컨트롤러가 없고, 주인도 벤치로 교대되면 컨트롤러를 잃는다.
+	const bool bProxy = ResolveDamageInstigator(Avatar) != Avatar;
+	const UYSCombatTargetComponent* CombatTarget = bProxy ? UYSCombatTargetComponent::GetLocalPlayer(Avatar) : UYSCombatTargetComponent::Get(Avatar);
 	return IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
 }
 

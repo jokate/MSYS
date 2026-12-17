@@ -8,6 +8,7 @@
 #include "Templates/SubclassOf.h"
 #include "YSBlueprintFunctionLibrary.generated.h"
 
+struct FGameplayEffectContextHandle;
 struct FYSDamageEffectContext;
 struct FYSDamageInfo;
 struct FYSAbilityHitContext;
@@ -72,10 +73,13 @@ public :
 	static bool ApplyHitToTarget(AActor* Source, AActor* DamageInstigator, AActor* Target, const FName& DamageRow, float EffectScale,
 		const FHitResult& HitResult, const FRotator& EffectRotation, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr, EYSHitTrait HitTraits = EYSHitTrait::None);
 
+	/** 판정을 낸 액터가 공격자 몸이 아니면(투사체 · 레이저 등) 원거리다. */
+	static bool IsRangedHit(const FGameplayEffectContextHandle& Context);
+
 	/** 몽타주에 공격 판정(트레이스 · 확정 히트) 노티파이가 있나. 회피 · 버프 · 피격 몽타주를 공격과 가르는 기준이다. */
 	static bool MontageCarriesHit(const UAnimMontage* Montage);
 
-	/** 판정 몽타주가 시작할 때 볼 대상. 플레이어 폰은 현재 전투 타겟, 주인 대신 공격하는 액터(분신)는 발동 때 받은 컨텍스트 타겟이다. 몬스터는 돌지 않는다. */
+	/** 판정 몽타주가 시작할 때 볼 대상. 플레이어 폰과 분신 모두 플레이어의 지금 전투 타겟이다. 몬스터는 돌지 않는다. */
 	static AActor* FindAttackFacingTarget(const UYSGameplayAbility* Ability);
 
 	/** 지금 몽타주에 판정이 있으면 볼 대상 쪽 수평 회전. */

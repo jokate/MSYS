@@ -122,8 +122,8 @@ void AYSSaveEcho::SetPoolActive(bool bActive)
 		EventData.EventTag = YSTags::Event_Replay;
 		EventData.EventMagnitude = SavedTechnique.PlaybackIndex;
 		EventData.Instigator = Master.Get();
-		// 재현 공격은 분신이 나온 순간 주인의 현재 전투 타겟을 본다.
-		const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Master.Get());
+		// 재현 공격은 분신이 나온 순간 플레이어의 현재 전투 타겟을 본다.
+		const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::GetLocalPlayer(this);
 		EventData.Target = IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
 
 		AbilitySystemComponent->TriggerAbilityFromGameplayEvent(

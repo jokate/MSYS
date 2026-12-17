@@ -19,6 +19,7 @@
 #include "General/YSStruct.h"
 #include "Input/YSInputSaveData.h"
 #include "Kismet/GameplayStatics.h"
+#include "Library/YSBlueprintFunctionLibrary.h"
 #include "TimerManager.h"
 #include "Subsystem/YSSquadSubsystem.h"
 
@@ -51,7 +52,7 @@ void UYSAbilitySystemComponent::OnEffectAppliedToSelf(UAbilitySystemComponent* S
 		return;
 
 	LastJustAvoidInstigator = Spec.GetContext().GetInstigator();
-	LastJustAvoidHitSource = Spec.GetContext().GetEffectCauser();
+	bLastJustAvoidRanged = UYSBlueprintFunctionLibrary::IsRangedHit(Spec.GetContext());
 }
 
 void UYSAbilitySystemComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)

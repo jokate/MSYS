@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "GameplayEffect.h"
 #include "Character/Components/YSCombatTargetComponent.h"
+#include "Library/YSBlueprintFunctionLibrary.h"
 
 void UYSLockOnGEComponent::OnActiveGameplayEffectRemoved(const FGameplayEffectRemovalInfo& GameplayEffectRemovalInfo,
                                                          FActiveGameplayEffectsContainer* ActiveGEContainer) const
@@ -48,5 +49,5 @@ void UYSLockOnGEComponent::OnGameplayEffectApplied(FActiveGameplayEffectsContain
 	}
 
 	const FGameplayEffectContextHandle& Context = GESpec.GetEffectContext();
-	CombatTarget->ForceLockOn(CombatTarget->ResolveCounterTarget(Context.GetInstigator(), Context.GetEffectCauser()));
+	CombatTarget->ForceLockOn(CombatTarget->ResolveCounterTarget(Context.GetInstigator(), UYSBlueprintFunctionLibrary::IsRangedHit(Context)));
 }

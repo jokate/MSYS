@@ -43,16 +43,20 @@ UYSCombatTargetComponent* UYSCombatTargetComponent::Get(const AActor* PawnOrCont
 	return PawnOrController->FindComponentByClass<UYSCombatTargetComponent>();
 }
 
-AActor* UYSCombatTargetComponent::ResolveCounterTarget(AActor* Attacker, const AActor* HitSource) const
+UYSCombatTargetComponent* UYSCombatTargetComponent::GetLocalPlayer(const UObject* WorldContext)
+{
+	const UWorld* World = IsValid(WorldContext) ? WorldContext->GetWorld() : nullptr;
+	return IsValid(World) ? Get(World->GetFirstPlayerController()) : nullptr;
+}
+
+AActor* UYSCombatTargetComponent::ResolveCounterTarget(AActor* Attacker, bool bRangedHit) const
 {
 	if ( IsValid(Attacker) == false )
 	{
 		return CurrentTarget.Get();
 	}
 
-	const bool bRanged = IsValid(HitSource) && HitSource != Attacker;
-
-	if ( bRanged == false )
+	if ( bRangedHit == false )
 	{
 		return Attacker;
 	}
