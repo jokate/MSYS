@@ -656,7 +656,8 @@ void UYSCombatTargetComponent::MaintainTarget()
 		return;
 	}
 
-	if ( IsValidCandidate(Current) )
+	// Q/E 와 강제 락온으로 고른 타겟은 시야각 밖(뒤쪽)이어도 감지되는 동안 놓지 않는다.
+	if ( IsValidCandidate(Current) || ShouldKeepChosenTarget() )
 	{
 		LostSinceTime = -1.f;
 		return;
