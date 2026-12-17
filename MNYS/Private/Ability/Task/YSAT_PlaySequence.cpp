@@ -75,7 +75,7 @@ void UYSAT_PlaySequence::Activate()
 	const UYSDeveloperSettings* DevSettings = GetDefault<UYSDeveloperSettings>();
 	LevelSequenceActor->SetBindingByTag(DevSettings->SequenceInstigatorBindingTag, { InstigatorActor });
 	
-	if (LevelSequenceActor->FindNamedBinding(DevSettings->SequenceTargetBindingTag).IsValid())	
+	if (Sequence->FindBindingsByTag(DevSettings->SequenceTargetBindingTag).Num() > 0)	
 	{
 		if ( IsValid(TargetActor) )
 		{

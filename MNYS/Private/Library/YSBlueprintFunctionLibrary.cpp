@@ -618,6 +618,13 @@ AActor* UYSBlueprintFunctionLibrary::FindAttackFacingTarget(const UYSGameplayAbi
 		return nullptr;
 	}
 
+	const TSharedPtr<FYSPlaybackContext>& Context = Ability->GetAbilityPlaybackContext();
+
+	if ( Context.IsValid() && IsValid(Context->FacingTarget) )
+	{
+		return Context->FacingTarget;
+	}
+
 	// 분신은 컨트롤러가 없고, 주인도 벤치로 교대되면 컨트롤러를 잃는다.
 	const bool bProxy = ResolveDamageInstigator(Avatar) != Avatar;
 	const UYSCombatTargetComponent* CombatTarget = bProxy ? UYSCombatTargetComponent::GetLocalPlayer(Avatar) : UYSCombatTargetComponent::Get(Avatar);

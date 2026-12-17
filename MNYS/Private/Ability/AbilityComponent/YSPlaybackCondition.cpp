@@ -234,6 +234,23 @@ bool FYSPlaybackCondition_InputHeld::Evaluate(const TSharedPtr<FYSPlaybackContex
 	return InputStateMachine->IsInputHeld(InputTag) ^ bInvert;
 }
 
+bool FYSPlaybackCondition_HasHit::Evaluate(const TSharedPtr<FYSPlaybackContext>& Context) const
+{
+	if ( Context.IsValid() == false || IsValid(Context->OwnerAbility) == false )
+	{
+		return false;
+	}
+
+	const TSharedPtr<FYSAbilityHitContext>& HitContext = Context->OwnerAbility->GetHitContext();
+
+	if ( HitContext.IsValid() == false )
+	{
+		return false;
+	}
+
+	return HitContext->HasHitAnyActor() ^ bInvert;
+}
+
 bool FYSPlaybackCondition_HasResource::Evaluate(const TSharedPtr<FYSPlaybackContext>& Context) const
 {
 	UYSGameplayAbility* Ability = Context->OwnerAbility;

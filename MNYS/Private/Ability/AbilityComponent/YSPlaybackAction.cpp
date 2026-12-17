@@ -82,6 +82,7 @@ void UYSPlaybackAction_JustAvoidTarget::Execute(const TSharedPtr<FYSPlaybackCont
 
 	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Context->Instigator);
 	Context->Target = IsValid(CombatTarget) ? CombatTarget->ResolveCounterTarget(Attacker, ASC->WasLastJustAvoidRanged()) : Attacker;
+	Context->FacingTarget = Context->Target;
 }
 
 void UYSPlaybackAction_CombatTarget::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const

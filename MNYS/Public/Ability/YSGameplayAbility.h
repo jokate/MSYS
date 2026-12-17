@@ -28,6 +28,7 @@ struct FYSAbilityHitContext
 	FYSAbilityHitContext(AActor* Instigator, UYSGameplayAbility* InOwningAbility);
 
 	void AddHitActor(AActor* HitActor) { HitActors.Add(HitActor); }
+	bool HasHitAnyActor() const { return HitActors.Num() > 0; }
 	void UpdateHitResult(UObject* HitObject, const FHitResult& HitResult)
 	{
 		for (auto It = RecentHitResults.CreateIterator(); It; ++It)

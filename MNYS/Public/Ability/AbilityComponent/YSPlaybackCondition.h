@@ -180,6 +180,20 @@ public :
 	bool bInvert = false;
 };
 
+/** 이 어빌리티가 켜진 뒤 한 번이라도 맞혔는지 묻는다. 어느 노드에서 맞혔는지는 가리지 않는다. */
+USTRUCT(DisplayName = "적중 여부")
+struct FYSPlaybackCondition_HasHit : public FYSPlaybackCondition
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool Evaluate(const TSharedPtr<FYSPlaybackContext>& Context) const override;
+
+public :
+	UPROPERTY(EditAnywhere, Category = "YS | Condition", meta = (DisplayName = "반전"))
+	bool bInvert = false;
+};
+
 USTRUCT(DisplayName = "자원 보유 여부")
 struct FYSPlaybackCondition_HasResource : public FYSPlaybackCondition
 {
