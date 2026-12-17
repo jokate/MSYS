@@ -107,6 +107,7 @@ bool AYSSaveEcho::OnSpawnInitialize(AActor* InOwnerActor, AActor* InInstigator, 
 		return false;
 	}
 
+	FacingTarget = HitContext.IsValid() ? HitContext->GetActivationTarget() : nullptr;
 	return Initialize(InMaster, Technique);
 }
 
@@ -121,7 +122,7 @@ void AYSSaveEcho::SetPoolActive(bool bActive)
 		EventData.EventTag = YSTags::Event_Replay;
 		EventData.EventMagnitude = SavedTechnique.PlaybackIndex;
 		EventData.Instigator = Master.Get();
-		EventData.Target = this;
+		EventData.Target = FacingTarget.Get();
 
 		AbilitySystemComponent->TriggerAbilityFromGameplayEvent(
 			ReplayHandle, AbilitySystemComponent->AbilityActorInfo.Get(),

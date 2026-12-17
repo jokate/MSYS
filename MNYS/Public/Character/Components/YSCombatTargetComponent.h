@@ -47,8 +47,8 @@ public:
 	/** 폰이나 컨트롤러 어느 쪽을 넘겨도 찾는다. */
 	static UYSCombatTargetComponent* Get(const AActor* PawnOrController);
 
-	/** 폰에서 현재 타겟을 보는 수평 회전. 컴포넌트 · 타겟이 없거나 겹쳐 있으면 false. */
-	static bool GetRotationToCurrentTarget(const AActor* Pawn, FRotator& OutRotation);
+	/** 공격을 받아 낸 뒤 돌아설 대상. 근거리(판정을 낸 액터가 공격자 자신)면 공격자, 원거리면 공격자가 공격 사정거리 안일 때만 공격자이고 밖이면 지금 타겟이다. */
+	AActor* ResolveCounterTarget(AActor* Attacker, const AActor* HitSource) const;
 
 	UFUNCTION(BlueprintPure, Category = "YS | CombatTarget")
 	AActor* GetCurrentTarget() const { return CurrentTarget.Get(); }

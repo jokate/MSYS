@@ -40,8 +40,13 @@ void UYSLockOnGEComponent::OnGameplayEffectApplied(FActiveGameplayEffectsContain
 	if ( IsValid(ASC) == false )
 		return;
 	
-	if ( UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(ASC->GetOwner()) )
+	UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(ASC->GetOwner());
+
+	if ( IsValid(CombatTarget) == false )
 	{
-		CombatTarget->ForceLockOn(GESpec.GetEffectContext().GetInstigator());
+		return;
 	}
+
+	const FGameplayEffectContextHandle& Context = GESpec.GetEffectContext();
+	CombatTarget->ForceLockOn(CombatTarget->ResolveCounterTarget(Context.GetInstigator(), Context.GetEffectCauser()));
 }

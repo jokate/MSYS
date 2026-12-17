@@ -51,6 +51,7 @@ void UYSAbilitySystemComponent::OnEffectAppliedToSelf(UAbilitySystemComponent* S
 		return;
 
 	LastJustAvoidInstigator = Spec.GetContext().GetInstigator();
+	LastJustAvoidHitSource = Spec.GetContext().GetEffectCauser();
 }
 
 void UYSAbilitySystemComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)

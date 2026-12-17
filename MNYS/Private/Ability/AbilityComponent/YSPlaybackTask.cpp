@@ -191,20 +191,16 @@ void UYSPlaybackTask_PlayMontage::OnStart()
 		return;
 	}
 
-	FaceCurrentTargetForAttack(Ability->GetAvatarActorFromActorInfo(), Montage);
+	FaceTargetForAttack(Ability);
 	Selector->SetMotionWarp(Ability, true);
 }
 
-void UYSPlaybackTask_PlayMontage::FaceCurrentTargetForAttack(AActor* Avatar, const UAnimMontage* Montage) const
+void UYSPlaybackTask_PlayMontage::FaceTargetForAttack(const UYSGameplayAbility* Ability) const
 {
-	if ( IsValid(Avatar) == false || UYSBlueprintFunctionLibrary::MontageCarriesHit(Montage) == false )
-	{
-		return;
-	}
-
+	AActor* Avatar = Ability->GetAvatarActorFromActorInfo();
 	FRotator ToTarget;
 
-	if ( UYSCombatTargetComponent::GetRotationToCurrentTarget(Avatar, ToTarget) == false )
+	if ( IsValid(Avatar) == false || UYSBlueprintFunctionLibrary::GetAttackFacingRotation(Ability, ToTarget) == false )
 	{
 		return;
 	}

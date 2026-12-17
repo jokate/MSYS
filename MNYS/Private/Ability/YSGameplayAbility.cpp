@@ -13,6 +13,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
+#include "Character/Components/YSCombatTargetComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "General/YSGameplayTag.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
@@ -125,6 +126,14 @@ namespace YSPlaybackPreview
 FYSAbilityHitContext::FYSAbilityHitContext(AActor* Instigator, UYSGameplayAbility* InOwningAbility)
 	: InstigatorActor(Instigator), OwningAbility(InOwningAbility)
 {
+	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Instigator);
+
+	if ( IsValid(CombatTarget) == false )
+	{
+		return;
+	}
+
+	ActivationTarget = CombatTarget->GetCurrentTarget();
 }
 
 void FYSAbilityHitContext::ReportHit(UObject* HitObject, const TArray<FHitResult>& HitResults)
@@ -706,6 +715,7 @@ void UYSGameplayAbility::SetupPlayBack(const FGameplayEventData* TriggerEventDat
 	if ( TriggerEventData != nullptr && TriggerEventData->EventTag == YSTags::Event_Replay )
 	{
 		StartIndex = FMath::RoundToInt(TriggerEventData->EventMagnitude);
+		PlaybackContext->Target = const_cast<AActor*>(TriggerEventData->Target.Get());
 	}
 
 	ActivePlayback(PlaybackArray.IsValidIndex(StartIndex) ? StartIndex : 0);

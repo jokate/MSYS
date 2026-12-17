@@ -80,7 +80,8 @@ void UYSPlaybackAction_JustAvoidTarget::Execute(const TSharedPtr<FYSPlaybackCont
 		return;
 	}
 
-	Context->Target = Attacker;
+	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Context->Instigator);
+	Context->Target = IsValid(CombatTarget) ? CombatTarget->ResolveCounterTarget(Attacker, ASC->GetLastJustAvoidHitSource()) : Attacker;
 }
 
 void UYSPlaybackAction_CombatTarget::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const
@@ -91,7 +92,14 @@ void UYSPlaybackAction_CombatTarget::Execute(const TSharedPtr<FYSPlaybackContext
 	}
 
 	UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Context->Instigator);
-	Context->Target = IsValid(CombatTarget) ? CombatTarget->RefreshTarget() : nullptr;
+
+	// 분신은 전투 타겟 컴포넌트가 없다. 낸 스킬이 넘겨 준 타겟을 지운다면 분신이 엉뚱한 쪽을 본다.
+	if ( IsValid(CombatTarget) == false )
+	{
+		return;
+	}
+
+	Context->Target = CombatTarget->RefreshTarget();
 }
 
 void UYSPlaybackAction_ReleaseBuff::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const

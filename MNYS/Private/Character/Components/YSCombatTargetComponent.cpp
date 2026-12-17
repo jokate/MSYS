@@ -43,25 +43,30 @@ UYSCombatTargetComponent* UYSCombatTargetComponent::Get(const AActor* PawnOrCont
 	return PawnOrController->FindComponentByClass<UYSCombatTargetComponent>();
 }
 
-bool UYSCombatTargetComponent::GetRotationToCurrentTarget(const AActor* Pawn, FRotator& OutRotation)
+AActor* UYSCombatTargetComponent::ResolveCounterTarget(AActor* Attacker, const AActor* HitSource) const
 {
-	const UYSCombatTargetComponent* CombatTarget = Get(Pawn);
-	const AActor* Target = IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
-
-	if ( IsValid(Target) == false )
+	if ( IsValid(Attacker) == false )
 	{
-		return false;
+		return CurrentTarget.Get();
 	}
 
-	const FVector ToTarget = (Target->GetActorLocation() - Pawn->GetActorLocation()).GetSafeNormal2D();
+	const bool bRanged = IsValid(HitSource) && HitSource != Attacker;
 
-	if ( ToTarget.IsNearlyZero() )
+	if ( bRanged == false )
 	{
-		return false;
+		return Attacker;
 	}
 
-	OutRotation = ToTarget.Rotation();
-	return true;
+	const APawn* Pawn = GetOwnerPawn();
+	const UYSCombatProfile* Profile = ActiveProfile.Get();
+
+	if ( IsValid(Pawn) == false || IsValid(Profile) == false )
+	{
+		return CurrentTarget.Get();
+	}
+
+	const bool bInRange = FVector::DistSquared(Pawn->GetActorLocation(), Attacker->GetActorLocation()) <= FMath::Square(Profile->AttackRange);
+	return ( bInRange && IsExcluded(Attacker) == false ) ? Attacker : CurrentTarget.Get();
 }
 
 void UYSCombatTargetComponent::BeginPlay()

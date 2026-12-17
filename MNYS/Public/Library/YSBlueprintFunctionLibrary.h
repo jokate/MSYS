@@ -30,8 +30,8 @@ public :
 	UFUNCTION(BlueprintPure)
 	static float GetFinalDamage(const UYSCharacterAttributeSetBase* Owner, const UYSCharacterAttributeSetBase* Target, const FName& SkillID, float EffectScale = 1.f);
 
-	/** 피해 입구 검사. 아군 → 사망 → ASC · 속성 유효 → 저스트 회피 창 → 무적 순으로 거른다. 저스트 회피 창이면 피해 대신 저스트 회피 GE 를 부여하고 false. 저스트 불가 판정이면 GE 없이 false. JustAvoidGranted 는 연속 히트처럼 같은 대상을 반복 검사하는 호출자의 기록이다 (창 안에서는 GE 를 한 번만 걸고 창 밖이면 지운다. nullptr 이면 매번 건다). true 면 피해 · 히트 이벤트 · 이펙트를 보내도 된다. */
-	static bool AdmitHit(AActor* Instigator, AActor* Target, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr, EYSHitTrait HitTraits = EYSHitTrait::None);
+	/** 피해 입구 검사. 아군 → 사망 → ASC · 속성 유효 → 저스트 회피 창 → 무적 순으로 거른다. 저스트 회피 창이면 피해 대신 저스트 회피 GE 를 부여하고 false. 저스트 불가 판정이면 GE 없이 false. JustAvoidGranted 는 연속 히트처럼 같은 대상을 반복 검사하는 호출자의 기록이다 (창 안에서는 GE 를 한 번만 걸고 창 밖이면 지운다. nullptr 이면 매번 건다). true 면 피해 · 히트 이벤트 · 이펙트를 보내도 된다. Source 는 판정을 낸 액터(근거리는 공격자 몸, 원거리는 투사체)이고 저스트 회피 GE 의 EffectCauser 로 싣는다. */
+	static bool AdmitHit(AActor* Instigator, AActor* Target, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr, EYSHitTrait HitTraits = EYSHitTrait::None, AActor* Source = nullptr);
 
 	/** @param EffectScale  HP 피해(고정 피해 제외)와 그로기 피해에 곱한다 (스위치 남용 감쇠 등). 무적 대상에게는 아무것도 보내지 않는다.
 	 *  @param bHeavyAttack  강공격 판정으로 보낸다. BP 호출은 기본값으로 지금처럼 모두 경직시킨다. */
@@ -74,5 +74,11 @@ public :
 
 	/** 몽타주에 공격 판정(트레이스 · 확정 히트) 노티파이가 있나. 회피 · 버프 · 피격 몽타주를 공격과 가르는 기준이다. */
 	static bool MontageCarriesHit(const UAnimMontage* Montage);
+
+	/** 판정 몽타주가 시작할 때 볼 대상. 플레이어 폰은 현재 전투 타겟, 주인 대신 공격하는 액터(분신)는 발동 때 받은 컨텍스트 타겟이다. 몬스터는 돌지 않는다. */
+	static AActor* FindAttackFacingTarget(const UYSGameplayAbility* Ability);
+
+	/** 지금 몽타주에 판정이 있으면 볼 대상 쪽 수평 회전. */
+	static bool GetAttackFacingRotation(const UYSGameplayAbility* Ability, FRotator& OutRotation);
 };
 

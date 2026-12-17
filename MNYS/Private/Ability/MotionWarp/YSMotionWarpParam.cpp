@@ -95,14 +95,9 @@ void FYSMotionWarpParam::ResolveMotionWarp(const UYSGameplayAbility* InAbility) 
 
 void FYSMotionWarpParam::FaceCombatTarget(const UYSGameplayAbility* InAbility, const AActor* OwnerActor, FMotionWarpingTarget& InOutTarget) const
 {
-	if ( UYSBlueprintFunctionLibrary::MontageCarriesHit(InAbility->GetCurrentMontage()) == false )
-	{
-		return;
-	}
-
 	FRotator ToTarget;
 
-	if ( UYSCombatTargetComponent::GetRotationToCurrentTarget(OwnerActor, ToTarget) == false )
+	if ( UYSBlueprintFunctionLibrary::GetAttackFacingRotation(InAbility, ToTarget) == false )
 	{
 		return;
 	}

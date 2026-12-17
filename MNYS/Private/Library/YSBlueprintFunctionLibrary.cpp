@@ -25,6 +25,7 @@
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Character/Components/YSCameraManageComponent.h"
+#include "Character/Components/YSCombatTargetComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "Framework/YSGameModeBase.h"
 #include "General/YSDefine.h"
@@ -98,7 +99,7 @@ float UYSBlueprintFunctionLibrary::GetFinalDamage(const UYSCharacterAttributeSet
 	return ScaledDamage * EffectScale + DamageInfo->AdditiveTrueDamage;
 }
 
-bool UYSBlueprintFunctionLibrary::AdmitHit(AActor* Instigator, AActor* Target, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, EYSHitTrait HitTraits)
+bool UYSBlueprintFunctionLibrary::AdmitHit(AActor* Instigator, AActor* Target, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, EYSHitTrait HitTraits, AActor* Source)
 {
 	if ( IsValid(Instigator) == false || IsValid(Target) == false )
 		return false;
@@ -140,7 +141,8 @@ bool UYSBlueprintFunctionLibrary::AdmitHit(AActor* Instigator, AActor* Target, T
 		if ( bAlreadyGranted == false && IsValid(DevSetting) && DevSetting->JustAvoidGameplayEffect != nullptr )
 		{
 			FGameplayEffectContextHandle EffectContextHandle = OwnerASC->MakeEffectContext();
-			EffectContextHandle.AddInstigator(Instigator, Instigator);
+			// 반격 락온이 EffectCauser 로 근거리 · 원거리를 가른다.
+			EffectContextHandle.AddInstigator(Instigator, IsValid(Source) ? Source : Instigator);
 			FGameplayEffectSpec Spec(DevSetting->JustAvoidGameplayEffect.GetDefaultObject(), EffectContextHandle);
 			Spec.AddDynamicAssetTag(YSTags::Event_JustAvoid);
 
@@ -570,7 +572,7 @@ bool UYSBlueprintFunctionLibrary::ApplyHitToTarget(AActor* Source, AActor* Damag
 	const FName& DamageRow, float EffectScale, const FHitResult& HitResult, const FRotator& EffectRotation,
 	TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, EYSHitTrait HitTraits)
 {
-	if ( AdmitHit(DamageInstigator, Target, JustAvoidGranted, HitTraits) == false )
+	if ( AdmitHit(DamageInstigator, Target, JustAvoidGranted, HitTraits, Source) == false )
 		return false;
 
 	const FName ResolvedRow = ResolveDamageRow(Target, DamageRow);
@@ -599,4 +601,50 @@ bool UYSBlueprintFunctionLibrary::MontageCarriesHit(const UAnimMontage* Montage)
 		const UYSAnimNotify_SendGameplayEvent* Notify = Cast<UYSAnimNotify_SendGameplayEvent>(Event.Notify);
 		return IsValid(Notify) && Notify->TriggerGameplayData.CarriesHit();
 	});
+}
+
+AActor* UYSBlueprintFunctionLibrary::FindAttackFacingTarget(const UYSGameplayAbility* Ability)
+{
+	AActor* Avatar = IsValid(Ability) ? Ability->GetAvatarActorFromActorInfo() : nullptr;
+
+	if ( IsValid(Avatar) == false )
+	{
+		return nullptr;
+	}
+
+	// 분신은 컨트롤러가 없어 전투 타겟을 직접 못 찾는다. 낸 스킬이 넘겨 준 타겟을 본다.
+	if ( ResolveDamageInstigator(Avatar) != Avatar )
+	{
+		const TSharedPtr<FYSPlaybackContext>& Context = Ability->GetAbilityPlaybackContext();
+		return Context.IsValid() ? Context->Target.Get() : nullptr;
+	}
+
+	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Avatar);
+	return IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
+}
+
+bool UYSBlueprintFunctionLibrary::GetAttackFacingRotation(const UYSGameplayAbility* Ability, FRotator& OutRotation)
+{
+	if ( IsValid(Ability) == false || MontageCarriesHit(Ability->GetCurrentMontage()) == false )
+	{
+		return false;
+	}
+
+	const AActor* Avatar = Ability->GetAvatarActorFromActorInfo();
+	const AActor* Target = FindAttackFacingTarget(Ability);
+
+	if ( IsValid(Avatar) == false || IsValid(Target) == false )
+	{
+		return false;
+	}
+
+	const FVector ToTarget = ( Target->GetActorLocation() - Avatar->GetActorLocation() ).GetSafeNormal2D();
+
+	if ( ToTarget.IsNearlyZero() )
+	{
+		return false;
+	}
+
+	OutRotation = ToTarget.Rotation();
+	return true;
 }

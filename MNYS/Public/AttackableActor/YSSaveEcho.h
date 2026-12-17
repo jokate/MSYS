@@ -63,4 +63,7 @@ private :
 	FTimerHandle LifeTimerHandle;
 	
 	FYSSavedTechnique SavedTechnique;
+
+	// 분신을 낸 스킬이 발동한 순간의 주인 타겟. 재현하는 공격이 이쪽을 본다.
+	TWeakObjectPtr<AActor> FacingTarget;
 };

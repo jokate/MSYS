@@ -11,7 +11,6 @@
 #include "YSPlaybackTask.generated.h"
 
 class UAbilityTask;
-class UAnimMontage;
 class UYSGameplayAbility;
 struct FYSPlaybackContext;
 class UYSAbilityPlaybackBase;
@@ -161,8 +160,8 @@ private :
 
 	void LogMontageEnd(const TCHAR* Kind) const;
 
-	/** 공격 판정이 있는 몽타주면 시작할 때 몸을 현재 타겟 쪽으로 한 번에 돌린다. 워프 구간이 없는 몽타주도 돈다. */
-	void FaceCurrentTargetForAttack(AActor* Avatar, const UAnimMontage* Montage) const;
+	/** 공격 판정이 있는 몽타주면 시작할 때 몸을 볼 대상 쪽으로 한 번에 돌린다. 워프 구간이 없는 몽타주도 돈다. */
+	void FaceTargetForAttack(const UYSGameplayAbility* Ability) const;
 
 public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Montage To Play", meta = (DisplayName = "재생할 몽타주 정보", BaseStruct = "/Script/MNYS.YSMontageSelector", ExcludeBaseStruct))
