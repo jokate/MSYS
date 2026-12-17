@@ -62,9 +62,6 @@ struct FYSAbilityHitContext
 		return nullptr;
 	}
 	
-	/** 어빌리티가 발동한 순간의 전투 타겟. 어빌리티보다 오래 사는 공격 액터(분신)가 이 타겟을 본다. */
-	AActor* GetActivationTarget() const { return ActivationTarget.Get(); }
-
 	TArray<AActor*> GetAllHitActors() const
 	{
 		TArray<AActor*> ValidHitActors;
@@ -112,7 +109,6 @@ struct FYSAbilityHitContext
 private :
 	TWeakObjectPtr<AActor> InstigatorActor;
 	TWeakObjectPtr<UYSGameplayAbility> OwningAbility;
-	TWeakObjectPtr<AActor> ActivationTarget;
 	float EndedEffectScale = 1.f;
 	TSet<TWeakObjectPtr<AActor>> HitActors;
 	TMap<TWeakObjectPtr<UObject>, TArray<FHitResult>> RecentHitResults;

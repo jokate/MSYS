@@ -6,6 +6,7 @@
 #include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
 #include "Character/Components/YSSaveComponent.h"
+#include "Character/Components/YSCombatTargetComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -107,7 +108,6 @@ bool AYSSaveEcho::OnSpawnInitialize(AActor* InOwnerActor, AActor* InInstigator, 
 		return false;
 	}
 
-	FacingTarget = HitContext.IsValid() ? HitContext->GetActivationTarget() : nullptr;
 	return Initialize(InMaster, Technique);
 }
 
@@ -122,7 +122,9 @@ void AYSSaveEcho::SetPoolActive(bool bActive)
 		EventData.EventTag = YSTags::Event_Replay;
 		EventData.EventMagnitude = SavedTechnique.PlaybackIndex;
 		EventData.Instigator = Master.Get();
-		EventData.Target = FacingTarget.Get();
+		// 재현 공격은 분신이 나온 순간 주인의 현재 전투 타겟을 본다.
+		const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Master.Get());
+		EventData.Target = IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
 
 		AbilitySystemComponent->TriggerAbilityFromGameplayEvent(
 			ReplayHandle, AbilitySystemComponent->AbilityActorInfo.Get(),

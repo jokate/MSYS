@@ -612,14 +612,8 @@ AActor* UYSBlueprintFunctionLibrary::FindAttackFacingTarget(const UYSGameplayAbi
 		return nullptr;
 	}
 
-	// 분신은 컨트롤러가 없어 전투 타겟을 직접 못 찾는다. 낸 스킬이 넘겨 준 타겟을 본다.
-	if ( ResolveDamageInstigator(Avatar) != Avatar )
-	{
-		const TSharedPtr<FYSPlaybackContext>& Context = Ability->GetAbilityPlaybackContext();
-		return Context.IsValid() ? Context->Target.Get() : nullptr;
-	}
-
-	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Avatar);
+	// 분신은 컨트롤러가 없다. 피해 주체(주인 플레이어)의 지금 전투 타겟을 본다.
+	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(ResolveDamageInstigator(Avatar));
 	return IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
 }
 

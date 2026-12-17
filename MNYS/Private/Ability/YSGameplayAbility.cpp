@@ -13,7 +13,6 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
-#include "Character/Components/YSCombatTargetComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "General/YSGameplayTag.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
@@ -126,14 +125,6 @@ namespace YSPlaybackPreview
 FYSAbilityHitContext::FYSAbilityHitContext(AActor* Instigator, UYSGameplayAbility* InOwningAbility)
 	: InstigatorActor(Instigator), OwningAbility(InOwningAbility)
 {
-	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Instigator);
-
-	if ( IsValid(CombatTarget) == false )
-	{
-		return;
-	}
-
-	ActivationTarget = CombatTarget->GetCurrentTarget();
 }
 
 void FYSAbilityHitContext::ReportHit(UObject* HitObject, const TArray<FHitResult>& HitResults)
