@@ -100,6 +100,8 @@ private :
 	// 막혀 있는 동안 들어온 마지막 요청 1칸.
 	TOptional<FPendingFaceYaw> PendingFaceYaw;
 
+	float ResolvePendingYaw(const FPendingFaceYaw& Pending) const;
+
 	bool bInterpTurning = false;
 	float TurnStartYaw = 0.f;
 	float TurnDeltaYaw = 0.f;

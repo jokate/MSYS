@@ -26,15 +26,6 @@ struct FYSManualSwitchSnapshot
 	bool bFirstGrab = false;
 };
 
-/** 강제 락온이 덮어쓰기 전 상태. 강제 락온이 빠지면 이리로 돌아간다. */
-struct FYSForcedLockOnRestore
-{
-	// 명시적 null 이면 원래 타겟이 없었고, 끊긴 약참조면 그 사이 파괴됐다.
-	TWeakObjectPtr<AActor> Target;
-	bool bLockedOn = false;
-	EYSTargetChangeReason Reason = EYSTargetChangeReason::Auto;
-};
-
 /** 플레이어 공격의 대상과 락온 여부를 갖는다. 컨트롤러에 둬서 태그 교대로 폰이 바뀌어도 타겟이 이어진다. 카메라는 OnLockOnChanged 를 구독해 따라간다. 주변 적 감지로 교전 시작 · 종료도 판정한다. 캐릭터별 수치는 UYSCombatProfile 에만 있다. */
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MNYS_API UYSCombatTargetComponent : public UActorComponent
@@ -70,11 +61,8 @@ public:
 	/** 락온 중이면 지금 타겟, 아니면 null. */
 	AActor* GetLockedTarget() const { return bLockedOn ? CurrentTarget.Get() : nullptr; }
 
-	/** 강제 락온. 풀릴 때까지 대상을 덮어쓰고, 겹쳐 걸리면 처음 덮어쓰기 전 상태를 지킨다. */
+	/** 강제 락온. Q/E 로 고른 타겟처럼 주변 적으로 감지되는 동안 지킨다. */
 	void ForceLockOn(AActor* Target);
-
-	/** 강제 락온 전의 타겟 · 락온 여부로 돌아간다. 그 타겟이 그 사이 죽었으면 자동으로 고른다. */
-	void ReleaseForcedLockOn();
 
 	/** 대상까지의 거리 구간. 지금 타겟이면 이력(떨림 방지)을 적용한다. 이력은 읽기만 한다. */
 	EYSTargetDistanceBand GetDistanceBand(const AActor* Target) const;
@@ -190,8 +178,6 @@ private:
 
 	// 지금 타겟을 정한 쪽. 공격 시점 평가가 플레이어 · 효과가 고른 타겟을 점수로 덮지 않게 둔다.
 	EYSTargetChangeReason CurrentReason = EYSTargetChangeReason::Auto;
-
-	TOptional<FYSForcedLockOnRestore> ForcedLockOnRestore;
 
 	EYSTargetDistanceBand LastBand = EYSTargetDistanceBand::OutOfRange;
 	bool bHasLastBand = false;

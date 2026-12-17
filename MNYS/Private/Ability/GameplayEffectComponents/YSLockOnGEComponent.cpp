@@ -8,29 +8,6 @@
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
 
-void UYSLockOnGEComponent::OnActiveGameplayEffectRemoved(const FGameplayEffectRemovalInfo& GameplayEffectRemovalInfo,
-                                                         FActiveGameplayEffectsContainer* ActiveGEContainer) const
-{
-	FScopedActiveGameplayEffectLock ActiveScopeLock(*ActiveGEContainer);
-
-	const FActiveGameplayEffect* ActiveGE = GameplayEffectRemovalInfo.ActiveEffect;
-	if (!ensure(ActiveGE))
-	{
-		return;
-	}
-
-	UAbilitySystemComponent* ASC = ActiveGEContainer->Owner;
-	if (!ensure(IsValid(ASC)))
-	{
-		return;
-	}
-
-	if ( UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(ASC->GetOwner()) )
-	{
-		CombatTarget->ReleaseForcedLockOn();
-	}
-}
-
 void UYSLockOnGEComponent::OnGameplayEffectApplied(FActiveGameplayEffectsContainer& ActiveGEContainer,
 	FGameplayEffectSpec& GESpec, FPredictionKey& PredictionKey) const
 {
@@ -49,5 +26,13 @@ void UYSLockOnGEComponent::OnGameplayEffectApplied(FActiveGameplayEffectsContain
 	}
 
 	const FGameplayEffectContextHandle& Context = GESpec.GetEffectContext();
-	CombatTarget->ForceLockOn(CombatTarget->ResolveCounterTarget(Context.GetInstigator(), UYSBlueprintFunctionLibrary::IsRangedHit(Context)));
+	AActor* Attacker = Context.GetInstigator();
+
+	// 공격자로 바꿀 수 없으면 지금 타겟을 강제로 굳히지 않는다.
+	if ( CombatTarget->ResolveCounterTarget(Attacker, UYSBlueprintFunctionLibrary::IsRangedHit(Context)) != Attacker )
+	{
+		return;
+	}
+
+	CombatTarget->ForceLockOn(Attacker);
 }

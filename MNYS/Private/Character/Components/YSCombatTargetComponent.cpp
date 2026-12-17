@@ -435,39 +435,7 @@ void UYSCombatTargetComponent::ForceLockOn(AActor* Target)
 		return;
 	}
 
-	if ( ForcedLockOnRestore.IsSet() == false )
-	{
-		ForcedLockOnRestore = FYSForcedLockOnRestore{ CurrentTarget, bLockedOn, CurrentReason };
-	}
-
 	SetTarget(Target, EYSTargetChangeReason::Forced);
-}
-
-void UYSCombatTargetComponent::ReleaseForcedLockOn()
-{
-	if ( ForcedLockOnRestore.IsSet() == false )
-	{
-		return;
-	}
-
-	const FYSForcedLockOnRestore Restore = ForcedLockOnRestore.GetValue();
-	ForcedLockOnRestore.Reset();
-
-	AActor* Previous = Restore.Target.Get();
-	EYSTargetChangeReason PreviousReason = Restore.Reason;
-
-	if ( Restore.Target.IsExplicitlyNull() == false && ( IsValid(Previous) == false || IsExcluded(Previous) ) )
-	{
-		TArray<AActor*> Candidates;
-		GatherCandidates(Candidates);
-		Previous = SelectBest(Candidates);
-		PreviousReason = EYSTargetChangeReason::Auto;
-	}
-
-	ApplyTarget(Previous, Restore.bLockedOn, EYSTargetChangeReason::Forced);
-
-	// 알림은 강제 해제로 보내되, 돌아간 타겟을 정한 쪽은 덮어쓰기 전 값이다.
-	CurrentReason = PreviousReason;
 }
 
 bool UYSCombatTargetComponent::ShouldKeepChosenTarget() const

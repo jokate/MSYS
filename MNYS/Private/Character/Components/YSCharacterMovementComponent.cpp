@@ -14,6 +14,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "Data/YSCombatProfile.h"
+#include "Data/YSTransformPolicy.h"
 #include "General/YSGameplayTag.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
 #include "MotionWarp/UYSMotionWarpingComponent.h"
@@ -65,7 +66,7 @@ void UYSCharacterMovementComponent::TickComponent(float DeltaTime, ELevelTick Ti
 		{
 			const FPendingFaceYaw Pending = PendingFaceYaw.GetValue();
 			PendingFaceYaw.Reset();
-			RequestFaceYaw(Pending.Yaw, Pending.Source);
+			RequestFaceYaw(ResolvePendingYaw(Pending), Pending.Source);
 		}
 	}
 
@@ -439,6 +440,17 @@ void UYSCharacterMovementComponent::DeferTurn(float TargetYaw, EYSFaceYawSource 
 	{
 		PendingFaceYaw = FPendingFaceYaw{ TargetYaw, Source };
 	}
+}
+
+float UYSCharacterMovementComponent::ResolvePendingYaw(const FPendingFaceYaw& Pending) const
+{
+	if ( Pending.Source != EYSFaceYawSource::TargetSwitch )
+	{
+		return Pending.Yaw;
+	}
+
+	// 회피 · 공격이 자리를 옮기므로 요청 때 각도가 아니라 지금 타겟 방향을 본다.
+	return FYSRotationPolicy_LockOnTarget().GetRotation(FYSTransformPolicyContext(GetOwner())).Yaw;
 }
 
 void UYSCharacterMovementComponent::HandleTurnMontageEnded(UAnimMontage* Montage, bool bInterrupted)
