@@ -14,6 +14,7 @@
 #include "Ability/Task/YSAT_PlaySequence.h"
 #include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
+#include "Character/Components/YSCharacterMovementComponent.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Data/YSAbilityDataAsset.h"
 #include "Combat/YSSwitchEntryForm.h"
@@ -205,7 +206,16 @@ void UYSPlaybackTask_PlayMontage::FaceTargetForAttack(const UYSGameplayAbility* 
 		return;
 	}
 
-	Avatar->SetActorRotation(FRotator(0.f, ToTarget.Yaw, 0.f));
+	// 이동 컴포넌트가 없는 액터(분신)는 한 번에 돈다.
+	UYSCharacterMovementComponent* Movement = UYSCharacterMovementComponent::Get(Avatar);
+
+	if ( IsValid(Movement) == false )
+	{
+		Avatar->SetActorRotation(FRotator(0.f, ToTarget.Yaw, 0.f));
+		return;
+	}
+
+	Movement->RequestFaceYaw(ToTarget.Yaw, EYSFaceYawSource::AttackStart);
 }
 
 void UYSPlaybackTask_PlayMontage::OnStop()

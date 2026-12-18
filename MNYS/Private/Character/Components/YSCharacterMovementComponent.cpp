@@ -58,16 +58,11 @@ void UYSCharacterMovementComponent::TickComponent(float DeltaTime, ELevelTick Ti
 	// 애님 루트 모션 중엔 엔진이 PhysicsRotation 을 부르지 않는다. 어빌리티 중에도 보간이 돌도록 Tick 에서 민다.
 	TickTurn(DeltaTime);
 
-	if ( PendingFaceYaw.IsSet() && IsTurning() == false )
+	if ( PendingFaceYaw.IsSet() && IsTurning() == false && IsTurnBlocked() == false )
 	{
-		const UYSCombatProfile* Profile = ResolveTurnProfile();
-
-		if ( Profile == nullptr || IsTurnBlocked(*Profile) == false )
-		{
-			const FPendingFaceYaw Pending = PendingFaceYaw.GetValue();
-			PendingFaceYaw.Reset();
-			RequestFaceYaw(ResolvePendingYaw(Pending), Pending.Source);
-		}
+		const FPendingFaceYaw Pending = PendingFaceYaw.GetValue();
+		PendingFaceYaw.Reset();
+		RequestFaceYaw(ResolvePendingYaw(Pending), Pending.Source);
 	}
 
 	if ( bPawnRestorePending && IsOverlappingPawnCapsule() == false )
@@ -211,64 +206,53 @@ void UYSCharacterMovementComponent::RequestFaceYaw(float TargetYaw, EYSFaceYawSo
 		return;
 	}
 
-	const UYSCombatProfile* Profile = ResolveTurnProfile();
-	const FYSTurnSourceRule* Rule = Profile ? Profile->TurnSourceRules.Find(Source) : nullptr;
+	const UYSCombatTargetComponent* CombatTarget = ResolveCombatTarget();
+	const UYSCombatProfile* Profile = IsValid(CombatTarget) ? CombatTarget->GetActiveProfile() : nullptr;
+	const FYSTurnSourceRule* Rule = IsValid(Profile) ? CombatTarget->FindTurnRule(CharacterOwner, Source) : nullptr;
 
-	if ( Rule == nullptr )
-	{
-		CancelTurn();
-		PendingFaceYaw.Reset();
-		SetFaceYaw(TargetYaw);
-		return;
-	}
-
-	if ( Rule->bRespectBlockedTags && IsTurnBlocked(*Profile) )
+	if ( Rule != nullptr && Rule->bRespectBlockedTags && CombatTarget->IsTurnBlocked(CharacterOwner) )
 	{
 		PendingFaceYaw = FPendingFaceYaw{ TargetYaw, Source };
 		return;
 	}
 
-	PendingFaceYaw.Reset();
+	KeepInterruptedTurn(Source);
+
+	if ( Rule == nullptr )
+	{
+		CancelTurn();
+		SetFaceYaw(TargetYaw);
+		return;
+	}
+
 	StartTurn(*Profile, *Rule, TargetYaw, Source);
 }
 
-const UYSCombatProfile* UYSCharacterMovementComponent::ResolveTurnProfile() const
+void UYSCharacterMovementComponent::KeepInterruptedTurn(EYSFaceYawSource Source)
 {
-	// 플레이어만 프로필을 갖는다. 몬스터는 nullptr 로 즉시 회전한다.
-	const AYSPlayerController* PC = CharacterOwner ? Cast<AYSPlayerController>(CharacterOwner->GetController()) : nullptr;
-
-	if ( PC == nullptr || IsValid(PC->CombatTargetComponent) == false )
+	// 다른 출처가 끊는 회전은 남은 몫을 대기로 넘긴다. 막힘이 풀리면 마저 돈다.
+	if ( IsTurning() && TurnSource != Source && bTurnRespectsBlock )
 	{
-		return nullptr;
+		DeferTurn(TurnTargetYaw, TurnSource);
 	}
 
-	return PC->CombatTargetComponent->GetActiveProfile();
+	if ( PendingFaceYaw.IsSet() && PendingFaceYaw->Source == Source )
+	{
+		PendingFaceYaw.Reset();
+	}
 }
 
-bool UYSCharacterMovementComponent::IsTurnBlocked(const UYSCombatProfile& Profile) const
+const UYSCombatTargetComponent* UYSCharacterMovementComponent::ResolveCombatTarget() const
 {
-	if ( Profile.TurnBlockedTags.IsEmpty() == false )
-	{
-		const UYSAbilitySystemComponent* ASC = UYSAbilitySystemComponent::Get(GetOwner());
+	// 플레이어만 전투 타겟 컴포넌트를 갖는다. 몬스터는 nullptr 이고 즉시 회전한다.
+	const AYSPlayerController* PC = CharacterOwner ? Cast<AYSPlayerController>(CharacterOwner->GetController()) : nullptr;
+	return IsValid(PC) ? PC->CombatTargetComponent.Get() : nullptr;
+}
 
-		if ( IsValid(ASC) && ASC->HasAnyMatchingGameplayTags(Profile.TurnBlockedTags) )
-		{
-			return true;
-		}
-	}
-
-	// 입력 상태 머신이 없는 액터는 막지 않는다.
-	const UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(GetOwner());
-
-	if ( IsValid(InputStateMachine) == false )
-	{
-		return false;
-	}
-
-	return Profile.TurnBlockedInputStates.ContainsByPredicate([InputStateMachine](FName State)
-	{
-		return InputStateMachine->IsStateRequested(State);
-	});
+bool UYSCharacterMovementComponent::IsTurnBlocked() const
+{
+	const UYSCombatTargetComponent* CombatTarget = ResolveCombatTarget();
+	return IsValid(CombatTarget) && CombatTarget->IsTurnBlocked(CharacterOwner);
 }
 
 bool UYSCharacterMovementComponent::IsMovingForTurn() const
@@ -370,16 +354,11 @@ void UYSCharacterMovementComponent::TickTurn(float DeltaTime)
 	}
 
 	// 보간 중에 공격 · 회피가 시작되면 멈추고, 끝난 뒤 남은 회전을 다시 한다.
-	if ( bTurnRespectsBlock )
+	if ( bTurnRespectsBlock && IsTurnBlocked() )
 	{
-		const UYSCombatProfile* Profile = ResolveTurnProfile();
-
-		if ( Profile && IsTurnBlocked(*Profile) )
-		{
-			bInterpTurning = false;
-			DeferTurn(TurnTargetYaw, TurnSource);
-			return;
-		}
+		bInterpTurning = false;
+		DeferTurn(TurnTargetYaw, TurnSource);
+		return;
 	}
 
 	TurnElapsed += DeltaTime;
@@ -469,14 +448,9 @@ void UYSCharacterMovementComponent::HandleTurnMontageEnded(UAnimMontage* Montage
 	ActiveTurnWarpTargetName = NAME_None;
 
 	// 막는 상태(공격 · 회피)가 끊었으면 남은 회전을 그 뒤로 미룬다. 그 밖의 몽타주가 끊었으면 그쪽이 이긴다.
-	if ( bInterrupted && bTurnRespectsBlock )
+	if ( bInterrupted && bTurnRespectsBlock && IsTurnBlocked() )
 	{
-		const UYSCombatProfile* Profile = ResolveTurnProfile();
-
-		if ( Profile && IsTurnBlocked(*Profile) )
-		{
-			DeferTurn(TurnTargetYaw, TurnSource);
-		}
+		DeferTurn(TurnTargetYaw, TurnSource);
 	}
 }
 

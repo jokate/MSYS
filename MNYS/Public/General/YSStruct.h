@@ -537,6 +537,57 @@ struct FYSTurnSourceRule
 	float MaxDuration = 0.f;
 };
 
+/** 락온 중 카메라가 타겟을 어떻게 따라가고 시점 좌우 입력을 받는지 정한다. 시간은 실제 시간(초)이다. */
+USTRUCT(BlueprintType)
+struct FYSLockOnCameraRule
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "추적 방식"))
+	EYSLockOnChaseMode ChaseMode = EYSLockOnChaseMode::Center;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "추적 속도 (0 = 기본값)", ClampMin = "0.0"))
+	float ChaseInterpSpeed = 0.f;
+
+	// 타겟이 화면 중심에서 이 각 안에 있으면 당기지 않는다. '화면 안쪽까지만' 일 때만 쓴다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "화면 안쪽 반각 (도)", ClampMin = "0.0", ClampMax = "90.0"))
+	float FrameHalfAngle = 25.f;
+
+	// 시점 입력을 받는 동안은 입력이 멎고 이 시간이 지나야 다시 따라간다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "입력이 멎은 뒤 추적 재개까지 (초)", ClampMin = "0.0"))
+	float ChaseResumeDelay = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "시점 좌우 입력 무시"))
+	bool bIgnoreLookInput = false;
+
+	// 이 규칙이 적용되기 시작한 뒤 이 시간 동안만 무시한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "무시 시간 (초, 0 = 구간 내내)", EditCondition = "bIgnoreLookInput", ClampMin = "0.0"))
+	float IgnoreLookInputDuration = 0.f;
+};
+
+/** 조건이 맞는 동안 몸 회전 규칙과 락온 카메라 규칙을 함께 바꾼다. 상태 태그와 입력 상태 중 하나만 맞아도 맞고, 둘 다 비면 쓰지 않는다. */
+USTRUCT(BlueprintType)
+struct FYSCombatFacingOverride
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "조건 상태 태그"))
+	FGameplayTagContainer WhileTags;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "조건 입력 상태", GetOptions = "MNYS.YSDeveloperSettings.GetInputStateOptions"))
+	TArray<FName> WhileInputStates;
+
+	// 여기에 없는 출처는 프로필의 출처별 회전 규칙을 따른다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "출처별 회전 규칙"))
+	TMap<EYSFaceYawSource, FYSTurnSourceRule> TurnSourceRules;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (InlineEditConditionToggle))
+	bool bOverrideCamera = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "락온 카메라 규칙", EditCondition = "bOverrideCamera"))
+	FYSLockOnCameraRule Camera;
+};
+
 /** 런 중 얻은 것. 귀환하거나 런을 깨면 미정산으로 보관하고, 정산을 요청하면 재화가 된다. 전멸하거나 출격에 실패하면 버린다. */
 USTRUCT()
 struct FYSRunReceipt

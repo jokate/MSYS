@@ -15,6 +15,7 @@
 #include "General/YSGameplayTag.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
+#include "Misc/App.h"
 #include "General/YSDefine.h"
 #include "Subsystem/YSSquadSubsystem.h"
 #include "YSDeveloperSettings.h"
@@ -192,22 +193,82 @@ void UYSCameraManageComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	ChaseCamera(GetLockedTarget(), DeltaTime);
+	// 추적과 시점 입력 무시가 같은 규칙을 보도록 한 틱에 한 번만 고른다.
+	const UYSCombatTargetComponent* CombatTarget = OwnerPlayerController.IsValid() ? OwnerPlayerController->CombatTargetComponent.Get() : nullptr;
+	const FYSLockOnCameraRule* Rule = IsValid(CombatTarget) ? CombatTarget->FindLockOnCameraRule(OwnerPlayer.Get()) : nullptr;
+
+	AdvanceLockOnCameraRule(Rule);
+	ChaseCamera(GetLockedTarget(), Rule, DeltaTime);
 	TickCameraEffect(DeltaTime);
 }
 
-void UYSCameraManageComponent::ChaseCamera(AActor* LockedTarget, float DeltaTime)
+void UYSCameraManageComponent::AdvanceLockOnCameraRule(const FYSLockOnCameraRule* Rule)
+{
+	// 슬로 모션 중에도 손이 느끼는 시간으로 세야 해서 실제 시간을 쓴다.
+	const float RealDeltaTime = FApp::GetDeltaTime();
+
+	LookIdleTime += RealDeltaTime;
+	LockOnCameraRuleElapsed = ( Rule == LockOnCameraRuleKey ) ? LockOnCameraRuleElapsed + RealDeltaTime : 0.f;
+	LockOnCameraRuleKey = Rule;
+
+	const bool bIgnores = Rule != nullptr && Rule->bIgnoreLookInput && IsValid(GetLockedTarget());
+	bLookInputIgnored = bIgnores && ( Rule->IgnoreLookInputDuration <= 0.f || LockOnCameraRuleElapsed < Rule->IgnoreLookInputDuration );
+}
+
+bool UYSCameraManageComponent::AcceptLookYaw(float AxisValue)
+{
+	if ( bControlYawLockRequested || bLookInputIgnored )
+	{
+		return false;
+	}
+
+	if ( FMath::Abs(AxisValue) > LookInputDeadZone )
+	{
+		LookIdleTime = 0.f;
+	}
+
+	return true;
+}
+
+void UYSCameraManageComponent::ChaseCamera(AActor* LockedTarget, const FYSLockOnCameraRule* Rule, float DeltaTime)
 {
 	if ( OwnerPlayerController.IsValid() == false || OwnerPlayer.IsValid() == false || IsValid(LockedTarget) == false )
 		return;
 
-	FVector ToTarget = (LockedTarget->GetActorLocation() - OwnerPlayer->GetActorLocation()).GetSafeNormal();
-	FRotator TargetRot  = ToTarget.Rotation();
-	FRotator CurrentRot = OwnerPlayerController->GetControlRotation();
+	const EYSLockOnChaseMode Mode = ( Rule != nullptr ) ? Rule->ChaseMode : EYSLockOnChaseMode::Center;
+	const bool bWaitingForIdle = Rule != nullptr && bLookInputIgnored == false && LookIdleTime < Rule->ChaseResumeDelay;
 
-	TargetRot.Pitch = CurrentRot.Pitch;
+	if ( Mode == EYSLockOnChaseMode::Stop || bWaitingForIdle )
+	{
+		return;
+	}
+
+	const FRotator CurrentRot = OwnerPlayerController->GetControlRotation();
+	const FVector ToTarget = ( LockedTarget->GetActorLocation() - OwnerPlayer->GetActorLocation() ).GetSafeNormal2D();
+
+	if ( ToTarget.IsNearlyZero() )
+	{
+		return;
+	}
+
+	const float Delta = FMath::FindDeltaAngleDegrees(CurrentRot.Yaw, ToTarget.Rotation().Yaw);
+	const float Slack = ( Mode == EYSLockOnChaseMode::Frame ) ? Rule->FrameHalfAngle : 0.f;
+
+	// 화면 안쪽이면 당기지 않는다. 밖이면 안쪽 경계까지만 당긴다.
+	if ( FMath::Abs(Delta) <= Slack )
+	{
+		return;
+	}
+
+	// 0 은 규칙이 속도를 정하지 않았다는 뜻이다. 그때는 평소 락온 속도로 돈다.
+	const float RuleSpeed = ( Rule != nullptr ) ? Rule->ChaseInterpSpeed : 0.f;
+	const float Speed = ( RuleSpeed > 0.f ) ? RuleSpeed : CameraInterpSpeed;
+
+	FRotator TargetRot = CurrentRot;
+	TargetRot.Yaw = CurrentRot.Yaw + Delta - FMath::Sign(Delta) * Slack;
+
 	OwnerPlayerController->SetControlRotation(
-		FMath::RInterpTo(CurrentRot, TargetRot, DeltaTime, CameraInterpSpeed));
+		FMath::RInterpTo(CurrentRot, TargetRot, DeltaTime, Speed));
 }
 
 void UYSCameraManageComponent::PushCameraMode(UObject* Requester, const FYSCameraEffectParams& Params, EYSCameraModePriority Priority)

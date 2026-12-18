@@ -21,6 +21,31 @@
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSSquadSubsystem.h"
 
+namespace
+{
+	bool MatchesPawnState(APawn* Pawn, const FGameplayTagContainer& Tags, const TArray<FName>& InputStates)
+	{
+		const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Pawn);
+
+		if ( Tags.IsEmpty() == false && IsValid(ASC) && ASC->HasAnyMatchingGameplayTags(Tags) )
+		{
+			return true;
+		}
+
+		// 입력 상태 머신이 없는 폰은 입력 상태로 맞지 않는다.
+		const UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(Pawn);
+
+		if ( IsValid(InputStateMachine) == false )
+		{
+			return false;
+		}
+
+		return InputStates.ContainsByPredicate([InputStateMachine](FName State)
+		{
+			return InputStateMachine->IsStateRequested(State);
+		});
+	}
+}
 
 UYSCombatTargetComponent::UYSCombatTargetComponent()
 {
@@ -219,6 +244,55 @@ bool UYSCombatTargetComponent::IsJustAvoidWindowActive() const
 {
 	const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwnerPawn());
 	return IsValid(ASC) && ASC->HasMatchingGameplayTag(YSTags::JustAvoid_Window);
+}
+
+const FYSCombatFacingOverride* UYSCombatTargetComponent::FindFacingOverride(APawn* Pawn) const
+{
+	const UYSCombatProfile* Profile = ActiveProfile.Get();
+
+	if ( IsValid(Profile) == false || IsValid(Pawn) == false )
+	{
+		return nullptr;
+	}
+
+	return Profile->FacingOverrides.FindByPredicate([Pawn](const FYSCombatFacingOverride& Row)
+	{
+		return MatchesPawnState(Pawn, Row.WhileTags, Row.WhileInputStates);
+	});
+}
+
+const FYSTurnSourceRule* UYSCombatTargetComponent::FindTurnRule(APawn* Pawn, EYSFaceYawSource Source) const
+{
+	const UYSCombatProfile* Profile = ActiveProfile.Get();
+
+	if ( IsValid(Profile) == false )
+	{
+		return nullptr;
+	}
+
+	const FYSCombatFacingOverride* Override = FindFacingOverride(Pawn);
+	const FYSTurnSourceRule* Overridden = ( Override != nullptr ) ? Override->TurnSourceRules.Find(Source) : nullptr;
+
+	return ( Overridden != nullptr ) ? Overridden : Profile->TurnSourceRules.Find(Source);
+}
+
+bool UYSCombatTargetComponent::IsTurnBlocked(APawn* Pawn) const
+{
+	const UYSCombatProfile* Profile = ActiveProfile.Get();
+	return IsValid(Profile) && IsValid(Pawn) && MatchesPawnState(Pawn, Profile->TurnBlockedTags, Profile->TurnBlockedInputStates);
+}
+
+const FYSLockOnCameraRule* UYSCombatTargetComponent::FindLockOnCameraRule(APawn* Pawn) const
+{
+	const UYSCombatProfile* Profile = ActiveProfile.Get();
+
+	if ( IsValid(Profile) == false )
+	{
+		return nullptr;
+	}
+
+	const FYSCombatFacingOverride* Override = FindFacingOverride(Pawn);
+	return ( Override != nullptr && Override->bOverrideCamera ) ? &Override->Camera : &Profile->LockOnCamera;
 }
 
 void UYSCombatTargetComponent::GatherCandidates(TArray<AActor*>& OutCandidates) const
@@ -422,7 +496,10 @@ void UYSCombatTargetComponent::ApplyTarget(AActor* NewTarget, bool bNewLockedOn,
 		OnTargetChanged.Broadcast(OldTarget, NewTarget, Reason);
 	}
 
-	if ( bWasLockedOn != bLockedOn || ( bLockedOn && bTargetChanged ) )
+	// 강제 락온은 같은 타겟이어도 다시 알린다. 이미 락온한 적의 공격을 받아 냈을 때도 몸과 카메라가 그쪽으로 돈다.
+	const bool bForced = ( Reason == EYSTargetChangeReason::Forced );
+
+	if ( bWasLockedOn != bLockedOn || ( bLockedOn && ( bTargetChanged || bForced ) ) )
 	{
 		OnLockOnChanged.Broadcast(GetLockedTarget());
 	}

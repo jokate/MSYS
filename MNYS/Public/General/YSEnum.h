@@ -166,6 +166,16 @@ enum class EYSFaceYawSource : uint8
 {
 	TargetSwitch	UMETA(DisplayName = "타겟 전환 · 락온"),
 	AbilityMotion	UMETA(DisplayName = "어빌리티 이동 이벤트"),
+	AttackStart		UMETA(DisplayName = "공격 시작"),
+};
+
+// 락온 카메라가 타겟을 따라가는 방식.
+UENUM(BlueprintType)
+enum class EYSLockOnChaseMode : uint8
+{
+	Center	UMETA(DisplayName = "타겟 정면까지"),
+	Frame	UMETA(DisplayName = "화면 안쪽까지만"),
+	Stop	UMETA(DisplayName = "추적 정지"),
 };
 
 UENUM(BlueprintType)

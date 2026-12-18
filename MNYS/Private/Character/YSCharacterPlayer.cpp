@@ -126,10 +126,10 @@ void AYSCharacterPlayer::Look(const FInputActionValue& Value)
 	{
 		return;
 	}
-	const UYSCameraManageComponent* CameraManager = UYSCameraManageComponent::Get(this);
+	UYSCameraManageComponent* CameraManager = UYSCameraManageComponent::Get(this);
 
-	// 요가 잠기면 마우스 X 는 커서 몫이다. 여기서 흘려보내면 캐릭터와 스프링암이 같이 돌아 조준이 미끄러진다.
-	if ( IsValid(CameraManager) == false || CameraManager->IsControlYawLocked() == false )
+	// 요가 잠기면 마우스 X 는 커서 몫이다. 여기서 흘려보내면 캐릭터와 스프링암이 같이 돌아 조준이 미끄러진다. 락온 카메라 규칙이 시점 입력을 무시하는 동안에도 넣지 않는다.
+	if ( IsValid(CameraManager) == false || CameraManager->AcceptLookYaw(LookAxisVector.X) )
 	{
 		AddControllerYawInput(LookAxisVector.X);
 	}

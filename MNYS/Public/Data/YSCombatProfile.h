@@ -113,4 +113,14 @@ public :
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Turn", meta = (DisplayName = "턴 워프 타깃 이름"))
 	FName TurnWarpTargetName = TEXT("FaceYaw");
 #pragma endregion
+
+#pragma region Facing
+	// 덮어쓰기 행이 카메라를 정하지 않는 동안의 락온 카메라 규칙.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Facing", meta = (DisplayName = "기본 락온 카메라 규칙"))
+	FYSLockOnCameraRule LockOnCamera;
+
+	// 위에서부터 조건이 맞는 첫 행을 쓴다. 몸 회전과 락온 카메라가 같은 행을 본다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Facing", meta = (DisplayName = "상태별 회전 · 카메라 덮어쓰기"))
+	TArray<FYSCombatFacingOverride> FacingOverrides;
+#pragma endregion
 };

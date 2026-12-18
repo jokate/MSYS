@@ -59,11 +59,19 @@ public:
 	                           FActorComponentTickFunction* ThisTickFunction) override;
 
 protected :
-	void ChaseCamera(AActor* LockedTarget, float DeltaTime);
+	void ChaseCamera(AActor* LockedTarget, const FYSLockOnCameraRule* Rule, float DeltaTime);
+
+	/** 규칙이 바뀐 뒤 흐른 시간과 시점 입력 무시 여부를 갱신한다. */
+	void AdvanceLockOnCameraRule(const FYSLockOnCameraRule* Rule);
 
 public :
+	/** 락온 카메라 규칙이 추적 속도를 정하지 않으면 이 값으로 돈다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (DisplayName = "잠금 시 카메라 회전 보간 속도"))
 	float CameraInterpSpeed = 0.3f;
+
+	// 이보다 작은 시점 좌우 입력은 입력으로 세지 않는다. 추적 재개 대기만 이 값을 본다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (DisplayName = "시점 입력 데드존", ClampMin = "0.0"))
+	float LookInputDeadZone = 0.05f;
 
 	UPROPERTY()
 	TWeakObjectPtr<AYSPlayerController> OwnerPlayerController;
@@ -113,6 +121,9 @@ private:
 public :
 	bool IsControlPitchLocked() const { return bControlPitchLockRequested; }
 	bool IsControlYawLocked() const { return bControlYawLockRequested; }
+
+	/** 시점 좌우 입력을 컨트롤 회전에 넣어도 되나. 넣는 입력은 추적 재개 대기를 처음부터 다시 센다. */
+	bool AcceptLookYaw(float AxisValue);
 
 protected :
 
@@ -167,4 +178,14 @@ private:
 	bool bControlPitchReached = false;
 
 	bool bControlYawLockRequested = false;
+
+	// 주소만 비교한다. 규칙이 바뀐 틱을 알아내는 데만 쓴다.
+	const FYSLockOnCameraRule* LockOnCameraRuleKey = nullptr;
+
+	float LockOnCameraRuleElapsed = 0.f;
+
+	// 마지막 시점 좌우 입력 뒤 흐른 실제 시간.
+	float LookIdleTime = BIG_NUMBER;
+
+	bool bLookInputIgnored = false;
 };

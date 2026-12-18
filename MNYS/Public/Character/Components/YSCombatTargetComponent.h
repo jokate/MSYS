@@ -10,6 +10,9 @@
 
 class UYSCombatProfile;
 class UYSInputStateMachineComponent;
+struct FYSCombatFacingOverride;
+struct FYSLockOnCameraRule;
+struct FYSTurnSourceRule;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYSOnCombatTargetChanged, AActor*, OldTarget, AActor*, NewTarget, EYSTargetChangeReason, Reason);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FYSOnLockOnChanged, AActor*, LockedTarget);
@@ -26,7 +29,7 @@ struct FYSManualSwitchSnapshot
 	bool bFirstGrab = false;
 };
 
-/** 플레이어 공격의 대상과 락온 여부를 갖는다. 컨트롤러에 둬서 태그 교대로 폰이 바뀌어도 타겟이 이어진다. 카메라는 OnLockOnChanged 를 구독해 따라간다. 주변 적 감지로 교전 시작 · 종료도 판정한다. 캐릭터별 수치는 UYSCombatProfile 에만 있다. */
+/** 플레이어 공격의 대상과 락온 여부를 갖는다. 컨트롤러에 둬서 태그 교대로 폰이 바뀌어도 타겟이 이어진다. 카메라는 OnLockOnChanged 를 구독해 따라간다. 주변 적 감지로 교전 시작 · 종료도 판정한다. 몸 회전 규칙과 락온 카메라 규칙도 폰의 지금 상태를 보고 여기서 고른다. 캐릭터별 수치는 UYSCombatProfile 에만 있다. */
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MNYS_API UYSCombatTargetComponent : public UActorComponent
 {
@@ -68,6 +71,15 @@ public:
 	EYSTargetDistanceBand GetDistanceBand(const AActor* Target) const;
 
 	const UYSCombatProfile* GetActiveProfile() const { return ActiveProfile.Get(); }
+
+	/** 이 출처의 몸 회전이 지금 따를 규칙. 덮어쓰기 행에 없으면 프로필의 출처별 규칙이고, 거기도 없으면 nullptr 이다. */
+	const FYSTurnSourceRule* FindTurnRule(APawn* Pawn, EYSFaceYawSource Source) const;
+
+	/** 프로필의 막는 태그 · 막는 입력 상태 중 하나라도 폰에 걸려 있나. */
+	bool IsTurnBlocked(APawn* Pawn) const;
+
+	/** 락온 카메라가 지금 따를 규칙. 덮어쓰기 행이 카메라를 정하지 않으면 프로필의 기본 규칙이다. 프로필이 없으면 nullptr. */
+	const FYSLockOnCameraRule* FindLockOnCameraRule(APawn* Pawn) const;
 
 	const FYSManualSwitchSnapshot& GetManualSwitchSnapshot() const { return ManualSwitchSnapshot; }
 
@@ -135,6 +147,9 @@ private:
 	void UpdateDistanceBand();
 
 	bool IsJustAvoidWindowActive() const;
+
+	/** 폰의 지금 상태에 맞는 첫 덮어쓰기 행. 없으면 nullptr. */
+	const FYSCombatFacingOverride* FindFacingOverride(APawn* Pawn) const;
 
 	/** 지금 타겟을 수동 · 강제로 정했고 아직 주변 적 기준 안에 있다. */
 	bool ShouldKeepChosenTarget() const;

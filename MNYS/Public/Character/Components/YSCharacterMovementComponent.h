@@ -13,6 +13,7 @@
 class UAnimMontage;
 class UCurveFloat;
 class UYSCombatProfile;
+class UYSCombatTargetComponent;
 struct FYSTurnBand;
 struct FYSTurnSourceRule;
 
@@ -67,7 +68,7 @@ public:
 	YS_GETTER(FVector, LocalSpaceLastInputDirection);
 	void RecordInputDirection(const FVector& WorldDirection);
 
-	/** 몸 yaw 를 목표로 돌린다 (모든 회전이 여기로 온다). 구간 · 출처 규칙은 플레이어 전투 프로필에서 고르고, 프로필이나 출처 행이 없으면 즉시 돈다. */
+	/** 몸 yaw 를 목표로 돌린다 (모든 회전이 여기로 온다). 출처 규칙과 막힘은 플레이어의 전투 타겟 컴포넌트에 묻고, 규칙이 없으면 즉시 돈다. */
 	void RequestFaceYaw(float TargetYaw, EYSFaceYawSource Source);
 
 	bool IsTurning() const { return bInterpTurning || ActiveTurnMontage.IsValid(); }
@@ -76,8 +77,8 @@ protected :
 	virtual void PhysicsRotation(float DeltaTime) override;
 
 private :
-	const UYSCombatProfile* ResolveTurnProfile() const;
-	bool IsTurnBlocked(const UYSCombatProfile& Profile) const;
+	const UYSCombatTargetComponent* ResolveCombatTarget() const;
+	bool IsTurnBlocked() const;
 	bool IsMovingForTurn() const;
 
 	void StartTurn(const UYSCombatProfile& Profile, const FYSTurnSourceRule& Rule, float TargetYaw, EYSFaceYawSource Source);
@@ -86,6 +87,7 @@ private :
 	void CancelTurn();
 	void SetFaceYaw(float Yaw);
 	void DeferTurn(float TargetYaw, EYSFaceYawSource Source);
+	void KeepInterruptedTurn(EYSFaceYawSource Source);
 	void HandleTurnMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
 	bool IsOverlappingPawnCapsule() const;
