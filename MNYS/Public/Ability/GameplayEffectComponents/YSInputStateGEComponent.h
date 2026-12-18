@@ -27,6 +27,9 @@ public :
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, DisplayName = "이 State 입력으로 어빌리티가 켜지면 끝")
 	bool bEndOnStateInputUsed = false;
 
+	/** State 를 올린 GE 중 가장 늦게 끝나는 것의 끝 시각과 길이. 시간이 정해진 GE 가 없으면 false. */
+	static bool FindStateTime(const UAbilitySystemComponent* ASC, FName State, float& OutEndTime, float& OutDuration);
+
 	/** Intent 가 속한 State 를 올린 GE 중 bEndOnStateInputUsed 인 것을 지운다. */
 	static void EndWindowsForIntent(UAbilitySystemComponent* ASC, const FGameplayTag& Intent);
 };

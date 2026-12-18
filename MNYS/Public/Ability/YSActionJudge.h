@@ -35,6 +35,9 @@ public :
 	/** 이 의도 중 하나라도 묶인 어빌리티가 있는가. 발동 가능 여부는 보지 않는다. */
 	bool HasAbilityFor(const TArray<FGameplayTag>& Intents) const;
 
+	/** 이 의도에 묶인 어빌리티. 발동 가능 여부는 보지 않는다. 앞쪽 의도가 먼저다. @param OutIntent 실제로 묶인 의도 */
+	const UYSGameplayAbility* FindBoundAbility(const TArray<FGameplayTag>& Intents, FGameplayTag& OutIntent) const;
+
 	/** 이 의도를 지금 누르면 들어갈 플레이백 노드. Judge 와 같은 ① → ② 순서로 보되 아무것도 켜거나 소비하지 않는다. 아무것도 안 나가면 null. */
 	const UYSAbilityPlaybackBase* Preview(const TArray<FGameplayTag>& Intents) const;
 

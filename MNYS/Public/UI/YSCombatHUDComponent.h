@@ -12,7 +12,11 @@
 class UAbilitySystemComponent;
 class UGameplayAbility;
 class UYSAbilityPlaybackBase;
+class UYSAbilitySystemComponent;
 class UYSCombatHUDWidget;
+class UYSInputStateMachineComponent;
+class UYSInputStates;
+class UYSSkillSlotWidget;
 struct FActiveGameplayEffect;
 struct FGameplayEffectSpec;
 struct FGameplayEventData;
@@ -64,6 +68,11 @@ private :
 	void HandleCooldownChanged(TSubclassOf<UGameplayAbility> Ability);
 	void RefreshSkillSlots(TSubclassOf<UGameplayAbility> Ability = nullptr);
 
+	// 플레이어 쪽: 입력을 적은 스킬 칸. 입력 상태가 바뀌면 그 입력에 묶인 스킬로 바꾸고, 칸 묶음에 그 상태를 알린다.
+	void RefreshSlotKeys(const APawn* Pawn);
+	void RefreshBoundSkills();
+	void RefreshBoundSkill(UYSSkillSlotWidget& SkillSlot, UYSAbilitySystemComponent& ASC, UYSInputStates& InputState) const;
+
 	// 타겟 쪽: 그로기 게이지
 	void BindTargetASC(AActor* Target);
 	void UnbindTargetASC();
@@ -80,9 +89,6 @@ private :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "전투 HUD 위젯"))
 	TSubclassOf<UYSCombatHUDWidget> HUDWidgetClass;
 
-	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 키 글자"))
-	FText SpecialKeyLabel;
-
 	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 기술 갱신 주기", ToolTip = "초.", ClampMin = "0.02"))
 	float SpecialPreviewInterval = 0.1f;
 
@@ -98,6 +104,9 @@ private :
 	FDelegateHandle EffectAddedHandle;
 	FDelegateHandle EffectRemovedHandle;
 	FDelegateHandle CooldownChangedHandle;
+
+	TWeakObjectPtr<UYSInputStateMachineComponent> PawnInputStateMachine;
+	FDelegateHandle InputStateChangedHandle;
 
 	TWeakObjectPtr<UAbilitySystemComponent> TargetASC;
 	FDelegateHandle GroggyChangedHandle;

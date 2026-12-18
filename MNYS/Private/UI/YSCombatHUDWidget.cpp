@@ -5,6 +5,7 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/TextBlock.h"
+#include "UI/YSSkillSlotGroupWidget.h"
 #include "UI/YSSkillSlotWidget.h"
 
 void UYSCombatHUDWidget::SetInteractPrompt(const FText& Key, const FText& Prompt)
@@ -25,13 +26,8 @@ void UYSCombatHUDWidget::SetInteractPrompt(const FText& Key, const FText& Prompt
 	}
 }
 
-void UYSCombatHUDWidget::SetSpecialSkill(const FText& Key, const FText& SkillName, bool bAvailable)
+void UYSCombatHUDWidget::SetSpecialSkill(const FText& SkillName, bool bAvailable)
 {
-	if ( IsValid(SpecialSkillKeyText) )
-	{
-		SpecialSkillKeyText->SetText(Key);
-	}
-
 	if ( IsValid(SpecialSkillNameText) )
 	{
 		SpecialSkillNameText->SetText(SkillName);
@@ -46,19 +42,27 @@ void UYSCombatHUDWidget::SetSpecialSkill(const FText& Key, const FText& SkillNam
 TArray<UYSSkillSlotWidget*> UYSCombatHUDWidget::GetSkillSlots() const
 {
 	TArray<UYSSkillSlotWidget*> Slots;
+	UYSSkillSlotGroupWidget::CollectSkillSlots(WidgetTree, Slots);
+
+	return Slots;
+}
+
+TArray<UYSSkillSlotGroupWidget*> UYSCombatHUDWidget::GetSkillSlotGroups() const
+{
+	TArray<UYSSkillSlotGroupWidget*> Groups;
 
 	if ( IsValid(WidgetTree) == false )
 	{
-		return Slots;
+		return Groups;
 	}
 
-	WidgetTree->ForEachWidget([&Slots](UWidget* Widget)
+	WidgetTree->ForEachWidget([&Groups](UWidget* Widget)
 	{
-		if ( UYSSkillSlotWidget* SkillSlot = Cast<UYSSkillSlotWidget>(Widget) )
+		if ( UYSSkillSlotGroupWidget* Group = Cast<UYSSkillSlotGroupWidget>(Widget) )
 		{
-			Slots.Add(SkillSlot);
+			Groups.Add(Group);
 		}
 	});
 
-	return Slots;
+	return Groups;
 }

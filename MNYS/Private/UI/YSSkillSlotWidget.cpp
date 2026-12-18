@@ -3,9 +3,44 @@
 
 #include "UI/YSSkillSlotWidget.h"
 
+#include "CommonActionWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Engine/World.h"
+
+void UYSSkillSlotWidget::NativePreConstruct()
+{
+	Super::NativePreConstruct();
+
+	ShowName(SkillName);
+}
+
+void UYSSkillSlotWidget::SetInputAction(const UInputAction* InAction)
+{
+	if ( IsValid(KeyIcon) == false )
+	{
+		return;
+	}
+
+	KeyIcon->SetEnhancedInputAction(const_cast<UInputAction*>(InAction));
+}
+
+void UYSSkillSlotWidget::SetBoundSkill(TSubclassOf<UGameplayAbility> InAbility, const FText& InName)
+{
+	BoundAbility = InAbility;
+	ShowName(InName.IsEmpty() ? SkillName : InName);
+}
+
+void UYSSkillSlotWidget::ShowName(const FText& InName)
+{
+	if ( IsValid(NameText) == false )
+	{
+		return;
+	}
+
+	NameText->SetText(InName);
+	NameText->SetVisibility(InName.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+}
 
 void UYSSkillSlotWidget::SetCharges(int32 Available, int32 MaxCharges)
 {

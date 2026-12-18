@@ -295,6 +295,32 @@ bool UYSActionJudge::HasAbilityFor(const TArray<FGameplayTag>& Intents) const
 	return false;
 }
 
+const UYSGameplayAbility* UYSActionJudge::FindBoundAbility(const TArray<FGameplayTag>& Intents, FGameplayTag& OutIntent) const
+{
+	const UYSAbilitySystemComponent* ASC = GetOwnerASC();
+
+	if ( IsValid(ASC) == false )
+	{
+		return nullptr;
+	}
+
+	for ( const FGameplayTag& Intent : Intents )
+	{
+		const FGameplayAbilitySpec* Bound = ASC->GetActivatableAbilities().FindByPredicate([&Intent](const FGameplayAbilitySpec& AbilitySpec)
+		{
+			return AbilitySpec.GetDynamicSpecSourceTags().HasTagExact(Intent);
+		});
+
+		if ( Bound != nullptr )
+		{
+			OutIntent = Intent;
+			return Cast<UYSGameplayAbility>(Bound->Ability);
+		}
+	}
+
+	return nullptr;
+}
+
 void UYSActionJudge::LogJudge(const FGameplayTag& Intent, EYSInputPhase InputPhase, const TCHAR* Step, const UGameplayAbility* Ability, bool bBuffered) const
 {
 	const UYSGameplayAbility* YSAbility = Cast<UYSGameplayAbility>(Ability);

@@ -13,6 +13,7 @@ class UYSSwitchAttackToastWidget;
 class UYSNearbyRadarWidget;
 class UYSAttackDirectionIndicatorWidget;
 class UYSSkillSlotWidget;
+class UYSSkillSlotGroupWidget;
 class UTextBlock;
 
 /** 전투 HUD 루트. 요소 위젯을 묶기만 한다. 무엇을 언제 보일지는 UYSCombatHUDComponent 가 이벤트를 받아 각 요소에 내린다. */
@@ -29,14 +30,16 @@ public :
 	UYSNearbyRadarWidget* GetNearbyRadar() const { return NearbyRadar; }
 	UYSAttackDirectionIndicatorWidget* GetAttackDirectionIndicator() const { return AttackDirectionIndicator; }
 
-	/** HUD 에 놓인 스킬 칸 전부. */
+	/** HUD 에 놓인 스킬 칸 전부. 묶음 안의 칸도 센다. */
 	TArray<UYSSkillSlotWidget*> GetSkillSlots() const;
+
+	TArray<UYSSkillSlotGroupWidget*> GetSkillSlotGroups() const;
 
 	/** 상호작용 안내 한 줄. 안내가 비면 줄을 숨긴다. */
 	void SetInteractPrompt(const FText& Key, const FText& Prompt);
 
 	/** 우클릭 기술 한 칸. 나갈 기술이 없으면 칸을 흐리게 한다. */
-	void SetSpecialSkill(const FText& Key, const FText& SkillName, bool bAvailable);
+	void SetSpecialSkill(const FText& SkillName, bool bAvailable);
 
 protected :
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
@@ -70,9 +73,6 @@ protected :
 	// 키 글자와 기술 이름을 담은 칸. 이 칸의 불투명도로 흐림을 보인다.
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> SpecialSkill;
-
-	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> SpecialSkillKeyText;
 
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> SpecialSkillNameText;

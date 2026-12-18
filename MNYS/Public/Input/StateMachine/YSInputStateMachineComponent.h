@@ -17,6 +17,7 @@ class UYSInputStates;
 
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnRawInputAccepted, const FGameplayTag&, InputTag, EYSInputPhase, InputPhase);
+DECLARE_MULTICAST_DELEGATE(FOnInputStateChanged);
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MNYS_API UYSInputStateMachineComponent : public UActorComponent
@@ -31,6 +32,9 @@ public:
 	/** 상태 해석 · 어빌리티 라우팅 없이 원본 태그 그대로 나가는 통로. 혼의 세이브처럼 몽타주 · 쿨다운 · 상태 전환이 없는 조작용이다. 어빌리티 경로로 보내면 행동 판정이 다른 어빌리티를 켜며 지금 콤보를 끊을 수 있다. 입력 차단은 존중한다(경직 중엔 막힌다). */
 	UPROPERTY(BlueprintAssignable, Category = "YS | Input", meta = (DisplayName = "원본 입력 수신"))
 	FOnRawInputAccepted OnRawInputAccepted;
+
+	/** 지금 입력 상태가 바뀐 뒤. CurrentInputState 는 이미 새 상태다. */
+	FOnInputStateChanged OnInputStateChanged;
 
 	/** 원본 통로 구독자가 이 태그를 소비한다고 등록한다. 등록된 태그는 원본 방송까지만 가고 커맨드 버퍼 · 상태 해석 · 어빌리티로 흐르지 않는다 (활성 콤보가 받으면 체인이 끊긴다). 등록자가 사라지면 무효. */
 	void ClaimRawInput(const FGameplayTag& Tag, const UObject* Claimer);

@@ -7,6 +7,37 @@
 #include "GameplayEffect.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
 
+bool UYSInputStateGEComponent::FindStateTime(const UAbilitySystemComponent* ASC, FName State, float& OutEndTime, float& OutDuration)
+{
+	OutEndTime = 0.f;
+	OutDuration = 0.f;
+
+	if ( IsValid(ASC) == false || State.IsNone() )
+	{
+		return false;
+	}
+
+	for ( auto It = ASC->GetActiveGameplayEffects().CreateConstIterator(); It; ++It )
+	{
+		const UYSInputStateGEComponent* Component = It->Spec.Def ? It->Spec.Def->FindComponent<UYSInputStateGEComponent>() : nullptr;
+
+		if ( Component == nullptr || Component->TargetToChange != State )
+		{
+			continue;
+		}
+
+		if ( It->GetDuration() <= 0.f || It->GetEndTime() <= OutEndTime )
+		{
+			continue;
+		}
+
+		OutEndTime = It->GetEndTime();
+		OutDuration = It->GetDuration();
+	}
+
+	return OutDuration > 0.f;
+}
+
 void UYSInputStateGEComponent::EndWindowsForIntent(UAbilitySystemComponent* ASC, const FGameplayTag& Intent)
 {
 	if ( IsValid(ASC) == false || Intent.IsValid() == false )

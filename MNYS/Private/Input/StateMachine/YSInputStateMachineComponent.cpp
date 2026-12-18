@@ -647,14 +647,20 @@ void UYSInputStateMachineComponent::TransitionState(FName NewInputState)
 		return;
 	}
 
-	const bool bWindowOpened = NextState != CurrentInputState && NextState->IsWindow();
+	const bool bChanged = NextState != CurrentInputState;
+	const bool bWindowOpened = bChanged && NextState->IsWindow();
 
-	if ( NextState != CurrentInputState )
+	if ( bChanged )
 	{
 		UE_LOG(LogYSJudge, Log, TEXT("[입력 상태] t=%.3f %s → %s"), GetWorld()->GetTimeSeconds(), IsValid(CurrentInputState) ? *CurrentInputState->GetStateName().ToString() : TEXT("없음"), *NewInputState.ToString());
 	}
 
 	CurrentInputState = NextState;
+
+	if ( bChanged )
+	{
+		OnInputStateChanged.Broadcast();
+	}
 
 	// 창이 열리기 전에 누른 것(저스트 왜곡 중 공격 등)도 창이 받게 한다.
 	if ( bWindowOpened )

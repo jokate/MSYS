@@ -42,6 +42,7 @@ public:
 
 	FORCEINLINE USpringArmComponent* GetCameraBoom()  const { return CameraBoom; }
 	FORCEINLINE UCameraComponent*    GetFollowCamera() const { return FollowCamera; }
+	FORCEINLINE const UYSInputConfig* GetInputConfig() const { return InputConfig; }
 	
 private : 
 	void ProcessMovementInput(const FVector2D& InputDir);

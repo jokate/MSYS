@@ -10,6 +10,8 @@
 #include "Ability/YSActionJudge.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
+#include "Ability/GameplayEffectComponents/YSInputStateGEComponent.h"
+#include "Character/YSCharacterPlayer.h"
 #include "Character/AttributeSet/YSGroggyAttributeSet.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Engine/GameInstance.h"
@@ -17,6 +19,7 @@
 #include "GameFramework/PlayerController.h"
 #include "General/YSGameplayTag.h"
 #include "General/YSInputGameplayTags.h"
+#include "Input/YSInputConfig.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
 #include "Input/StateMachine/YSInputStates.h"
 #include "GenericTeamAgentInterface.h"
@@ -27,6 +30,7 @@
 #include "UI/YSCombatHUDWidget.h"
 #include "UI/YSHUDWindowRowWidget.h"
 #include "UI/YSNearbyRadarWidget.h"
+#include "UI/YSSkillSlotGroupWidget.h"
 #include "UI/YSSkillSlotWidget.h"
 #include "UI/YSSwitchAttackToastWidget.h"
 #include "UI/YSTargetMarkerWidget.h"
@@ -62,8 +66,6 @@ namespace
 UYSCombatHUDComponent::UYSCombatHUDComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
-
-	SpecialKeyLabel = NSLOCTEXT("YSCombatHUD", "SpecialKey", "우클릭 / △");
 }
 
 void UYSCombatHUDComponent::BeginPlay()
@@ -285,6 +287,14 @@ void UYSCombatHUDComponent::BindPawnASC(APawn* Pawn)
 		CooldownChangedHandle = YSASC->OnCooldownChanged.AddUObject(this, &UYSCombatHUDComponent::HandleCooldownChanged);
 	}
 
+	if ( UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(Pawn) )
+	{
+		PawnInputStateMachine = InputStateMachine;
+		InputStateChangedHandle = InputStateMachine->OnInputStateChanged.AddUObject(this, &UYSCombatHUDComponent::RefreshBoundSkills);
+	}
+
+	RefreshSlotKeys(Pawn);
+	RefreshBoundSkills();
 	RefreshSkillSlots();
 }
 
@@ -301,6 +311,13 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 		}
 	}
 
+	if ( UYSInputStateMachineComponent* InputStateMachine = PawnInputStateMachine.Get() )
+	{
+		InputStateMachine->OnInputStateChanged.Remove(InputStateChangedHandle);
+	}
+
+	PawnInputStateMachine.Reset();
+	InputStateChangedHandle.Reset();
 	PawnASC.Reset();
 	EffectAddedHandle.Reset();
 	EffectRemovedHandle.Reset();
@@ -311,6 +328,12 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 		if ( UYSHUDWindowRowWidget* Row = HUDWidget->GetWindowRow() )
 		{
 			Row->ClearWindows();
+		}
+
+		// 폰이 없는 동안은 입력 상태 알림이 오지 않는다. 숨긴 묶음이 숨은 채 남지 않게 한다.
+		for ( UYSSkillSlotGroupWidget* Group : HUDWidget->GetSkillSlotGroups() )
+		{
+			Group->ApplyInputState(NAME_None, 0.f, 0.f);
 		}
 	}
 }
@@ -348,6 +371,74 @@ void UYSCombatHUDComponent::RefreshSkillSlots(TSubclassOf<UGameplayAbility> Abil
 	}
 }
 
+void UYSCombatHUDComponent::RefreshSlotKeys(const APawn* Pawn)
+{
+	const AYSCharacterPlayer* Player = Cast<AYSCharacterPlayer>(Pawn);
+
+	if ( IsValid(HUDWidget) == false || IsValid(Player) == false || IsValid(Player->GetInputConfig()) == false )
+	{
+		return;
+	}
+
+	for ( UYSSkillSlotWidget* SkillSlot : HUDWidget->GetSkillSlots() )
+	{
+		SkillSlot->SetInputAction(Player->GetInputConfig()->FindInputActionForTag(SkillSlot->GetInputTag()));
+	}
+}
+
+void UYSCombatHUDComponent::RefreshBoundSkills()
+{
+	UYSAbilitySystemComponent* ASC = Cast<UYSAbilitySystemComponent>(PawnASC.Get());
+	const UYSInputStateMachineComponent* InputStateMachine = PawnInputStateMachine.Get();
+
+	if ( IsValid(HUDWidget) == false || IsValid(ASC) == false )
+	{
+		return;
+	}
+
+	if ( IsValid(InputStateMachine) == false || IsValid(InputStateMachine->CurrentInputState) == false )
+	{
+		return;
+	}
+
+	for ( UYSSkillSlotWidget* SkillSlot : HUDWidget->GetSkillSlots() )
+	{
+		if ( SkillSlot->GetInputTag().IsValid() )
+		{
+			RefreshBoundSkill(*SkillSlot, *ASC, *InputStateMachine->CurrentInputState);
+		}
+	}
+
+	const FName StateName = InputStateMachine->CurrentInputState->GetStateName();
+	float EndTime = 0.f;
+	float Duration = 0.f;
+	UYSInputStateGEComponent::FindStateTime(ASC, StateName, EndTime, Duration);
+
+	for ( UYSSkillSlotGroupWidget* Group : HUDWidget->GetSkillSlotGroups() )
+	{
+		Group->ApplyInputState(StateName, EndTime, Duration);
+
+		UE_LOG(LogYSJudge, Verbose, TEXT("[스킬 칸 묶음] t=%.3f 상태=%s 묶음=%s 보임=%d 창=%.2f"), GetWorld()->GetTimeSeconds(), *StateName.ToString(), *Group->GetName(), Group->IsVisible() ? 1 : 0, Duration);
+	}
+
+	RefreshSkillSlots();
+}
+
+void UYSCombatHUDComponent::RefreshBoundSkill(UYSSkillSlotWidget& SkillSlot, UYSAbilitySystemComponent& ASC, UYSInputStates& InputState) const
+{
+	TArray<FGameplayTag> Intents;
+	InputState.ResolveIntents(SkillSlot.GetInputTag(), Intents);
+
+	FGameplayTag BoundIntent;
+	const UYSGameplayAbility* Ability = ASC.GetActionJudge()->FindBoundAbility(Intents, BoundIntent);
+	const UYSAbilityPlaybackBase* Node = IsValid(Ability) ? Ability->PreviewStart(BoundIntent, ASC.GetOwner()) : nullptr;
+	const FText SkillName = IsValid(Node) ? Node->DisplayName : FText::GetEmpty();
+
+	SkillSlot.SetBoundSkill(IsValid(Ability) ? Ability->GetClass() : nullptr, SkillName);
+
+	UE_LOG(LogYSJudge, Verbose, TEXT("[스킬 칸] t=%.3f 상태=%s 입력=%s 스킬=%s 이름=%s"), GetWorld()->GetTimeSeconds(), *InputState.GetStateName().ToString(), *SkillSlot.GetInputTag().ToString(), *GetNameSafe(Ability), *SkillName.ToString());
+}
+
 void UYSCombatHUDComponent::HandleEffectAdded(UAbilitySystemComponent* ASC, const FGameplayEffectSpec& Spec, FActiveGameplayEffectHandle Handle)
 {
 	if ( IsValid(HUDWidget) == false )
@@ -358,6 +449,12 @@ void UYSCombatHUDComponent::HandleEffectAdded(UAbilitySystemComponent* ASC, cons
 	if ( UYSHUDWindowRowWidget* Row = HUDWidget->GetWindowRow() )
 	{
 		Row->HandleEffectAdded(Spec, Handle);
+	}
+
+	// 열린 창에 같은 창이 다시 걸리면 입력 상태는 그대로라 상태 변경 알림이 오지 않는다.
+	if ( Spec.Def != nullptr && Spec.Def->FindComponent<UYSInputStateGEComponent>() != nullptr )
+	{
+		RefreshBoundSkills();
 	}
 }
 
@@ -505,7 +602,7 @@ void UYSCombatHUDComponent::RefreshSpecialPreview()
 	ShownSpecialName = SkillName;
 
 	UE_LOG(LogTemp, Log, TEXT("[우클릭 미리 보기] 노드=%s 이름=%s"), *NodeName.ToString(), *SkillName.ToString());
-	HUDWidget->SetSpecialSkill(SpecialKeyLabel, SkillName, NodeName.IsNone() == false);
+	HUDWidget->SetSpecialSkill(SkillName, NodeName.IsNone() == false);
 }
 
 const UYSAbilityPlaybackBase* UYSCombatHUDComponent::FindSpecialPreview() const
