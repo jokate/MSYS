@@ -79,6 +79,9 @@ public :
 	/** 몽타주에 공격 판정(트레이스 · 확정 히트) 노티파이가 있나. 회피 · 버프 · 피격 몽타주를 공격과 가르는 기준이다. */
 	static bool MontageCarriesHit(const UAnimMontage* Montage);
 
+	/** 몽타주에서 공격 판정(트레이스 · 확정 히트)이 처음 열리는 몽타주 시간(초). 판정이 없으면 false. */
+	static bool FindFirstHitTime(const UAnimMontage* Montage, float& OutSeconds);
+
 	/** 판정 몽타주가 시작할 때 볼 대상. 컨텍스트에 FacingTarget 이 있으면 그것, 없으면 플레이어 폰과 분신 모두 플레이어의 지금 전투 타겟이다. 몬스터는 돌지 않는다. */
 	static AActor* FindAttackFacingTarget(const UYSGameplayAbility* Ability);
 

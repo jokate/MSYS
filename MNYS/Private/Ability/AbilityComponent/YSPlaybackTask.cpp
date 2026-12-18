@@ -215,7 +215,13 @@ void UYSPlaybackTask_PlayMontage::FaceTargetForAttack(const UYSGameplayAbility* 
 		return;
 	}
 
-	Movement->RequestFaceYaw(ToTarget.Yaw, EYSFaceYawSource::AttackStart);
+	// 첫 판정이 열리기 전에 다 돌게 마감을 넘긴다. GetAttackFacingRotation 이 판정 있는 몽타주만 통과시킨다.
+	const UAnimMontage* Montage = Ability->GetCurrentMontage();
+	float FirstHitTime = 0.f;
+	UYSBlueprintFunctionLibrary::FindFirstHitTime(Montage, FirstHitTime);
+
+	const float FinishWithin = FirstHitTime / FMath::Max(Montage->RateScale, UE_KINDA_SMALL_NUMBER);
+	Movement->RequestFaceYaw(ToTarget.Yaw, EYSFaceYawSource::AttackStart, FinishWithin);
 }
 
 void UYSPlaybackTask_PlayMontage::OnStop()

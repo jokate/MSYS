@@ -19,6 +19,14 @@
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
 #include "MotionWarp/UYSMotionWarpingComponent.h"
 
+namespace
+{
+	// 판정이 열리기 이만큼 전에 회전을 끝낸다.
+	constexpr float TurnHitLeadTime = 0.03f;
+
+	// 마감까지 남은 시간이 이보다 짧으면 보간하지 않고 한 번에 돈다.
+	constexpr float TurnMinInterpDuration = 0.05f;
+}
 
 UYSCharacterMovementComponent::UYSCharacterMovementComponent()
 {
@@ -199,7 +207,7 @@ void UYSCharacterMovementComponent::RestorePawnResponse()
 	UpdatedPrimitive->SetCollisionResponseToChannel(ECC_Pawn, Saved.GetValue());
 }
 
-void UYSCharacterMovementComponent::RequestFaceYaw(float TargetYaw, EYSFaceYawSource Source)
+void UYSCharacterMovementComponent::RequestFaceYaw(float TargetYaw, EYSFaceYawSource Source, float FinishWithin)
 {
 	if ( HasValidData() == false )
 	{
@@ -225,7 +233,7 @@ void UYSCharacterMovementComponent::RequestFaceYaw(float TargetYaw, EYSFaceYawSo
 		return;
 	}
 
-	StartTurn(*Profile, *Rule, TargetYaw, Source);
+	StartTurn(*Profile, *Rule, TargetYaw, Source, FinishWithin);
 }
 
 void UYSCharacterMovementComponent::KeepInterruptedTurn(EYSFaceYawSource Source)
@@ -260,7 +268,7 @@ bool UYSCharacterMovementComponent::IsMovingForTurn() const
 	return GetCurrentAcceleration().IsNearlyZero() == false || Velocity.SizeSquared2D() > UE_KINDA_SMALL_NUMBER;
 }
 
-void UYSCharacterMovementComponent::StartTurn(const UYSCombatProfile& Profile, const FYSTurnSourceRule& Rule, float TargetYaw, EYSFaceYawSource Source)
+void UYSCharacterMovementComponent::StartTurn(const UYSCombatProfile& Profile, const FYSTurnSourceRule& Rule, float TargetYaw, EYSFaceYawSource Source, float FinishWithin)
 {
 	CancelTurn();
 
@@ -278,7 +286,9 @@ void UYSCharacterMovementComponent::StartTurn(const UYSCombatProfile& Profile, c
 	TurnSource = Source;
 	bTurnRespectsBlock = Rule.bRespectBlockedTags;
 
-	const bool bMontageAllowed = Rule.bAllowTurnMontage && ( Profile.bTurnMontageWhileMoving || IsMovingForTurn() == false );
+	// 마감이 있으면 턴 몽타주를 틀지 않는다. 공격 몽타주 위에 얹으면 공격이 끊긴다.
+	const bool bHasDeadline = FinishWithin >= 0.f;
+	const bool bMontageAllowed = bHasDeadline == false && Rule.bAllowTurnMontage && ( Profile.bTurnMontageWhileMoving || IsMovingForTurn() == false );
 
 	if ( bMontageAllowed && TryPlayTurnMontage(Profile, *Band, DeltaYaw, TargetYaw) )
 	{
@@ -292,7 +302,12 @@ void UYSCharacterMovementComponent::StartTurn(const UYSCombatProfile& Profile, c
 		Duration = FMath::Min(Duration, Rule.MaxDuration);
 	}
 
-	if ( Duration <= UE_KINDA_SMALL_NUMBER )
+	if ( bHasDeadline )
+	{
+		Duration = FMath::Min(Duration, FinishWithin - TurnHitLeadTime);
+	}
+
+	if ( Duration <= UE_KINDA_SMALL_NUMBER || ( bHasDeadline && Duration < TurnMinInterpDuration ) )
 	{
 		SetFaceYaw(TargetYaw);
 		return;

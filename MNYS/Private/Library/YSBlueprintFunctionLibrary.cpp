@@ -592,21 +592,45 @@ bool UYSBlueprintFunctionLibrary::IsRangedHit(const FGameplayEffectContextHandle
 
 bool UYSBlueprintFunctionLibrary::MontageCarriesHit(const UAnimMontage* Montage)
 {
+	float FirstHitTime = 0.f;
+	return FindFirstHitTime(Montage, FirstHitTime);
+}
+
+bool UYSBlueprintFunctionLibrary::FindFirstHitTime(const UAnimMontage* Montage, float& OutSeconds)
+{
 	if ( IsValid(Montage) == false )
 	{
 		return false;
 	}
 
-	return Montage->Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event)
+	OutSeconds = TNumericLimits<float>::Max();
+
+	for ( const FAnimNotifyEvent& Event : Montage->Notifies )
 	{
 		if ( const UYSAnimNotifyState_SendGameplayTagEvent* State = Cast<UYSAnimNotifyState_SendGameplayTagEvent>(Event.NotifyStateClass) )
 		{
-			return State->TriggerGameplayData.CarriesHit() || State->EndTriggerGameplayData.CarriesHit();
+			if ( State->TriggerGameplayData.CarriesHit() )
+			{
+				OutSeconds = FMath::Min(OutSeconds, Event.GetTriggerTime());
+			}
+
+			if ( State->EndTriggerGameplayData.CarriesHit() )
+			{
+				OutSeconds = FMath::Min(OutSeconds, Event.GetEndTriggerTime());
+			}
+
+			continue;
 		}
 
 		const UYSAnimNotify_SendGameplayEvent* Notify = Cast<UYSAnimNotify_SendGameplayEvent>(Event.Notify);
-		return IsValid(Notify) && Notify->TriggerGameplayData.CarriesHit();
-	});
+
+		if ( IsValid(Notify) && Notify->TriggerGameplayData.CarriesHit() )
+		{
+			OutSeconds = FMath::Min(OutSeconds, Event.GetTriggerTime());
+		}
+	}
+
+	return OutSeconds < TNumericLimits<float>::Max();
 }
 
 AActor* UYSBlueprintFunctionLibrary::FindAttackFacingTarget(const UYSGameplayAbility* Ability)
