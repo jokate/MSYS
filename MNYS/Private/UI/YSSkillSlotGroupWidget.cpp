@@ -3,6 +3,8 @@
 
 #include "UI/YSSkillSlotGroupWidget.h"
 
+#include "Ability/YSActionJudge.h"
+#include "Animation/WidgetAnimation.h"
 #include "Blueprint/WidgetTree.h"
 #include "UI/YSSkillSlotWidget.h"
 
@@ -38,5 +40,21 @@ TArray<UYSSkillSlotWidget*> UYSSkillSlotGroupWidget::GetSkillSlots() const
 void UYSSkillSlotGroupWidget::ApplyInputState(FName InputState, float EndTime, float Duration)
 {
 	const bool bShown = InputStates.Contains(InputState) != bHideInStates;
+	const bool bWasShown = IsVisible();
+
 	SetVisibility(bShown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+
+	if ( bShown == false || bWasShown )
+	{
+		return;
+	}
+
+	if ( IsValid(ShowAnimation) == false )
+	{
+		return;
+	}
+
+	PlayAnimation(ShowAnimation);
+
+	UE_LOG(LogYSJudge, Verbose, TEXT("[스킬 칸 묶음] t=%.3f 묶음=%s 등장 재생"), GetWorld()->GetTimeSeconds(), *GetName());
 }

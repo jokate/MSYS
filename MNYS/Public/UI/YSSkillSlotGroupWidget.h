@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "YSSkillSlotGroupWidget.generated.h"
 
+class UWidgetAnimation;
 class UWidgetTree;
 class UYSSkillSlotWidget;
 
@@ -31,4 +32,8 @@ private :
 	// 켜면 위 입력 상태에서만 숨는다. 끄면 위 입력 상태에서만 보인다.
 	UPROPERTY(EditAnywhere, Category = "YS | HUD", meta = (DisplayName = "위 상태에서 숨김"))
 	bool bHideInStates = true;
+
+	// 숨어 있던 묶음이 보이게 될 때 한 번 재생한다. 묶음 애셋에 같은 이름의 애니메이션을 만들면 묶인다.
+	UPROPERTY(Transient, meta = (BindWidgetAnimOptional))
+	TObjectPtr<UWidgetAnimation> ShowAnimation;
 };
