@@ -6,6 +6,8 @@
 #include "UI/YSSkillSlotGroupWidget.h"
 #include "YSSkillArcWidget.generated.h"
 
+class UImage;
+class UMaterialInstanceDynamic;
 class UTextBlock;
 
 /** 캐릭터 옆에 뜨는 스킬 칸 묶음. 칸을 세로 호 위에 세우고, 입력 상태가 끝날 때까지 남은 시간을 고리와 숫자로 보인다. HUD 캔버스의 왼쪽 위 (0, 0) 에 놓고, 칸과 TimeText 는 이 위젯의 캔버스 패널 자식으로 둔다. 틱은 화면 투영과 남은 시간만 한다. */
@@ -19,6 +21,7 @@ public :
 
 protected :
 	virtual void NativePreConstruct() override;
+	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
@@ -67,6 +70,17 @@ private :
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> TimeText;
 
+	// 남은 시간 고리. M_UI_RadialTimer 를 브러시로 둔다.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> TimerRing;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> TimerMaterial;
+
 	float WindowEndTime = 0.f;
 	float WindowDuration = 0.f;
+
+	// 바뀔 때만 고리와 글자를 고친다.
+	float ShownProgress = -1.f;
+	int32 ShownTenths = -1;
 };

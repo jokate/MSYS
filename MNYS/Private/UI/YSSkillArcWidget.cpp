@@ -5,10 +5,12 @@
 
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Rendering/DrawElements.h"
 #include "UI/YSSkillSlotWidget.h"
 
@@ -59,6 +61,24 @@ void UYSSkillArcWidget::NativePreConstruct()
 	PlaceSlots();
 }
 
+void UYSSkillArcWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if ( IsValid(TimerRing) == false )
+	{
+		return;
+	}
+
+	// 인스턴스는 여기서 한 번만 만든다. 틱은 스칼라 하나만 바꾼다.
+	TimerMaterial = TimerRing->GetDynamicMaterial();
+
+	if ( IsValid(TimerMaterial) )
+	{
+		TimerMaterial->SetVectorParameterValue(TEXT("Color"), TimerColor);
+	}
+}
+
 void UYSSkillArcWidget::PlaceSlots()
 {
 	const TArray<UYSSkillSlotWidget*> SkillSlots = GetSkillSlots();
@@ -84,16 +104,25 @@ void UYSSkillArcWidget::PlaceSlots()
 		CanvasSlot->SetPosition(MakeArcPoint(ArcCenter, ArcRadius, FMath::Lerp(-ArcHalfAngle, ArcHalfAngle, Alpha)) + FVector2D(SlotGap, 0.f));
 	}
 
-	if ( IsValid(TimeText) == false )
+	if ( IsValid(TimeText) )
 	{
-		return;
+		if ( UCanvasPanelSlot* TimeSlot = Cast<UCanvasPanelSlot>(TimeText->Slot) )
+		{
+			TimeSlot->SetAutoSize(true);
+			TimeSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+			TimeSlot->SetPosition(GetTimerCenter());
+		}
 	}
 
-	if ( UCanvasPanelSlot* TimeSlot = Cast<UCanvasPanelSlot>(TimeText->Slot) )
+	if ( IsValid(TimerRing) )
 	{
-		TimeSlot->SetAutoSize(true);
-		TimeSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		TimeSlot->SetPosition(GetTimerCenter());
+		if ( UCanvasPanelSlot* RingSlot = Cast<UCanvasPanelSlot>(TimerRing->Slot) )
+		{
+			RingSlot->SetAutoSize(false);
+			RingSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+			RingSlot->SetSize(FVector2D(TimerRadius * 2.f));
+			RingSlot->SetPosition(GetTimerCenter());
+		}
 	}
 }
 
@@ -125,15 +154,38 @@ void UYSSkillArcWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	FollowPawn();
 	Invalidate(EInvalidateWidgetReason::Paint);
 
+	const float Remaining = GetRemaining();
+	const ESlateVisibility TimerVisibility = Remaining > 0.f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+	const float Progress = WindowDuration > 0.f ? FMath::Min(Remaining / WindowDuration, 1.f) : 0.f;
+
+	if ( IsValid(TimerRing) )
+	{
+		TimerRing->SetVisibility(TimerVisibility);
+	}
+
+	if ( IsValid(TimerMaterial) && FMath::IsNearlyEqual(Progress, ShownProgress, 0.002f) == false )
+	{
+		TimerMaterial->SetScalarParameterValue(TEXT("Progress"), Progress);
+		ShownProgress = Progress;
+	}
+
 	if ( IsValid(TimeText) == false )
 	{
 		return;
 	}
 
-	const float Remaining = GetRemaining();
+	TimeText->SetVisibility(TimerVisibility);
 
-	TimeText->SetText(FText::FromString(FString::Printf(TEXT("%.1f"), Remaining)));
-	TimeText->SetVisibility(Remaining > 0.f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	// 0.1초 단위가 바뀔 때만 글자를 만든다.
+	const int32 Tenths = FMath::CeilToInt32(Remaining * 10.f);
+
+	if ( Tenths == ShownTenths )
+	{
+		return;
+	}
+
+	ShownTenths = Tenths;
+	TimeText->SetText(FText::AsNumber(Tenths / 10.f, &FNumberFormattingOptions().SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1)));
 }
 
 int32 UYSSkillArcWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
@@ -142,17 +194,6 @@ int32 UYSSkillArcWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	const FLinearColor Tint = InWidgetStyle.GetColorAndOpacityTint();
 
 	FSlateDrawElement::MakeLines(OutDrawElements, LineLayer, AllottedGeometry.ToPaintGeometry(), MakeArcPath(ArcCenter, ArcRadius, -ArcHalfAngle, ArcHalfAngle), ESlateDrawEffect::None, ArcColor * Tint, true, LineThickness);
-
-	const float Remaining = GetRemaining();
-
-	if ( Remaining <= 0.f )
-	{
-		return LineLayer;
-	}
-
-	// 위에서 시계 방향으로 돌고, 남은 시간이 줄수록 짧아진다.
-	const float Sweep = 360.f * FMath::Min(Remaining / WindowDuration, 1.f);
-	FSlateDrawElement::MakeLines(OutDrawElements, LineLayer, AllottedGeometry.ToPaintGeometry(), MakeArcPath(GetTimerCenter(), TimerRadius, -90.f, -90.f + Sweep), ESlateDrawEffect::None, TimerColor * Tint, true, LineThickness * 1.5f);
 
 	return LineLayer;
 }
