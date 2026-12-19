@@ -79,7 +79,7 @@ public:
 
 	void ApplyDerivedStats(bool bRefillHp = false);
 
-	// 파생 스탯을 낸 직후에 부른다. 최대 체력의 기본값에 곱해서, 런 효과처럼 위에 얹힌 값은 곱하지 않는다.
+	// 파생 스탯을 낸 직후에 부른다. 레벨 배율을 최대 체력 수정치로 한 번 건다. 기본값은 건드리지 않는다.
 	void ApplyLevelHpScale(bool bRefillHp = true);
 
 	/** 기본 스탯이 바뀐 뒤 파생 스탯과 레벨 체력 배율을 다시 낸다. 체력은 채우지 않는다. */
@@ -160,6 +160,9 @@ public :
 	
 	UPROPERTY()
 	FActiveGameplayEffectHandle ResourceRechargeHandle;
+
+	UPROPERTY()
+	FActiveGameplayEffectHandle LevelHpScaleHandle;
 	
 	UPROPERTY()
 	TSet<FGameplayAbilitySpecHandle> AirUsedHandles;

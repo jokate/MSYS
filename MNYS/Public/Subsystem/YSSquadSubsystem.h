@@ -89,14 +89,14 @@ public :
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** 3인 스쿼드를 구성한다. 살아 있는 첫 대원이 시작 캐릭터다. HpRatios 는 Definitions 와 같은 순서의 최대 체력 대비 비율이고(0 이면 쓰러진 채), 비우면 모두 가득 찬다. RunEffects 는 런 동안 전원에게 거는 효과이고 스탯 초기화 뒤, 체력 비율을 넣기 전에 건다. */
-	UFUNCTION(BlueprintCallable, Category = "YS | Squad", meta = (AutoCreateRefTerm = "HpRatios,RunEffects"))
-	void InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios, const TArray<TSubclassOf<UGameplayEffect>>& RunEffects);
+	/** 3인 스쿼드를 구성한다. 살아 있는 첫 대원이 시작 캐릭터다. HpRatios 는 Definitions 와 같은 순서의 최대 체력 대비 비율이고(0 이면 쓰러진 채), 비우면 모두 가득 찬다. 대원 스탯 효과는 폰의 대원 스탯 컴포넌트가 스탯 초기화 뒤, 체력 비율을 넣기 전에 모아 건다. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Squad", meta = (AutoCreateRefTerm = "HpRatios"))
+	void InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios);
 
 	/** 쓰러졌으면 0. 슬롯에 없는 대원이면 false 이고 OutRatio 를 건드리지 않는다. */
 	bool GetMemberHpRatio(int32 MemberIndex, float& OutRatio) const;
 
-	/** 살아 있는 대원 모두에게 Effect 를 건다. 쓰러져 폰이 없는 대원은 다음 스쿼드를 세울 때 받는다. */
+	/** 살아 있는 대원에게 Effect 를 한 번 건다. 쓰러진 대원의 폰은 숨긴 채 남아 있지만 건너뛴다. 회복 같은 즉시 효과용이다. 런 동안 남는 효과는 런 서브시스템 목록에 넣는다. */
 	void ApplyEffectToMembers(TSubclassOf<UGameplayEffect> Effect) const;
 	
 	UFUNCTION(BlueprintCallable, Category = "YS | Squad")
@@ -225,7 +225,7 @@ protected:
 	int32 GetBenchSlot(int32 BenchIndex) const;
 
 	bool IsSlotAlive(int32 SlotIndex) const;
-	void InitializeSlotStats(int32 SlotIndex, float HpRatio, const TArray<TSubclassOf<UGameplayEffect>>& RunEffects) const;
+	void InitializeSlotStats(int32 SlotIndex, float HpRatio) const;
 	void ApplyEffectToSlot(int32 SlotIndex, TSubclassOf<UGameplayEffect> Effect) const;
 
 	void ApplyTagSwapEnterEffect(int32 SlotIndex) const;

@@ -9,6 +9,7 @@
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCameraManageComponent.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
+#include "Character/Components/YSMemberStatComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "Framework/YSGameModeBase.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -40,6 +41,7 @@ AYSCharacterPlayer::AYSCharacterPlayer(const FObjectInitializer& ObjectInitializ
 	FollowCamera->bUsePawnControlRotation = false;
 
 	InputStateMachineComponent = CreateDefaultSubobject<UYSInputStateMachineComponent>(TEXT("InputStateMachine"));
+	MemberStatComponent = CreateDefaultSubobject<UYSMemberStatComponent>(TEXT("MemberStat"));
 
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0.f, 500.f, 0.f);

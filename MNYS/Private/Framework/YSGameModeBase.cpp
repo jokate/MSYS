@@ -209,16 +209,9 @@ void AYSGameModeBase::SpawnRunSquad()
 		Definition = *Info;
 	}
 
-	TArray<TSubclassOf<UGameplayEffect>> RunEffects;
-
-	for ( const TSoftClassPtr<UGameplayEffect>& Effect : Run->GetRunEffects() )
-	{
-		RunEffects.Add(Effect.LoadSynchronous());
-	}
-
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const AActor* Start = PC ? FindPlayerStart(PC) : nullptr;
-	Squad->InitializeSquad(Definitions, Start ? Start->GetActorTransform() : FTransform::Identity, HpRatios, RunEffects);
+	Squad->InitializeSquad(Definitions, Start ? Start->GetActorTransform() : FTransform::Identity, HpRatios);
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 스쿼드 %d명 스폰 (편성 %d명)"), Squad->GetSlotCount(), Run->GetMembers().Num());
 

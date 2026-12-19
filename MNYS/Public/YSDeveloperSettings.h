@@ -10,6 +10,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "Input/Combo/YSComboData.h"
 #include "Input/StateMachine/YSInputStates.h"
+#include "Parts/YSPartTypes.h"
 #include "StructUtils/InstancedStruct.h"
 #include "YSDeveloperSettings.generated.h"
 
@@ -72,6 +73,20 @@ public :
 
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스테이지 정의 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSStageDefinition"))
 	TSoftObjectPtr<UDataTable> StageTable;
+
+	/** 행 구조가 FYSPartDefinition 이 아니면 nullptr. */
+	const UDataTable* GetPartTable() const;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Part", meta = (DisplayName = "파츠 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSPartDefinition"))
+	TSoftObjectPtr<UDataTable> PartTable;
+
+	// 대원 한 명의 칸. 순서가 칸 번호다. 빠른 장착은 이 순서로 빈 칸을 찾는다. 칸을 늘리고 줄이는 일은 여기서 끝난다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Part", meta = (DisplayName = "파츠 칸 배치"))
+	TArray<EYSPartSlotKind> PartSlotLayout;
+
+	// 밸런싱 항목이다 (07_RUN_GROWTH §0.3).
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Part", meta = (DisplayName = "인벤토리 칸 수", ClampMin = "1"))
+	int32 PartInventoryCapacity = 12;
 
 	/** 행 구조가 FYSCharacterInfo 가 아니면 nullptr. */
 	const UDataTable* GetCharacterTable() const;

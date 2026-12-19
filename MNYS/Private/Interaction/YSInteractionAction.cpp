@@ -5,6 +5,7 @@
 
 #include "Character/YSPlayerController.h"
 #include "Engine/GameInstance.h"
+#include "Parts/YSPartSubsystem.h"
 #include "Stage/YSOutpost.h"
 #include "Subsystem/YSMetaSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
@@ -190,5 +191,23 @@ bool FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controlle
 	}
 
 	Run->GrantEffects(RunEffect, InstantEffect);
+	return true;
+}
+
+bool FYSInteractionAction_PickUpPart::Execute(AYSPlayerController& Controller, AActor* Target) const
+{
+	UYSPartSubsystem* Parts = Controller.GetGameInstance()->GetSubsystem<UYSPartSubsystem>();
+
+	if ( Parts == nullptr || Parts->AddToInventory(PartRow) == false )
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Part] %s 을 줍지 못했다. 인벤토리가 가득이거나 표에 없는 행이다."), *PartRow.ToString());
+		return false;
+	}
+
+	if ( IsValid(Target) )
+	{
+		Target->Destroy();
+	}
+
 	return true;
 }

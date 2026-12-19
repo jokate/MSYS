@@ -73,7 +73,18 @@ void UYSCharacterAttributeSetBase::PostAttributeChange(const FGameplayAttribute&
 	float NewValue)
 {
 	Super::PostAttributeChange(Attribute, OldValue, NewValue);
-	
+
+	// 최대치가 내려가면 따르는 값을 새 최대치로 깎는다. 파츠를 빼 최대 체력이 줄 때 체력이 넘어 남지 않게 한다.
+	if ( const FGameplayAttribute* ValueAttribute = MaxPairs.Find(Attribute) )
+	{
+		if ( NewValue < OldValue )
+		{
+			ClampToMax(*ValueAttribute, NewValue);
+		}
+
+		return;
+	}
+
 	if ( Attribute == GetIncomingDamageAttribute() )
 	{
 		const float Damage = GetIncomingDamage();
@@ -153,6 +164,19 @@ void UYSCharacterAttributeSetBase::PostAttributeChange(const FGameplayAttribute&
 	
 }
 
+void UYSCharacterAttributeSetBase::ClampToMax(const FGameplayAttribute& ValueAttribute, float MaxValue)
+{
+	UAbilitySystemComponent* ASC = GetOwningAbilitySystemComponent();
+
+	if ( IsValid(ASC) == false || ValueAttribute.GetNumericValue(this) <= MaxValue )
+	{
+		return;
+	}
+
+	// 체력은 피해도 기본값으로 쓴다. 기본값을 깎으면 현재 값도 같이 내려간다.
+	ASC->SetNumericAttributeBase(ValueAttribute, MaxValue);
+}
+
 void UYSCharacterAttributeSetBase::PostGameplayEffectExecute(const struct FGameplayEffectModCallbackData& Data)
 {
 	Super::PostGameplayEffectExecute(Data);
@@ -230,6 +254,8 @@ void UYSCharacterAttributeSetBase::AutoRegisterHandler()
 		{
 			V = FMath::Clamp(V, 0.f, MaxData->GetCurrentValue());
 		});
+
+		MaxPairs.Add(FGameplayAttribute(MaxProp), FGameplayAttribute(Prop));
 	}
 }
 

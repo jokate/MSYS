@@ -14,6 +14,7 @@ class UInputMappingContext;
 class USpringArmComponent;
 class UYSInputConfig;
 class UYSInputStateMachineComponent;
+class UYSMemberStatComponent;
 
 UCLASS()
 class MNYS_API AYSCharacterPlayer : public AYSCharacterBase
@@ -56,6 +57,10 @@ protected :
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = InputControl)
 	TObjectPtr<UYSInputStateMachineComponent> InputStateMachineComponent;
+
+	// 대원 스탯 효과를 출처별로 모아 건다. 스쿼드가 폰을 세울 때 InitializeForMember 를 부른다.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Stat)
+	TObjectPtr<UYSMemberStatComponent> MemberStatComponent;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = InputControl)
 	TObjectPtr<UYSInputConfig> InputConfig;

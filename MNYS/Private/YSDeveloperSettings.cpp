@@ -139,6 +139,10 @@ UYSDeveloperSettings::UYSDeveloperSettings()
 	StaggerRules = GetCodeDefaultStaggerRules();
 
 	StartingUnlocks.Add(TEXT("RyzaskaHon"));
+
+	// 궁극기 칸은 궁극기 교체가 생길 때 더한다 (질문 5).
+	PartSlotLayout = { EYSPartSlotKind::Head, EYSPartSlotKind::Body, EYSPartSlotKind::Legs, EYSPartSlotKind::Feet,
+		EYSPartSlotKind::Weapon, EYSPartSlotKind::WeaponPart, EYSPartSlotKind::WeaponPart };
 }
 
 void UYSDeveloperSettings::PostInitProperties()
@@ -253,6 +257,18 @@ const UDataTable* UYSDeveloperSettings::GetStageTable() const
 	const UDataTable* Table = StageTable.LoadSynchronous();
 
 	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSStageDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
+const UDataTable* UYSDeveloperSettings::GetPartTable() const
+{
+	const UDataTable* Table = PartTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSPartDefinition::StaticStruct()) == false )
 	{
 		return nullptr;
 	}

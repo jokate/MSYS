@@ -105,4 +105,9 @@ protected :
 private : 
 	using FClampHandler = TFunction<void(float&)>;
 	TMap<FGameplayAttribute, FClampHandler> ClampRegistry;
+
+	// 최대치 속성 → 그 최대치를 따르는 값 속성 (MaxHp → Hp, MaxRangeAttackCount → RangeAttackCount). AutoRegisterHandler 가 이름 규칙으로 채운다.
+	TMap<FGameplayAttribute, FGameplayAttribute> MaxPairs;
+
+	void ClampToMax(const FGameplayAttribute& ValueAttribute, float MaxValue);
 };

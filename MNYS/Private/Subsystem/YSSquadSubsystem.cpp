@@ -10,6 +10,7 @@
 #include "Abilities/GameplayAbilityTypes.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCombatTargetComponent.h"
+#include "Character/Components/YSMemberStatComponent.h"
 #include "Combat/YSSwitchWindowCloseCondition.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Data/YSAbilityDataAsset.h"
@@ -164,7 +165,7 @@ void UYSSquadSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bo
 	}
 }
 
-void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios, const TArray<TSubclassOf<UGameplayEffect>>& RunEffects)
+void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios)
 {
 	UWorld* World = GetWorld();
 	if (!IsValid(World))
@@ -218,7 +219,7 @@ void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definiti
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
 		const int32 MemberIndex = Slots[Index].MemberIndex;
-		InitializeSlotStats(Index, HpRatios.IsValidIndex(MemberIndex) ? HpRatios[MemberIndex] : 1.f, RunEffects);
+		InitializeSlotStats(Index, HpRatios.IsValidIndex(MemberIndex) ? HpRatios[MemberIndex] : 1.f);
 	}
 
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
@@ -1017,7 +1018,7 @@ bool UYSSquadSubsystem::IsSlotAlive(int32 SlotIndex) const
 	return Attributes->GetHp() > 0.f;
 }
 
-void UYSSquadSubsystem::InitializeSlotStats(int32 SlotIndex, float HpRatio, const TArray<TSubclassOf<UGameplayEffect>>& RunEffects) const
+void UYSSquadSubsystem::InitializeSlotStats(int32 SlotIndex, float HpRatio) const
 {
 	UYSAbilitySystemComponent* ASC = GetASC(SlotIndex);
 
@@ -1029,10 +1030,11 @@ void UYSSquadSubsystem::InitializeSlotStats(int32 SlotIndex, float HpRatio, cons
 	// 첫 빙의에 맡기면 벤치 대원이 처음 나올 때 체력이 가득 찬다. 한 번만 도는 초기화라 여기서 먼저 끝낸다.
 	ASC->ApplyStatInitialization();
 
-	// 런 효과는 스탯 초기화가 덮지 않게 그 뒤에, 최대치가 바뀌어도 비율이 맞게 체력보다 먼저 건다.
-	for (const TSubclassOf<UGameplayEffect>& Effect : RunEffects)
+	// 런 효과 · 파츠는 대원 스탯 컴포넌트가 출처마다 모아 건다.
+	// 스탯 초기화가 덮지 않게 그 뒤에, 최대치가 바뀌어도 비율이 맞게 체력보다 먼저 부른다.
+	if (UYSMemberStatComponent* Stats = Slots[SlotIndex].Pawn->FindComponentByClass<UYSMemberStatComponent>())
 	{
-		ApplyEffectToSlot(SlotIndex, Effect);
+		Stats->InitializeForMember(Slots[SlotIndex].MemberIndex);
 	}
 
 	UYSCharacterAttributeSetBase* Attributes = const_cast<UYSCharacterAttributeSetBase*>(ASC->GetSet<UYSCharacterAttributeSetBase>());
@@ -1216,7 +1218,7 @@ namespace YSSquadTest
 			OldPawn->SetActorEnableCollision(false);
 		}
 
-		Squad->InitializeSquad(Definitions, SpawnTransform, TArray<float>(), TArray<TSubclassOf<UGameplayEffect>>());
+		Squad->InitializeSquad(Definitions, SpawnTransform, TArray<float>());
 
 		for (AActor* OldPawn : OldPawns)
 		{

@@ -7,6 +7,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "YSDeveloperSettings.h"
+#include "Ability/GameplayEffect/YSGE_LevelHpScale.h"
 #include "Ability/YSActionJudge.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/YSGameplayEffectHandler.h"
@@ -592,6 +593,12 @@ void UYSAbilitySystemComponent::ApplyStatInitialization()
 
 void UYSAbilitySystemComponent::ApplyLevelHpScale(bool bRefillHp)
 {
+	// 시작에 한 번만 건다. 다시 걸면 배율이 겹쳐 곱해진다.
+	if ( LevelHpScaleHandle.IsValid() )
+	{
+		return;
+	}
+
 	const UYSDeveloperSettings* DeveloperSettings = GetDefault<UYSDeveloperSettings>();
 	const float Scale = DeveloperSettings ? DeveloperSettings->GetLevelHpScale(GetWorld()) : 1.f;
 
@@ -601,8 +608,15 @@ void UYSAbilitySystemComponent::ApplyLevelHpScale(bool bRefillHp)
 		return;
 	}
 
-	const FGameplayAttribute MaxHpAttribute = UYSCharacterAttributeSetBase::GetMaxHpAttribute();
-	SetNumericAttributeBase(MaxHpAttribute, GetNumericAttributeBase(MaxHpAttribute) * Scale);
+	const FGameplayEffectSpecHandle Spec = MakeOutgoingSpec(UYSGE_LevelHpScale::StaticClass(), 1.f, MakeEffectContext());
+
+	if ( Spec.IsValid() == false )
+	{
+		return;
+	}
+
+	Spec.Data->SetSetByCallerMagnitude(UYSGE_LevelHpScale::ScaleName, Scale);
+	LevelHpScaleHandle = ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
 
 	if (bRefillHp == false)
 	{
@@ -682,8 +696,7 @@ void UYSAbilitySystemComponent::ApplyDerivedStats(bool bRefillHp)
 
 void UYSAbilitySystemComponent::RefreshDerivedStats()
 {
-	// 파생 GE 는 파생 스탯의 기본값을 덮어써 레벨 배율이 빠진다. 다시 곱한다. 레벨 배율은 지금 최대 체력에만 있다.
+	// 레벨 배율은 수정치로 남아 있어 다시 곱하지 않는다. 최대 체력이 배율 없는 값으로 잠깐 내려가지 않는다.
 	ApplyDerivedStats(false);
-	ApplyLevelHpScale(false);
 }
 

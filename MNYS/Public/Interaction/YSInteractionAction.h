@@ -74,6 +74,19 @@ public :
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 };
 
+/** 파츠 하나를 인벤토리에 넣고 대상을 치운다. 인벤토리가 가득이면 줍지 않고 그 자리에 둔다. */
+USTRUCT(meta = (DisplayName = "파츠 줍기"))
+struct MNYS_API FYSInteractionAction_PickUpPart : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "파츠 표 행"))
+	FName PartRow;
+};
+
 /** 보스를 깬 뒤 본부로 귀환해 영수증을 확정한다. 선택 대기가 아니면 아무것도 하지 않는다. */
 USTRUCT(meta = (DisplayName = "귀환"))
 struct MNYS_API FYSInteractionAction_ReturnFromRun : public FYSInteractionAction

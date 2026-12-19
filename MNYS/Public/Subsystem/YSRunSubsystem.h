@@ -113,6 +113,8 @@ struct FYSRunMember
 };
 
 /** 런 배치와 지금 스테이지의 구역 상태를 런 동안 메모리에 두고, 고비마다 런 저장 슬롯에도 쓴다. 런이 끝나면 슬롯을 지운다. */
+DECLARE_MULTICAST_DELEGATE(FYSOnRunEffectsChanged);
+
 UCLASS()
 class MNYS_API UYSRunSubsystem : public UGameInstanceSubsystem
 {
@@ -188,6 +190,9 @@ public :
 
 	const TArray<TSoftClassPtr<UGameplayEffect>>& GetRunEffects() const { return RunEffects; }
 
+	/** 런 효과 목록이 바뀌었다. 대원 스탯 컴포넌트가 구독한다. */
+	FYSOnRunEffectsChanged OnRunEffectsChanged;
+
 	int32 GetRiftAlert() const { return RiftAlert; }
 	void SetRiftAlert(int32 Value);
 
@@ -223,6 +228,10 @@ private :
 	FDelegateHandle ZoneClearedHandle;
 	FDelegateHandle StageClearedHandle;
 	FDelegateHandle SquadWipedHandle;
+
+	void HandlePartsEdited();
+
+	FDelegateHandle PartsEditedHandle;
 
 	UPROPERTY()
 	TArray<FYSRunMember> Members;

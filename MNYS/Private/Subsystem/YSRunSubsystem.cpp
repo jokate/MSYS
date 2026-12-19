@@ -12,6 +12,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Stage/YSZoneSlot.h"
+#include "Parts/YSPartSubsystem.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSaveData.h"
 #include "Subsystem/YSSquadSubsystem.h"
@@ -27,6 +28,11 @@ void UYSRunSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		StageClearedHandle = CombatEvents->OnStageCleared.AddUObject(this, &ThisClass::HandleStageCleared);
 		SquadWipedHandle = CombatEvents->OnSquadWiped.AddUObject(this, &ThisClass::HandleSquadWiped);
 	}
+
+	if ( UYSPartSubsystem* Parts = Collection.InitializeDependency<UYSPartSubsystem>() )
+	{
+		PartsEditedHandle = Parts->OnPartsEdited.AddUObject(this, &ThisClass::HandlePartsEdited);
+	}
 }
 
 void UYSRunSubsystem::Deinitialize()
@@ -38,9 +44,21 @@ void UYSRunSubsystem::Deinitialize()
 		CombatEvents->OnSquadWiped.Remove(SquadWipedHandle);
 	}
 
+	if ( UYSPartSubsystem* Parts = GetGameInstance()->GetSubsystem<UYSPartSubsystem>() )
+	{
+		Parts->OnPartsEdited.Remove(PartsEditedHandle);
+	}
+
 	GetGameInstance()->GetTimerManager().ClearTimer(ReturnToHQTimer);
 
 	Super::Deinitialize();
+}
+
+void UYSRunSubsystem::HandlePartsEdited()
+{
+	// 끼운 파츠가 최대 체력을 바꿨을 수 있다. 제단(GrantEffects)과 같이 비율을 다시 적고 저장한다.
+	CaptureMembers();
+	SaveRun();
 }
 
 bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
@@ -117,6 +135,9 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 	{
 		Members.AddDefaulted_GetRef().CharacterRow = Row;
 	}
+
+	// 파츠를 끼우고 출발하지 않는다 (07_RUN_GROWTH §0.5).
+	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->ResetForRun(Members.Num());
 
 	CurrentStageIndex = 0;
 	RunPhase = EYSRunPhase::InProgress;
@@ -281,6 +302,7 @@ void UYSRunSubsystem::ResetRunData()
 	CurrentStageIndex = INDEX_NONE;
 	RiftAlert = 0;
 	RunEffects.Reset();
+	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->ResetForRun(0);
 	Receipt = FYSRunReceipt();
 }
 
@@ -351,6 +373,7 @@ bool UYSRunSubsystem::ResumeSavedRun()
 	Receipt = SaveData->Receipt;
 	RiftAlert = SaveData->RiftAlert;
 	RunEffects = SaveData->RunEffects;
+	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->RestoreState(SaveData->Parts, Members.Num());
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 이어 하기 — 스테이지 %d/%d %s · 위협도 %d · 정화한 구역 %d곳"), CurrentStageIndex + 1, StagePlans.Num(),
 		*StagePlans[CurrentStageIndex].StageRow.ToString(), RiftAlert, Algo::CountIf(ZoneStates, [](const TPair<int32, FYSZoneState>& Pair) { return Pair.Value.bCleared; }));
@@ -382,6 +405,9 @@ void UYSRunSubsystem::SaveRun() const
 	SaveData->Receipt = Receipt;
 	SaveData->RiftAlert = RiftAlert;
 	SaveData->RunEffects = RunEffects;
+
+	// 파츠는 파츠 서브시스템이 갖고, 파일은 런 저장 하나다. 둘로 나누면 한쪽만 써진 채 꺼질 수 있다.
+	SaveData->Parts = GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->CaptureState();
 
 	if ( UGameplayStatics::SaveGameToSlot(SaveData, SlotName, 0) == false )
 	{
@@ -674,7 +700,9 @@ void UYSRunSubsystem::GrantEffects(TSoftClassPtr<UGameplayEffect> RunEffect, TSu
 	if ( RunEffect.IsNull() == false )
 	{
 		RunEffects.Add(RunEffect);
-		Squad->ApplyEffectToMembers(RunEffect.LoadSynchronous());
+
+		// 대원 스탯 컴포넌트가 받아 런 출처를 다시 건다. 쓰러져 숨은 폰도 컴포넌트가 있어 같이 받는다.
+		OnRunEffectsChanged.Broadcast();
 	}
 
 	Squad->ApplyEffectToMembers(InstantEffect);
