@@ -79,8 +79,11 @@ public:
 
 	void ApplyDerivedStats(bool bRefillHp = false);
 
-	// 최대 체력이 정해진 직후 한 번만 부른다. 다시 부르면 배율이 겹친다.
-	void ApplyLevelHpScale();
+	// 파생 스탯을 낸 직후에 부른다. 최대 체력의 기본값에 곱해서, 런 효과처럼 위에 얹힌 값은 곱하지 않는다.
+	void ApplyLevelHpScale(bool bRefillHp = true);
+
+	/** 기본 스탯이 바뀐 뒤 파생 스탯과 레벨 체력 배율을 다시 낸다. 체력은 채우지 않는다. */
+	void RefreshDerivedStats();
 
 	void GiveInitAbility();
 

@@ -164,7 +164,7 @@ void UYSSquadSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bo
 	}
 }
 
-void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios)
+void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definitions, const FTransform& SpawnTransform, const TArray<float>& HpRatios, const TArray<TSubclassOf<UGameplayEffect>>& RunEffects)
 {
 	UWorld* World = GetWorld();
 	if (!IsValid(World))
@@ -218,7 +218,7 @@ void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definiti
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
 		const int32 MemberIndex = Slots[Index].MemberIndex;
-		InitializeSlotHp(Index, HpRatios.IsValidIndex(MemberIndex) ? HpRatios[MemberIndex] : 1.f);
+		InitializeSlotStats(Index, HpRatios.IsValidIndex(MemberIndex) ? HpRatios[MemberIndex] : 1.f, RunEffects);
 	}
 
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
@@ -1017,7 +1017,7 @@ bool UYSSquadSubsystem::IsSlotAlive(int32 SlotIndex) const
 	return Attributes->GetHp() > 0.f;
 }
 
-void UYSSquadSubsystem::InitializeSlotHp(int32 SlotIndex, float HpRatio) const
+void UYSSquadSubsystem::InitializeSlotStats(int32 SlotIndex, float HpRatio, const TArray<TSubclassOf<UGameplayEffect>>& RunEffects) const
 {
 	UYSAbilitySystemComponent* ASC = GetASC(SlotIndex);
 
@@ -1029,6 +1029,12 @@ void UYSSquadSubsystem::InitializeSlotHp(int32 SlotIndex, float HpRatio) const
 	// 첫 빙의에 맡기면 벤치 대원이 처음 나올 때 체력이 가득 찬다. 한 번만 도는 초기화라 여기서 먼저 끝낸다.
 	ASC->ApplyStatInitialization();
 
+	// 런 효과는 스탯 초기화가 덮지 않게 그 뒤에, 최대치가 바뀌어도 비율이 맞게 체력보다 먼저 건다.
+	for (const TSubclassOf<UGameplayEffect>& Effect : RunEffects)
+	{
+		ApplyEffectToSlot(SlotIndex, Effect);
+	}
+
 	UYSCharacterAttributeSetBase* Attributes = const_cast<UYSCharacterAttributeSetBase*>(ASC->GetSet<UYSCharacterAttributeSetBase>());
 
 	if (Attributes == nullptr)
@@ -1038,6 +1044,41 @@ void UYSSquadSubsystem::InitializeSlotHp(int32 SlotIndex, float HpRatio) const
 
 	// SetHp 로 0 을 넣으면 방금 쓰러진 것으로 처리돼 처치 알림과 강제 교대가 나간다.
 	Attributes->InitHp(Attributes->GetMaxHp() * FMath::Clamp(HpRatio, 0.f, 1.f));
+}
+
+void UYSSquadSubsystem::ApplyEffectToMembers(TSubclassOf<UGameplayEffect> Effect) const
+{
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		if (IsSlotAlive(Index) == false)
+		{
+			continue;
+		}
+
+		ApplyEffectToSlot(Index, Effect);
+	}
+}
+
+void UYSSquadSubsystem::ApplyEffectToSlot(int32 SlotIndex, TSubclassOf<UGameplayEffect> Effect) const
+{
+	UYSAbilitySystemComponent* ASC = GetASC(SlotIndex);
+
+	if (IsValid(ASC) == false || Effect == nullptr)
+	{
+		return;
+	}
+
+	const FGameplayEffectSpecHandle Spec = ASC->MakeOutgoingSpec(Effect, 1.f, ASC->MakeEffectContext());
+
+	if (Spec.IsValid() == false)
+	{
+		return;
+	}
+
+	ASC->ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
+
+	// 기본 스탯을 올린 효과면 파생 스탯을 다시 내야 반영된다. 어느 어트리뷰트를 올리든 같은 길이다.
+	ASC->RefreshDerivedStats();
 }
 
 bool UYSSquadSubsystem::GetMemberHpRatio(int32 MemberIndex, float& OutRatio) const
@@ -1175,7 +1216,7 @@ namespace YSSquadTest
 			OldPawn->SetActorEnableCollision(false);
 		}
 
-		Squad->InitializeSquad(Definitions, SpawnTransform, TArray<float>());
+		Squad->InitializeSquad(Definitions, SpawnTransform, TArray<float>(), TArray<TSubclassOf<UGameplayEffect>>());
 
 		for (AActor* OldPawn : OldPawns)
 		{

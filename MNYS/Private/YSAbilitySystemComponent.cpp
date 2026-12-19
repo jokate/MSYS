@@ -590,7 +590,7 @@ void UYSAbilitySystemComponent::ApplyStatInitialization()
 	ApplyResourceRecharge(CharacterInfo);
 }
 
-void UYSAbilitySystemComponent::ApplyLevelHpScale()
+void UYSAbilitySystemComponent::ApplyLevelHpScale(bool bRefillHp)
 {
 	const UYSDeveloperSettings* DeveloperSettings = GetDefault<UYSDeveloperSettings>();
 	const float Scale = DeveloperSettings ? DeveloperSettings->GetLevelHpScale(GetWorld()) : 1.f;
@@ -601,10 +601,17 @@ void UYSAbilitySystemComponent::ApplyLevelHpScale()
 		return;
 	}
 
+	const FGameplayAttribute MaxHpAttribute = UYSCharacterAttributeSetBase::GetMaxHpAttribute();
+	SetNumericAttributeBase(MaxHpAttribute, GetNumericAttributeBase(MaxHpAttribute) * Scale);
+
+	if (bRefillHp == false)
+	{
+		return;
+	}
+
 	if (UYSCharacterAttributeSetBase* AttributeSet =
 			const_cast<UYSCharacterAttributeSetBase*>(GetSet<UYSCharacterAttributeSetBase>()))
 	{
-		AttributeSet->SetMaxHp(AttributeSet->GetMaxHp() * Scale);
 		AttributeSet->SetHp(AttributeSet->GetMaxHp());
 	}
 }
@@ -671,5 +678,12 @@ void UYSAbilitySystemComponent::ApplyDerivedStats(bool bRefillHp)
 		AttributeSet->SetHp(AttributeSet->GetMaxHp());
 		AttributeSet->SetRangeAttackCount(AttributeSet->GetMaxRangeAttackCount());
 	}
+}
+
+void UYSAbilitySystemComponent::RefreshDerivedStats()
+{
+	// 파생 GE 는 파생 스탯의 기본값을 덮어써 레벨 배율이 빠진다. 다시 곱한다. 레벨 배율은 지금 최대 체력에만 있다.
+	ApplyDerivedStats(false);
+	ApplyLevelHpScale(false);
 }
 

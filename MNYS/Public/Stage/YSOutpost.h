@@ -24,6 +24,9 @@ public :
 	UFUNCTION(BlueprintPure, Category = "YS | Stage")
 	FName GetOutpostRow() const { return OutpostRow; }
 
+	/** 런의 이 스테이지 거점 목록 순번. */
+	int32 GetOutpostIndex() const { return OutpostIndex; }
+
 	UFUNCTION(BlueprintPure, Category = "YS | Stage")
 	bool IsCompleted() const { return bCompleted; }
 

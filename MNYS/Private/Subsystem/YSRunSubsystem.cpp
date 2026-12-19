@@ -280,6 +280,7 @@ void UYSRunSubsystem::ResetRunData()
 	ZoneStates.Reset();
 	CurrentStageIndex = INDEX_NONE;
 	RiftAlert = 0;
+	RunEffects.Reset();
 	Receipt = FYSRunReceipt();
 }
 
@@ -349,6 +350,7 @@ bool UYSRunSubsystem::ResumeSavedRun()
 	ZoneStates = SaveData->ZoneStates;
 	Receipt = SaveData->Receipt;
 	RiftAlert = SaveData->RiftAlert;
+	RunEffects = SaveData->RunEffects;
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 이어 하기 — 스테이지 %d/%d %s · 위협도 %d · 정화한 구역 %d곳"), CurrentStageIndex + 1, StagePlans.Num(),
 		*StagePlans[CurrentStageIndex].StageRow.ToString(), RiftAlert, Algo::CountIf(ZoneStates, [](const TPair<int32, FYSZoneState>& Pair) { return Pair.Value.bCleared; }));
@@ -379,6 +381,7 @@ void UYSRunSubsystem::SaveRun() const
 	SaveData->ZoneStates = ZoneStates;
 	SaveData->Receipt = Receipt;
 	SaveData->RiftAlert = RiftAlert;
+	SaveData->RunEffects = RunEffects;
 
 	if ( UGameplayStatics::SaveGameToSlot(SaveData, SlotName, 0) == false )
 	{
@@ -657,6 +660,29 @@ bool UYSRunSubsystem::CompleteOutpost(const UWorld* World, int32 OutpostIndex)
 	CaptureMembers();
 	SaveRun();
 	return true;
+}
+
+void UYSRunSubsystem::GrantEffects(TSoftClassPtr<UGameplayEffect> RunEffect, TSubclassOf<UGameplayEffect> InstantEffect)
+{
+	UYSSquadSubsystem* Squad = GetGameInstance()->GetSubsystem<UYSSquadSubsystem>();
+
+	if ( RunPhase != EYSRunPhase::InProgress || IsValid(Squad) == false )
+	{
+		return;
+	}
+
+	if ( RunEffect.IsNull() == false )
+	{
+		RunEffects.Add(RunEffect);
+		Squad->ApplyEffectToMembers(RunEffect.LoadSynchronous());
+	}
+
+	Squad->ApplyEffectToMembers(InstantEffect);
+	UE_LOG(LogTemp, Log, TEXT("[Run] 효과 받음 — 런 효과 %s (%d개째) · 한 번 %s"), *RunEffect.ToString(), RunEffects.Num(), *GetNameSafe(InstantEffect));
+
+	// 효과가 최대치를 바꿨을 수 있다. 이어 가는 체력 비율을 다시 적어야 이어 하기에서 값이 어긋나지 않는다.
+	CaptureMembers();
+	SaveRun();
 }
 
 void UYSRunSubsystem::SetRiftAlert(int32 Value)

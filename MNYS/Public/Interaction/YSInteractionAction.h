@@ -6,6 +6,7 @@
 #include "YSInteractionAction.generated.h"
 
 class AYSPlayerController;
+class UGameplayEffect;
 
 /** 상호작용 대상이 눌렸을 때 하는 일. 새 상호작용은 이 구조체를 하나 더 만든다. */
 USTRUCT()
@@ -103,4 +104,22 @@ public :
 
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "해금 표 행"))
 	FName UnlockId;
+};
+
+/** 거점에서 런 동안의 효과를 받고 거점을 처리한다. 기초 체력 제단 같은 이벤트 거점이 쓴다. */
+USTRUCT(meta = (DisplayName = "런 효과 받기"))
+struct MNYS_API FYSInteractionAction_GrantRunEffect : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+
+	// 무한 지속 GE. 런 동안 적어 두고 스테이지마다 새로 생기는 대원에게 다시 건다.
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "런 동안 효과"))
+	TSoftClassPtr<UGameplayEffect> RunEffect;
+
+	// 받는 순간 살아 있는 대원에게 한 번만 건다. 회복처럼 적어 둘 필요가 없는 효과다.
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "받는 순간 효과"))
+	TSubclassOf<UGameplayEffect> InstantEffect;
 };

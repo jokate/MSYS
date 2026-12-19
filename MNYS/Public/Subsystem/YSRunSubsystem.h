@@ -8,6 +8,7 @@
 #include "YSRunSubsystem.generated.h"
 
 class AYSZoneSlot;
+class UGameplayEffect;
 struct FYSStageDefinition;
 
 UENUM()
@@ -182,6 +183,11 @@ public :
 	/** 처리하지 않은 거점이면 처리로 남기고 그 종류의 위협도 증가량만큼 올린다. */
 	bool CompleteOutpost(const UWorld* World, int32 OutpostIndex);
 
+	/** 런 동안 스쿼드 전원에게 효과를 건다. RunEffect 는 적어 두고 스테이지마다 새로 생기는 대원에게도 다시 건다. InstantEffect 는 지금 대원에게 한 번만 건다. */
+	void GrantEffects(TSoftClassPtr<UGameplayEffect> RunEffect, TSubclassOf<UGameplayEffect> InstantEffect);
+
+	const TArray<TSoftClassPtr<UGameplayEffect>>& GetRunEffects() const { return RunEffects; }
+
 	int32 GetRiftAlert() const { return RiftAlert; }
 	void SetRiftAlert(int32 Value);
 
@@ -236,4 +242,8 @@ private :
 	// 위협도. 타게팅의 Threat 점수와 겹치지 않게 이름을 따로 둔다.
 	UPROPERTY()
 	int32 RiftAlert = 0;
+
+	// 거점에서 받은 런 한정 효과. 같은 효과를 두 번 받으면 두 번 걸린다.
+	UPROPERTY()
+	TArray<TSoftClassPtr<UGameplayEffect>> RunEffects;
 };

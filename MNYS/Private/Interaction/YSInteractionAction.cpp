@@ -5,6 +5,7 @@
 
 #include "Character/YSPlayerController.h"
 #include "Engine/GameInstance.h"
+#include "Stage/YSOutpost.h"
 #include "Subsystem/YSMetaSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
 
@@ -166,4 +167,26 @@ void FYSInteractionAction_PurchaseUnlock::Execute(AYSPlayerController& Controlle
 	}
 
 	Meta->TryPurchaseUnlock(UnlockId);
+}
+
+void FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controller, AActor* Target) const
+{
+	AYSOutpost* Outpost = Cast<AYSOutpost>(Target);
+	UGameInstance* GameInstance = Controller.GetGameInstance();
+	UYSRunSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<UYSRunSubsystem>() : nullptr;
+
+	if ( IsValid(Outpost) == false || Run == nullptr || Outpost->IsCompleted() )
+	{
+		return;
+	}
+
+	// 처리부터 한다. 런 중이 아니거나 이미 처리한 거점이면 효과를 주지 않는다.
+	Outpost->Complete();
+
+	if ( Outpost->IsCompleted() == false )
+	{
+		return;
+	}
+
+	Run->GrantEffects(RunEffect, InstantEffect);
 }
