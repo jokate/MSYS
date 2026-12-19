@@ -8,6 +8,8 @@
 #include "YSInteractableComponent.generated.h"
 
 class AYSPlayerController;
+class UNiagaraSystem;
+class UStaticMesh;
 
 /** 플레이어가 다가가 누르는 대상. 구의 반경이 닿는 거리이고, 무엇을 할지는 행동 칸이, 지금 할 수 있는지는 조건 목록이 정한다. */
 UCLASS(ClassGroup = "YS", meta = (BlueprintSpawnableComponent))
@@ -34,6 +36,22 @@ private :
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "조건", BaseStruct = "/Script/MNYS.YSInteractionCondition", ExcludeBaseStruct))
 	TArray<FInstancedStruct> Conditions;
 
+	// 행동이 해낸 뒤 바꿀 메시 컴포넌트. 컴포넌트 태그로 찾는다. 비우거나 못 찾으면 메시를 바꾸지 않는다.
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction | 한 뒤 연출", meta = (DisplayName = "바꿀 메시의 컴포넌트 태그"))
+	FName ExecutedMeshTag;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction | 한 뒤 연출", meta = (DisplayName = "한 뒤 메시"))
+	TObjectPtr<UStaticMesh> ExecutedMesh;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction | 한 뒤 연출", meta = (DisplayName = "한 뒤 이펙트"))
+	TObjectPtr<UNiagaraSystem> ExecutedEffect;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction | 한 뒤 연출", meta = (DisplayName = "이펙트 위치", ToolTip = "대상 루트 기준."))
+	FVector ExecutedEffectOffset = FVector::ZeroVector;
+
 	/** 거짓인 첫 조건. 모두 참이면 nullptr. */
 	const struct FYSInteractionCondition* FindUnmetCondition(const AYSPlayerController& Controller) const;
+
+	/** 「한 뒤 메시」 · 「한 뒤 이펙트」를 튼다. 빈 칸은 건너뛴다. */
+	void PlayExecutedFeedback() const;
 };

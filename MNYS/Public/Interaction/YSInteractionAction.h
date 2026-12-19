@@ -16,7 +16,9 @@ struct MNYS_API FYSInteractionAction
 
 public :
 	virtual ~FYSInteractionAction() = default;
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const {}
+
+	/** 했으면 true. true 일 때만 상호작용 컴포넌트가 「한 뒤 연출」을 튼다. */
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const { return false; }
 
 	/** 누르면 할 일이 상태에 따라 바뀌는 행동은 덮어써 지금 상태의 안내를 고른다. */
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const { return Prompt; }
@@ -29,7 +31,7 @@ struct MNYS_API FYSInteractionAction_Sortie : public FYSInteractionAction
 	GENERATED_BODY()
 
 public :
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
 };
 
 /** 본부에서 저장해 둔 런을 이어 한다. 저장한 런이 없으면 프롬프트를 띄우지 않는다. */
@@ -39,7 +41,7 @@ struct MNYS_API FYSInteractionAction_ResumeRun : public FYSInteractionAction
 	GENERATED_BODY()
 
 public :
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 };
 
@@ -50,7 +52,7 @@ struct MNYS_API FYSInteractionAction_ToggleRosterMember : public FYSInteractionA
 	GENERATED_BODY()
 
 public :
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "캐릭터 표 행"))
@@ -68,7 +70,7 @@ struct MNYS_API FYSInteractionAction_ContinueRun : public FYSInteractionAction
 	GENERATED_BODY()
 
 public :
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 };
 
@@ -79,7 +81,7 @@ struct MNYS_API FYSInteractionAction_ReturnFromRun : public FYSInteractionAction
 	GENERATED_BODY()
 
 public :
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 };
 
@@ -90,7 +92,7 @@ struct MNYS_API FYSInteractionAction_RequestSettlement : public FYSInteractionAc
 	GENERATED_BODY()
 
 public :
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
 };
 
 /** 본부에서 재화로 해금 하나를 산다. */
@@ -100,7 +102,7 @@ struct MNYS_API FYSInteractionAction_PurchaseUnlock : public FYSInteractionActio
 	GENERATED_BODY()
 
 public :
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
 
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "해금 표 행"))
 	FName UnlockId;
@@ -113,7 +115,7 @@ struct MNYS_API FYSInteractionAction_GrantRunEffect : public FYSInteractionActio
 	GENERATED_BODY()
 
 public :
-	virtual void Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
 
 	// 무한 지속 GE. 런 동안 적어 두고 스테이지마다 새로 생기는 대원에게 다시 건다.
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "런 동안 효과"))

@@ -9,36 +9,36 @@
 #include "Subsystem/YSMetaSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
 
-void FYSInteractionAction_Sortie::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_Sortie::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 	UYSRunSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<UYSRunSubsystem>() : nullptr;
 
 	if ( Run == nullptr )
 	{
-		return;
+		return false;
 	}
 
-	Run->StartRun(Controller.GetSortieRoster());
+	return Run->StartRun(Controller.GetSortieRoster());
 }
 
-void FYSInteractionAction_ResumeRun::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_ResumeRun::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
 	if ( IsValid(GameInstance) == false )
 	{
-		return;
+		return false;
 	}
 
 	UYSRunSubsystem* Run = GameInstance->GetSubsystem<UYSRunSubsystem>();
 
 	if ( IsValid(Run) == false )
 	{
-		return;
+		return false;
 	}
 
-	Run->ResumeSavedRun();
+	return Run->ResumeSavedRun();
 }
 
 FText FYSInteractionAction_ResumeRun::GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const
@@ -55,9 +55,10 @@ FText FYSInteractionAction_ResumeRun::GetPrompt(const AYSPlayerController& Contr
 	return IsValid(Run) && Run->HasSavedRun() ? Prompt : FText::GetEmpty();
 }
 
-void FYSInteractionAction_ToggleRosterMember::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_ToggleRosterMember::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	Controller.ToggleSortieRosterMember(CharacterRow);
+	return true;
 }
 
 FText FYSInteractionAction_ToggleRosterMember::GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const
@@ -65,23 +66,23 @@ FText FYSInteractionAction_ToggleRosterMember::GetPrompt(const AYSPlayerControll
 	return Controller.GetSortieRoster().Contains(CharacterRow) ? RemovePrompt : Prompt;
 }
 
-void FYSInteractionAction_ContinueRun::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_ContinueRun::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
 	if ( IsValid(GameInstance) == false )
 	{
-		return;
+		return false;
 	}
 
 	UYSRunSubsystem* Run = GameInstance->GetSubsystem<UYSRunSubsystem>();
 
 	if ( IsValid(Run) == false )
 	{
-		return;
+		return false;
 	}
 
-	Run->ContinueRun();
+	return Run->ContinueRun();
 }
 
 FText FYSInteractionAction_ContinueRun::GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const
@@ -98,23 +99,23 @@ FText FYSInteractionAction_ContinueRun::GetPrompt(const AYSPlayerController& Con
 	return IsValid(Run) && Run->IsAwaitingChoice() ? Prompt : FText::GetEmpty();
 }
 
-void FYSInteractionAction_ReturnFromRun::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_ReturnFromRun::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
 	if ( IsValid(GameInstance) == false )
 	{
-		return;
+		return false;
 	}
 
 	UYSRunSubsystem* Run = GameInstance->GetSubsystem<UYSRunSubsystem>();
 
 	if ( IsValid(Run) == false )
 	{
-		return;
+		return false;
 	}
 
-	Run->ReturnFromRun();
+	return Run->ReturnFromRun();
 }
 
 FText FYSInteractionAction_ReturnFromRun::GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const
@@ -131,45 +132,45 @@ FText FYSInteractionAction_ReturnFromRun::GetPrompt(const AYSPlayerController& C
 	return IsValid(Run) && Run->IsAwaitingChoice() ? Prompt : FText::GetEmpty();
 }
 
-void FYSInteractionAction_RequestSettlement::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_RequestSettlement::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
 	if ( IsValid(GameInstance) == false )
 	{
-		return;
+		return false;
 	}
 
 	UYSMetaSubsystem* Meta = GameInstance->GetSubsystem<UYSMetaSubsystem>();
 
 	if ( IsValid(Meta) == false )
 	{
-		return;
+		return false;
 	}
 
-	Meta->RequestSettlement();
+	return Meta->RequestSettlement();
 }
 
-void FYSInteractionAction_PurchaseUnlock::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_PurchaseUnlock::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
 	if ( IsValid(GameInstance) == false )
 	{
-		return;
+		return false;
 	}
 
 	UYSMetaSubsystem* Meta = GameInstance->GetSubsystem<UYSMetaSubsystem>();
 
 	if ( IsValid(Meta) == false )
 	{
-		return;
+		return false;
 	}
 
-	Meta->TryPurchaseUnlock(UnlockId);
+	return Meta->TryPurchaseUnlock(UnlockId);
 }
 
-void FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controller, AActor* Target) const
 {
 	AYSOutpost* Outpost = Cast<AYSOutpost>(Target);
 	UGameInstance* GameInstance = Controller.GetGameInstance();
@@ -177,7 +178,7 @@ void FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controlle
 
 	if ( IsValid(Outpost) == false || Run == nullptr || Outpost->IsCompleted() )
 	{
-		return;
+		return false;
 	}
 
 	// 처리부터 한다. 런 중이 아니거나 이미 처리한 거점이면 효과를 주지 않는다.
@@ -185,8 +186,9 @@ void FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controlle
 
 	if ( Outpost->IsCompleted() == false )
 	{
-		return;
+		return false;
 	}
 
 	Run->GrantEffects(RunEffect, InstantEffect);
+	return true;
 }

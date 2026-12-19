@@ -4,9 +4,11 @@
 #include "Interaction/YSInteractableComponent.h"
 
 #include "Character/YSPlayerController.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Interaction/YSInteractionAction.h"
 #include "Interaction/YSInteractionCondition.h"
+#include "NiagaraFunctionLibrary.h"
 
 UYSInteractableComponent::UYSInteractableComponent()
 {
@@ -36,7 +38,13 @@ void UYSInteractableComponent::Interact(AYSPlayerController& Controller) const
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("[Interaction] %s : %s"), *GetNameSafe(GetOwner()), *Action.GetScriptStruct()->GetName());
-	ActionPtr->Execute(Controller, GetOwner());
+
+	if ( ActionPtr->Execute(Controller, GetOwner()) == false )
+	{
+		return;
+	}
+
+	PlayExecutedFeedback();
 }
 
 FText UYSInteractableComponent::GetPrompt(const AYSPlayerController& Controller) const
@@ -64,4 +72,26 @@ const FYSInteractionCondition* UYSInteractableComponent::FindUnmetCondition(cons
 	}
 
 	return nullptr;
+}
+
+void UYSInteractableComponent::PlayExecutedFeedback() const
+{
+	AActor* Owner = GetOwner();
+
+	if ( IsValid(Owner) == false )
+	{
+		return;
+	}
+
+	UStaticMeshComponent* Mesh = ExecutedMeshTag.IsNone() ? nullptr : Owner->FindComponentByTag<UStaticMeshComponent>(ExecutedMeshTag);
+
+	if ( IsValid(ExecutedMesh) && IsValid(Mesh) )
+	{
+		Mesh->SetStaticMesh(ExecutedMesh);
+	}
+
+	if ( IsValid(ExecutedEffect) )
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAttached(ExecutedEffect, Owner->GetRootComponent(), NAME_None, ExecutedEffectOffset, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true);
+	}
 }
