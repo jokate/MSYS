@@ -1228,7 +1228,7 @@ namespace YSSquadTest
 
 	FAutoConsoleCommandWithWorldAndArgs Command(
 		TEXT("YS.Squad.Test"),
-		TEXT("시험용 스쿼드를 캐릭터 표 행 이름으로 띄운다. 첫 행이 필드 대원이다. 예: YS.Squad.Test RyzaskaHon ParkByeongJang"),
+		TEXT("시험용 스쿼드를 캐릭터 표 행 이름으로 띄운다. 첫 행이 필드 대원이다. 예: YS.Squad.Test RyzaskaHon"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Run));
 }
 #endif

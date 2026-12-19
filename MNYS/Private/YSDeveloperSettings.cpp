@@ -138,7 +138,7 @@ UYSDeveloperSettings::UYSDeveloperSettings()
 	ImpactProfiles = GetCodeDefaultImpactProfiles();
 	StaggerRules = GetCodeDefaultStaggerRules();
 
-	StartingUnlocks.Add(TEXT("ParkByeongJang"));
+	StartingUnlocks.Add(TEXT("RyzaskaHon"));
 }
 
 void UYSDeveloperSettings::PostInitProperties()
