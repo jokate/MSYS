@@ -4,7 +4,9 @@
 #include "UI/YSCombatHUDWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "UI/YSHpGaugeWidget.h"
 #include "UI/YSSkillSlotGroupWidget.h"
 #include "UI/YSSkillSlotWidget.h"
 
@@ -65,4 +67,24 @@ TArray<UYSSkillSlotGroupWidget*> UYSCombatHUDWidget::GetSkillSlotGroups() const
 	});
 
 	return Groups;
+}
+
+TArray<UYSHpGaugeWidget*> UYSCombatHUDWidget::GetSquadHpGauges() const
+{
+	TArray<UYSHpGaugeWidget*> Gauges;
+
+	if ( IsValid(SquadHpList) == false )
+	{
+		return Gauges;
+	}
+
+	for ( UWidget* Child : SquadHpList->GetAllChildren() )
+	{
+		if ( UYSHpGaugeWidget* Gauge = Cast<UYSHpGaugeWidget>(Child) )
+		{
+			Gauges.Add(Gauge);
+		}
+	}
+
+	return Gauges;
 }

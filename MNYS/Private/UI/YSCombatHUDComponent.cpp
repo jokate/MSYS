@@ -12,6 +12,7 @@
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Ability/GameplayEffectComponents/YSInputStateGEComponent.h"
 #include "Character/YSCharacterPlayer.h"
+#include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/AttributeSet/YSGroggyAttributeSet.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Engine/GameInstance.h"
@@ -28,6 +29,7 @@
 #include "UI/YSGroggyGaugeWidget.h"
 #include "UI/YSAttackDirectionIndicatorWidget.h"
 #include "UI/YSCombatHUDWidget.h"
+#include "UI/YSHpGaugeWidget.h"
 #include "UI/YSHUDWindowRowWidget.h"
 #include "UI/YSNearbyRadarWidget.h"
 #include "UI/YSSkillSlotGroupWidget.h"
@@ -96,6 +98,7 @@ void UYSCombatHUDComponent::BeginPlay()
 
 	PC->OnPossessedPawnChanged.AddDynamic(this, &UYSCombatHUDComponent::HandlePossessedPawnChanged);
 	BindPawnASC(PC->GetPawn());
+	BindSquadHp();
 
 	if ( UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(PC) )
 	{
@@ -123,6 +126,7 @@ void UYSCombatHUDComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	UnbindPawnASC();
 	UnbindTargetASC();
+	UnbindSquadHp();
 
 	if ( UWorld* World = GetWorld() )
 	{
@@ -166,6 +170,8 @@ void UYSCombatHUDComponent::HandlePossessedPawnChanged(APawn* OldPawn, APawn* Ne
 {
 	UnbindPawnASC();
 	BindPawnASC(NewPawn);
+	UnbindSquadHp();
+	BindSquadHp();
 	RefreshSpecialPreview();
 }
 
@@ -488,6 +494,96 @@ void UYSCombatHUDComponent::BindTargetASC(AActor* Target)
 
 	// 구독 전에 이미 0 이었으면 Broken 은 다시 오지 않으므로 지금 값으로 정한다.
 	bTargetBroken = ASC->GetNumericAttribute(UYSGroggyAttributeSet::GetGroggyAttribute()) <= 0.f;
+}
+
+void UYSCombatHUDComponent::BindSquadHp()
+{
+	if ( IsValid(HUDWidget) == false )
+	{
+		return;
+	}
+
+	const TArray<UYSHpGaugeWidget*> Gauges = HUDWidget->GetSquadHpGauges();
+	const UYSSquadSubsystem* Squad = GetSquad(GetWorld());
+	const bool bHasSquad = Squad && Squad->GetSlotCount() > 0;
+	HpGaugeBindings.SetNum(Gauges.Num());
+
+	for ( int32 Index = 0; Index < Gauges.Num(); ++Index )
+	{
+		FYSCharacterInfo Definition;
+		UYSAbilitySystemComponent* MemberASC = nullptr;
+		UAbilitySystemComponent* ASC = nullptr;
+		bool bShown = false;
+		bool bActive = false;
+
+		if ( bHasSquad )
+		{
+			bShown = Squad->GetSlotInfo(Index, Definition, MemberASC);
+			bActive = Squad->GetActiveSlot() == Index;
+			ASC = MemberASC;
+		}
+		else if ( Index == 0 )
+		{
+			// 스쿼드가 없는 시험 맵은 조종 중인 폰을 첫 칸에 보인다.
+			ASC = PawnASC.Get();
+			bShown = IsValid(ASC);
+			bActive = true;
+		}
+
+		Gauges[Index]->SetVisibility(bShown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		Gauges[Index]->SetLabel(Definition.DisplayName);
+		Gauges[Index]->SetHighlighted(bActive);
+
+		if ( IsValid(ASC) )
+		{
+			FYSHpGaugeBinding& Binding = HpGaugeBindings[Index];
+			Binding.ASC = ASC;
+			Binding.HpChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UYSCharacterAttributeSetBase::GetHpAttribute()).AddUObject(this, &UYSCombatHUDComponent::HandleMemberHpChanged, Index);
+			Binding.MaxHpChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UYSCharacterAttributeSetBase::GetMaxHpAttribute()).AddUObject(this, &UYSCombatHUDComponent::HandleMemberHpChanged, Index);
+		}
+
+		RefreshHpGauge(Index);
+	}
+}
+
+void UYSCombatHUDComponent::UnbindSquadHp()
+{
+	for ( const FYSHpGaugeBinding& Binding : HpGaugeBindings )
+	{
+		if ( UAbilitySystemComponent* ASC = Binding.ASC.Get() )
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UYSCharacterAttributeSetBase::GetHpAttribute()).Remove(Binding.HpChangedHandle);
+			ASC->GetGameplayAttributeValueChangeDelegate(UYSCharacterAttributeSetBase::GetMaxHpAttribute()).Remove(Binding.MaxHpChangedHandle);
+		}
+	}
+
+	HpGaugeBindings.Reset();
+}
+
+void UYSCombatHUDComponent::HandleMemberHpChanged(const FOnAttributeChangeData& Data, int32 GaugeIndex)
+{
+	RefreshHpGauge(GaugeIndex);
+}
+
+void UYSCombatHUDComponent::RefreshHpGauge(int32 GaugeIndex)
+{
+	if ( IsValid(HUDWidget) == false || HpGaugeBindings.IsValidIndex(GaugeIndex) == false )
+	{
+		return;
+	}
+
+	const TArray<UYSHpGaugeWidget*> Gauges = HUDWidget->GetSquadHpGauges();
+
+	if ( Gauges.IsValidIndex(GaugeIndex) == false )
+	{
+		return;
+	}
+
+	// 쓰러져 폰이 없어진 대원은 ASC 도 없다. 0 으로 보인다.
+	const UAbilitySystemComponent* ASC = HpGaugeBindings[GaugeIndex].ASC.Get();
+	const float Hp = IsValid(ASC) ? ASC->GetNumericAttribute(UYSCharacterAttributeSetBase::GetHpAttribute()) : 0.f;
+	const float MaxHp = IsValid(ASC) ? ASC->GetNumericAttribute(UYSCharacterAttributeSetBase::GetMaxHpAttribute()) : 0.f;
+	Gauges[GaugeIndex]->SetHp(Hp, MaxHp);
 }
 
 void UYSCombatHUDComponent::UnbindTargetASC()

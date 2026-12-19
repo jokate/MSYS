@@ -15,6 +15,8 @@ class UYSAttackDirectionIndicatorWidget;
 class UYSSkillSlotWidget;
 class UYSSkillSlotGroupWidget;
 class UTextBlock;
+class UPanelWidget;
+class UYSHpGaugeWidget;
 
 /** 전투 HUD 루트. 요소 위젯을 묶기만 한다. 무엇을 언제 보일지는 UYSCombatHUDComponent 가 이벤트를 받아 각 요소에 내린다. */
 UCLASS(Abstract)
@@ -34,6 +36,9 @@ public :
 	TArray<UYSSkillSlotWidget*> GetSkillSlots() const;
 
 	TArray<UYSSkillSlotGroupWidget*> GetSkillSlotGroups() const;
+
+	/** 스쿼드 체력 게이지. SquadHpList 의 자식 순서가 슬롯 순서다. */
+	TArray<UYSHpGaugeWidget*> GetSquadHpGauges() const;
 
 	/** 상호작용 안내 한 줄. 안내가 비면 줄을 숨긴다. */
 	void SetInteractPrompt(const FText& Key, const FText& Prompt);
@@ -59,6 +64,10 @@ protected :
 
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UYSAttackDirectionIndicatorWidget> AttackDirectionIndicator;
+
+	// 체력 게이지 칸(UYSHpGaugeWidget)을 슬롯 순서대로 담는 판. 칸 수보다 대원이 적으면 남는 칸을 숨긴다.
+	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
+	TObjectPtr<UPanelWidget> SquadHpList;
 
 	// 키 글자와 안내 글을 담은 줄. 이 줄을 통째로 보이고 숨긴다.
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))

@@ -22,6 +22,14 @@ struct FGameplayEffectSpec;
 struct FGameplayEventData;
 struct FOnAttributeChangeData;
 
+/** 체력 게이지 한 칸이 구독 중인 대원 ASC. */
+struct FYSHpGaugeBinding
+{
+	TWeakObjectPtr<UAbilitySystemComponent> ASC;
+	FDelegateHandle HpChangedHandle;
+	FDelegateHandle MaxHpChangedHandle;
+};
+
 /** 전투 HUD. 이벤트 구독을 전부 여기 한 곳에 둔다. 컨트롤러에 두는 것은 타겟 컴포넌트와 같은 이유로, 폰이 바뀌어도 HUD 가 이어져야 해서다. 폰 교대 · 타겟 변경 때 구독할 ASC 를 갈아끼우고 받은 값을 위젯에 내리기만 하며 폴링하지 않는다 (우클릭 기술 칸만 예외). */
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MNYS_API UYSCombatHUDComponent : public UActorComponent
@@ -73,6 +81,12 @@ private :
 	void RefreshBoundSkills();
 	void RefreshBoundSkill(UYSSkillSlotWidget& SkillSlot, UYSAbilitySystemComponent& ASC, UYSInputStates& InputState) const;
 
+	// 스쿼드 체력: 폰 교대 때 대원마다 다시 구독한다. 칸 순서가 슬롯 순서다.
+	void BindSquadHp();
+	void UnbindSquadHp();
+	void HandleMemberHpChanged(const FOnAttributeChangeData& Data, int32 GaugeIndex);
+	void RefreshHpGauge(int32 GaugeIndex);
+
 	// 타겟 쪽: 그로기 게이지
 	void BindTargetASC(AActor* Target);
 	void UnbindTargetASC();
@@ -115,6 +129,8 @@ private :
 
 	FDelegateHandle TelegraphBeganHandle;
 	FDelegateHandle TelegraphEndedHandle;
+
+	TArray<FYSHpGaugeBinding> HpGaugeBindings;
 
 	// Broken 이벤트로 들어가고, 그로기 게이지가 0 위로 돌아오면 나온다.
 	bool bTargetBroken = false;
