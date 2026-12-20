@@ -95,6 +95,9 @@ public :
 	UFUNCTION(BlueprintCallable, Category = "YS | Stage")
 	void RecordZoneActorDefeated(AActor* Actor);
 
+	/** Location 을 자리 상자 안에 담은 구역 자리. 없으면 nullptr. */
+	const AYSZoneSlot* FindZoneSlotAt(const FVector& Location) const;
+
 private :
 	/** 런 편성을 캐릭터 표 행으로 풀어 플레이어 시작 지점에 스쿼드를 채운다. */
 	void SpawnRunSquad();

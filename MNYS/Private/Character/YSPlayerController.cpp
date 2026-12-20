@@ -12,9 +12,11 @@
 #include "Character/Components/YSTargetingComponent.h"
 #include "Engine/DataTable.h"
 #include "Interaction/YSInteractableComponent.h"
+#include "Interaction/YSInteractionCondition.h"
 #include "Subsystem/YSMetaSubsystem.h"
 #include "UI/YSCombatHUDComponent.h"
 #include "UI/YSCombatHUDWidget.h"
+#include "UI/YSPopupWidget.h"
 
 class UEnhancedInputLocalPlayerSubsystem;
 
@@ -40,6 +42,14 @@ void AYSPlayerController::SetupInputComponent()
 	if ( EnhancedInput != nullptr && InteractAction != nullptr )
 	{
 		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &ThisClass::Interact);
+	}
+
+	for ( const TPair<TObjectPtr<UInputAction>, TSubclassOf<UYSPopupWidget>>& Pair : PopupActions )
+	{
+		if ( EnhancedInput != nullptr && Pair.Key != nullptr )
+		{
+			EnhancedInput->BindAction(Pair.Key.Get(), ETriggerEvent::Started, this, &ThisClass::OpenPopup, Pair.Value);
+		}
 	}
 }
 
@@ -172,4 +182,21 @@ void AYSPlayerController::AddYawInput(float Val)
 	
 	
 	Super::AddYawInput(Val);
+}
+
+void AYSPlayerController::OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass)
+{
+	if ( CombatHUDComponent == nullptr || PopupClass == nullptr )
+	{
+		return;
+	}
+
+	// 조건은 클래스 기본값에서 읽는다. 막히면 팝업을 만들지 않는다.
+	if ( const FYSInteractionCondition* Unmet = PopupClass.GetDefaultObject()->FindUnmetOpenCondition(*this) )
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Popup] %s : 조건 %s 이 거짓이라 열지 않았다."), *GetNameSafe(PopupClass), *Unmet->BlockedPrompt.ToString());
+		return;
+	}
+
+	CombatHUDComponent->PushPopup(PopupClass);
 }

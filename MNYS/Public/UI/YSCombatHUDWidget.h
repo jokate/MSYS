@@ -17,6 +17,7 @@ class UYSSkillSlotGroupWidget;
 class UTextBlock;
 class UPanelWidget;
 class UYSHpGaugeWidget;
+class UCommonActivatableWidgetStack;
 
 /** 전투 HUD 루트. 요소 위젯을 묶기만 한다. 무엇을 언제 보일지는 UYSCombatHUDComponent 가 이벤트를 받아 각 요소에 내린다. */
 UCLASS(Abstract)
@@ -39,6 +40,9 @@ public :
 
 	/** 스쿼드 체력 게이지. SquadHpList 의 자식 순서가 슬롯 순서다. */
 	TArray<UYSHpGaugeWidget*> GetSquadHpGauges() const;
+
+	/** 파츠 화면 같은 팝업을 쌓는 층. 맨 위 하나만 보인다. 없으면 nullptr. */
+	UCommonActivatableWidgetStack* GetPopupStack() const { return PopupStack; }
 
 	/** 상호작용 안내 한 줄. 안내가 비면 줄을 숨긴다. */
 	void SetInteractPrompt(const FText& Key, const FText& Prompt);
@@ -85,6 +89,10 @@ protected :
 
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> SpecialSkillNameText;
+
+	// HUD 요소 위에 둔다. 맨 위 화면만 입력을 받는다.
+	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
+	TObjectPtr<UCommonActivatableWidgetStack> PopupStack;
 
 	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "우클릭 기술 흐릴 때 불투명도", ClampMin = "0", ClampMax = "1"))
 	float SpecialSkillDimOpacity = 0.35f;

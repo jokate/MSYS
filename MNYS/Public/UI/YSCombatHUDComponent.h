@@ -10,12 +10,14 @@
 #include "YSCombatHUDComponent.generated.h"
 
 class UAbilitySystemComponent;
+class UCommonActivatableWidget;
 class UGameplayAbility;
 class UYSAbilityPlaybackBase;
 class UYSAbilitySystemComponent;
 class UYSCombatHUDWidget;
 class UYSInputStateMachineComponent;
 class UYSInputStates;
+class UYSPopupWidget;
 class UYSSkillSlotWidget;
 struct FActiveGameplayEffect;
 struct FGameplayEffectSpec;
@@ -41,6 +43,9 @@ public :
 
 	UFUNCTION(BlueprintPure, Category = "YS | HUD")
 	UYSCombatHUDWidget* GetHUDWidget() const { return HUDWidget; }
+
+	/** 팝업 스택에 팝업을 연다. 맨 위가 이미 같은 팝업이면 그것을 돌려준다. 스택이 없으면 nullptr. */
+	UYSPopupWidget* PushPopup(TSubclassOf<UYSPopupWidget> PopupClass);
 
 protected :
 	virtual void BeginPlay() override;
@@ -99,6 +104,9 @@ private :
 	void RefreshSpecialPreview();
 	const UYSAbilityPlaybackBase* FindSpecialPreview() const;
 
+	// 팝업: 맨 위 팝업의 값으로 멈추고, 스택이 비면 게임 입력으로 돌린다.
+	void HandleDisplayedPopupChanged(UCommonActivatableWidget* Shown);
+
 private :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "전투 HUD 위젯"))
 	TSubclassOf<UYSCombatHUDWidget> HUDWidgetClass;
@@ -131,6 +139,8 @@ private :
 	FDelegateHandle TelegraphEndedHandle;
 
 	TArray<FYSHpGaugeBinding> HpGaugeBindings;
+
+	FDelegateHandle DisplayedPopupHandle;
 
 	// Broken 이벤트로 들어가고, 그로기 게이지가 0 위로 돌아오면 나온다.
 	bool bTargetBroken = false;

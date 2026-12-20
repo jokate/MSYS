@@ -1,0 +1,293 @@
+﻿#include "UI/YSPartScreenWidget.h"
+
+#include "Character/Components/YSMemberStatComponent.h"
+#include "Components/PanelWidget.h"
+#include "Input/CommonUIInputTypes.h"
+#include "Parts/YSPartSubsystem.h"
+#include "UI/YSPartMemberWidget.h"
+#include "UI/YSPartSlotWidget.h"
+
+UYSPartSubsystem* UYSPartScreenWidget::GetParts() const
+{
+	const UGameInstance* GameInstance = GetGameInstance();
+	return GameInstance ? GameInstance->GetSubsystem<UYSPartSubsystem>() : nullptr;
+}
+
+void UYSPartScreenWidget::NativeOnInitialized()
+{
+	// Super 가 팝업 공통의 닫기 키를 건다.
+	Super::NativeOnInitialized();
+
+	const auto Bind = [this](const UInputAction* Action, const FSimpleDelegate& Delegate)
+	{
+		if ( Action != nullptr )
+		{
+			RegisterUIActionBinding(FBindUIActionArgs(Action, true, Delegate));
+		}
+	};
+
+	Bind(QuickMoveAction, FSimpleDelegate::CreateUObject(this, &ThisClass::HandleQuickMoveAction));
+	Bind(DiscardAction, FSimpleDelegate::CreateUObject(this, &ThisClass::HandleDiscardAction));
+	Bind(PrevMemberAction, FSimpleDelegate::CreateUObject(this, &ThisClass::ShiftMember, -1));
+	Bind(NextMemberAction, FSimpleDelegate::CreateUObject(this, &ThisClass::ShiftMember, 1));
+}
+
+void UYSPartScreenWidget::NativeOnActivated()
+{
+	// Super 가 포커스 대상을 묻는다. 그 전에 칸이 있어야 패드가 바로 움직인다.
+	Rebuild();
+
+	if ( UYSPartSubsystem* Parts = GetParts() )
+	{
+		PartsChangedHandle = Parts->OnPartsChanged.AddUObject(this, &ThisClass::RefreshSlots);
+	}
+
+	// Super 가 엔진 칸의 화면 전용 매핑을 건다.
+	Super::NativeOnActivated();
+}
+
+void UYSPartScreenWidget::NativeOnDeactivated()
+{
+	if ( UYSPartSubsystem* Parts = GetParts() )
+	{
+		Parts->OnPartsChanged.Remove(PartsChangedHandle);
+	}
+
+	// 팝업 스택이 이 위젯을 내린다. 여기서 RemoveFromParent 하지 않는다.
+	Super::NativeOnDeactivated();
+}
+
+UWidget* UYSPartScreenWidget::NativeGetDesiredFocusTarget() const
+{
+	// 고른 대원의 첫 장착 칸. 대원이 없으면 첫 칸.
+	for ( UYSPartSlotWidget* PartSlot : SlotWidgets )
+	{
+		if ( PartSlot->GetLocation().Member == SelectedMember && PartSlot->GetLocation().IsInventory() == false )
+		{
+			return PartSlot;
+		}
+	}
+
+	return SlotWidgets.IsEmpty() ? nullptr : SlotWidgets[0].Get();
+}
+
+void UYSPartScreenWidget::Rebuild()
+{
+	MemberPanel->ClearChildren();
+	InventoryPanel->ClearChildren();
+	SlotWidgets.Reset();
+	MemberWidgets.Reset();
+
+	Held = FYSPartLocation();
+	DragSource = FYSPartLocation();
+	FocusedSlot = FYSPartLocation();
+
+	const UYSPartSubsystem* Parts = GetParts();
+	const int32 MemberCount = Parts ? Parts->GetMemberCount() : 0;
+
+	// 런이 끝나면 대원 칸이 0 이 된다. 본부에서 열면 안내만 보인다.
+	if ( IsValid(EmptyNotice) )
+	{
+		EmptyNotice->SetVisibility(MemberCount == 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+
+	if ( MemberCount == 0 || SlotClass == nullptr || MemberClass == nullptr )
+	{
+		return;
+	}
+
+	for ( int32 Member = 0; Member < MemberCount; ++Member )
+	{
+		UYSPartMemberWidget* Column = CreateWidget<UYSPartMemberWidget>(this, MemberClass);
+		MemberPanel->AddChild(Column);
+		Column->Setup(this, Member, SlotClass, SlotWidgets);
+		MemberWidgets.Add(Column);
+	}
+
+	for ( int32 Index = 0; Index < Parts->GetInventory().Num(); ++Index )
+	{
+		UYSPartSlotWidget* PartSlot = CreateWidget<UYSPartSlotWidget>(this, SlotClass);
+		InventoryPanel->AddChild(PartSlot);
+		PartSlot->Setup(this, FYSPartLocation(INDEX_NONE, Index));
+		SlotWidgets.Add(PartSlot);
+	}
+
+	SelectMember(FindControlledMember());
+}
+
+void UYSPartScreenWidget::RefreshSlots()
+{
+	for ( UYSPartSlotWidget* PartSlot : SlotWidgets )
+	{
+		PartSlot->Refresh();
+	}
+
+	// 끌기가 초상 위에서 끝나면 떠남 알림이 오지 않을 수 있다. 다시 그릴 때 함께 끈다.
+	for ( UYSPartMemberWidget* Column : MemberWidgets )
+	{
+		Column->SetPortraitHint(false);
+	}
+}
+
+bool UYSPartScreenWidget::RequestMove(const FYSPartLocation& From, const FYSPartLocation& To)
+{
+	UYSPartSubsystem* Parts = GetParts();
+	Held = FYSPartLocation();
+	DragSource = FYSPartLocation();
+
+	const bool bMoved = Parts && Parts->MovePart(From, To);
+
+	// 옮기면 서브시스템의 OnPartsChanged 가 칸을 다시 그린다. 못 옮기면 알림이 없으니 표시만 지운다.
+	if ( bMoved == false )
+	{
+		RefreshSlots();
+	}
+
+	return bMoved;
+}
+
+void UYSPartScreenWidget::QuickMove(const FYSPartLocation& From)
+{
+	const UYSPartSubsystem* Parts = GetParts();
+	const FYSPartLocation To = Parts ? Parts->FindQuickTarget(From, SelectedMember) : FYSPartLocation();
+
+	if ( To.IsSet() )
+	{
+		RequestMove(From, To);
+	}
+}
+
+bool UYSPartScreenWidget::QuickMoveToMember(const FYSPartLocation& From, int32 Member)
+{
+	const UYSPartSubsystem* Parts = GetParts();
+	const FYSPartLocation To = Parts && From.Member != Member ? Parts->FindMemberSlot(From, Member) : FYSPartLocation();
+
+	if ( To.IsSet() == false )
+	{
+		HandleDragEnded(nullptr);
+		return false;
+	}
+
+	SelectMember(Member);
+	return RequestMove(From, To);
+}
+
+void UYSPartScreenWidget::ConfirmSlot(const FYSPartLocation& At)
+{
+	const UYSPartSubsystem* Parts = GetParts();
+	const FYSPartItem* Item = Parts ? Parts->GetItem(At) : nullptr;
+
+	// 패드는 끌 수 없다. 한 번 눌러 집고, 다른 칸에서 한 번 더 눌러 놓는다. 같은 칸을 다시 누르면 내려놓는다.
+	if ( Held.IsSet() == false || Held == At )
+	{
+		Held = Held.IsSet() == false && Item && Item->IsEmpty() == false ? At : FYSPartLocation();
+		RefreshSlots();
+		return;
+	}
+
+	RequestMove(Held, At);
+}
+
+void UYSPartScreenWidget::BeginDrag(const FYSPartLocation& From)
+{
+	Held = FYSPartLocation();
+	DragSource = From;
+	RefreshSlots();
+}
+
+void UYSPartScreenWidget::HandleDragEnded(UDragDropOperation* Operation)
+{
+	if ( DragSource.IsSet() )
+	{
+		DragSource = FYSPartLocation();
+		RefreshSlots();
+	}
+}
+
+bool UYSPartScreenWidget::CanDropOn(const FYSPartLocation& At) const
+{
+	const UYSPartSubsystem* Parts = GetParts();
+	return Parts && Parts->CanMove(GetMoveSource(), At);
+}
+
+bool UYSPartScreenWidget::CanDropOnMember(int32 Member) const
+{
+	const UYSPartSubsystem* Parts = GetParts();
+	const FYSPartLocation& From = GetMoveSource();
+
+	// 제 초상에 놓으면 자리를 바꿀 뿐이라 받지 않는다.
+	if ( Parts == nullptr || From.IsSet() == false || From.Member == Member )
+	{
+		return false;
+	}
+
+	return Parts->FindMemberSlot(From, Member).IsSet();
+}
+
+void UYSPartScreenWidget::SetFocusedSlot(const FYSPartLocation& At)
+{
+	FocusedSlot = At;
+
+	// 대원 칸에 닿으면 빠른 장착이 그 대원에게 간다.
+	if ( At.IsInventory() == false )
+	{
+		SelectMember(At.Member);
+	}
+}
+
+void UYSPartScreenWidget::ClearFocusedSlot(const FYSPartLocation& At)
+{
+	// 패드 포커스가 다른 칸으로 옮겨 간 뒤라면 그대로 둔다.
+	if ( FocusedSlot == At )
+	{
+		FocusedSlot = FYSPartLocation();
+	}
+}
+
+void UYSPartScreenWidget::SelectMember(int32 Member)
+{
+	const int32 Count = MemberWidgets.Num();
+	SelectedMember = Count > 0 ? FMath::Clamp(Member, 0, Count - 1) : INDEX_NONE;
+
+	for ( UYSPartMemberWidget* Column : MemberWidgets )
+	{
+		Column->SetSelected(Column->GetMember() == SelectedMember);
+	}
+}
+
+void UYSPartScreenWidget::ShiftMember(int32 Step)
+{
+	const int32 Count = MemberWidgets.Num();
+
+	if ( Count > 1 )
+	{
+		SelectMember((SelectedMember + Step + Count) % Count);
+	}
+}
+
+int32 UYSPartScreenWidget::FindControlledMember() const
+{
+	// 폰의 대원 스탯 컴포넌트가 런 편성 번호를 안다. 파츠 칸 번호와 같다.
+	const APawn* Pawn = GetOwningPlayerPawn();
+	const UYSMemberStatComponent* Stats = Pawn ? Pawn->FindComponentByClass<UYSMemberStatComponent>() : nullptr;
+	return Stats && Stats->GetMemberIndex() != INDEX_NONE ? Stats->GetMemberIndex() : 0;
+}
+
+void UYSPartScreenWidget::HandleQuickMoveAction()
+{
+	if ( FocusedSlot.IsSet() )
+	{
+		QuickMove(FocusedSlot);
+	}
+}
+
+void UYSPartScreenWidget::HandleDiscardAction()
+{
+	UYSPartSubsystem* Parts = GetParts();
+
+	if ( Parts && FocusedSlot.IsSet() )
+	{
+		Held = FYSPartLocation();
+		Parts->DiscardPart(FocusedSlot);
+	}
+}

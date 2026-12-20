@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "StructUtils/InstancedStruct.h"
 #include "YSInteractionCondition.generated.h"
 
 class AActor;
@@ -42,3 +43,16 @@ struct MNYS_API FYSInteractionCondition_OutpostNotCompleted : public FYSInteract
 public :
 	virtual bool IsMet(const AYSPlayerController& Controller, const AActor* Target) const override;
 };
+
+/** 조종 중인 폰이 적이 남은 구역의 자리 상자 안에 있지 않다. 구역 밖 · 정화한 구역 · 본부는 참이다. 대상은 보지 않는다. */
+USTRUCT(meta = (DisplayName = "비전투"))
+struct MNYS_API FYSInteractionCondition_OutOfCombat : public FYSInteractionCondition
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool IsMet(const AYSPlayerController& Controller, const AActor* Target) const override;
+};
+
+/** Conditions 중 거짓인 첫 조건. 모두 참이면 nullptr. 상호작용 대상과 팝업이 같이 쓴다. */
+MNYS_API const FYSInteractionCondition* FindUnmetInteractionCondition(TConstArrayView<FInstancedStruct> Conditions, const AYSPlayerController& Controller, const AActor* Target);

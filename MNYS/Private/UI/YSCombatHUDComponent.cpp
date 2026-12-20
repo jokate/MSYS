@@ -23,6 +23,8 @@
 #include "Input/YSInputConfig.h"
 #include "Input/StateMachine/YSInputStateMachineComponent.h"
 #include "Input/StateMachine/YSInputStates.h"
+#include "Input/CommonUIActionRouterBase.h"
+#include "Kismet/GameplayStatics.h"
 #include "GenericTeamAgentInterface.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSSquadSubsystem.h"
@@ -32,10 +34,12 @@
 #include "UI/YSHpGaugeWidget.h"
 #include "UI/YSHUDWindowRowWidget.h"
 #include "UI/YSNearbyRadarWidget.h"
+#include "UI/YSPopupWidget.h"
 #include "UI/YSSkillSlotGroupWidget.h"
 #include "UI/YSSkillSlotWidget.h"
 #include "UI/YSSwitchAttackToastWidget.h"
 #include "UI/YSTargetMarkerWidget.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 
 namespace
 {
@@ -96,6 +100,11 @@ void UYSCombatHUDComponent::BeginPlay()
 
 	HUDWidget->AddToViewport();
 
+	if ( UCommonActivatableWidgetStack* Stack = HUDWidget->GetPopupStack() )
+	{
+		DisplayedPopupHandle = Stack->OnDisplayedWidgetChanged().AddUObject(this, &UYSCombatHUDComponent::HandleDisplayedPopupChanged);
+	}
+
 	PC->OnPossessedPawnChanged.AddDynamic(this, &UYSCombatHUDComponent::HandlePossessedPawnChanged);
 	BindPawnASC(PC->GetPawn());
 	BindSquadHp();
@@ -124,6 +133,11 @@ void UYSCombatHUDComponent::BeginPlay()
 
 void UYSCombatHUDComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if ( UCommonActivatableWidgetStack* Stack = IsValid(HUDWidget) ? HUDWidget->GetPopupStack() : nullptr )
+	{
+		Stack->OnDisplayedWidgetChanged().Remove(DisplayedPopupHandle);
+	}
+
 	UnbindPawnASC();
 	UnbindTargetASC();
 	UnbindSquadHp();
@@ -716,4 +730,39 @@ const UYSAbilityPlaybackBase* UYSCombatHUDComponent::FindSpecialPreview() const
 	InputStateMachine->CurrentInputState->ResolveIntents(YSInputTags::InputSpecial, Intents);
 
 	return ASC->GetActionJudge()->Preview(Intents);
+}
+
+UYSPopupWidget* UYSCombatHUDComponent::PushPopup(TSubclassOf<UYSPopupWidget> PopupClass)
+{
+	UCommonActivatableWidgetStack* Stack = IsValid(HUDWidget) ? HUDWidget->GetPopupStack() : nullptr;
+
+	if ( Stack == nullptr || PopupClass == nullptr )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CombatHUD] 팝업 스택이 없거나 팝업 클래스가 비어 %s 을 열지 않았다."), *GetNameSafe(PopupClass));
+		return nullptr;
+	}
+
+	// 같은 키를 두 번 눌러도 같은 팝업이 둘 쌓이지 않는다.
+	if ( UYSPopupWidget* Shown = Cast<UYSPopupWidget>(Stack->GetActiveWidget()); Shown && Shown->GetClass() == PopupClass )
+	{
+		return Shown;
+	}
+
+	return Stack->AddWidget<UYSPopupWidget>(PopupClass);
+}
+
+void UYSCombatHUDComponent::HandleDisplayedPopupChanged(UCommonActivatableWidget* Shown)
+{
+	// 팝업마다 멈추고 풀면, 둘이 겹쳤다 위 팝업이 닫힐 때 아래 팝업이 열린 채 풀린다. 맨 위 팝업 한 곳에서 정한다.
+	const UYSPopupWidget* Popup = Cast<UYSPopupWidget>(Shown);
+	UGameplayStatics::SetGamePaused(this, Popup != nullptr && Popup->PausesGame());
+
+	// 스택이 비면 CommonUI 는 입력 설정을 되돌리지 않는다. 게임 입력으로 돌린다.
+	if ( Shown == nullptr && IsValid(HUDWidget) )
+	{
+		if ( UCommonUIActionRouterBase* Router = UCommonUIActionRouterBase::Get(*HUDWidget) )
+		{
+			Router->SetActiveUIInputConfig(FUIInputConfig(ECommonInputMode::Game, EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown));
+		}
+	}
 }

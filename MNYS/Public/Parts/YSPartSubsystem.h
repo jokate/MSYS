@@ -32,6 +32,12 @@ public :
 	UFUNCTION(BlueprintCallable, Category = "YS | Part")
 	bool MovePart(const FYSPartLocation& From, const FYSPartLocation& To);
 
+	/** From 의 파츠를 To 와 맞바꿀 수 있나. MovePart 와 화면의 놓을 칸 표시가 같은 규칙을 쓴다. */
+	bool CanMove(const FYSPartLocation& From, const FYSPartLocation& To) const;
+
+	/** From 의 파츠가 Member 에게 갈 칸. 낀 파츠도 본다. 빈 칸 먼저, 없으면 첫 맞는 칸. 없으면 IsSet 이 false. */
+	FYSPartLocation FindMemberSlot(const FYSPartLocation& From, int32 Member) const;
+
 	/** 빠른 장착이 갈 자리. 인벤토리 파츠면 Member 의 맞는 칸(빈 칸 먼저), 낀 파츠면 첫 빈 인벤토리 칸. 없으면 IsSet 이 false. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Part")
 	FYSPartLocation FindQuickTarget(const FYSPartLocation& From, int32 Member) const;

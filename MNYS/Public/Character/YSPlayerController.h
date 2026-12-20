@@ -13,6 +13,7 @@ class UYSCombatHUDComponent;
 class UYSInteractableComponent;
 class UInputMappingContext;
 class UInputAction;
+class UYSPopupWidget;
 UCLASS()
 class MNYS_API AYSPlayerController : public APlayerController
 {
@@ -32,6 +33,8 @@ protected :
 
 	void Interact();
 
+	void OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass);
+
 	/** G 를 누르면 실행될 대상. 안내 표시도 이것을 쓴다 — 둘이 다른 대상을 가리키면 안 된다. */
 	const UYSInteractableComponent* FindInteractTarget() const;
 
@@ -46,6 +49,10 @@ public :
 	
 	UPROPERTY(EditDefaultsOnly, Category="Input|Input Mappings", meta = (DisplayName = "상호작용 입력"))
 	TObjectPtr<UInputAction> InteractAction;
+
+	// 누르면 여는 팝업. 팝업을 더하는 데 코드는 필요 없다. 닫기는 팝업 공통이 맡는다 — 열린 동안 게임 입력이 막힌다.
+	UPROPERTY(EditDefaultsOnly, Category="Input|Input Mappings", meta = (DisplayName = "팝업 열기 입력"))
+	TMap<TObjectPtr<UInputAction>, TSubclassOf<UYSPopupWidget>> PopupActions;
 
 	UPROPERTY(EditDefaultsOnly, Category="YS | Lock On")
 	TObjectPtr<UYSCameraManageComponent> LockOnComponent;

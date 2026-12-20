@@ -129,21 +129,12 @@ void UYSPartSubsystem::NotifyEdited()
 
 bool UYSPartSubsystem::MovePart(const FYSPartLocation& From, const FYSPartLocation& To)
 {
-	FYSPartItem* Source = GetMutableItem(From);
-	FYSPartItem* Target = GetMutableItem(To);
-
-	if ( Source == nullptr || Target == nullptr || Source == Target || Source->IsEmpty() )
+	if ( CanMove(From, To) == false )
 	{
 		return false;
 	}
 
-	// 맞바꾸므로 두 방향이 다 맞아야 한다. 투구를 무기 칸에 놓으면 무기가 투구 칸으로 가지 못한다.
-	if ( CanPlace(*Source, To) == false || CanPlace(*Target, From) == false )
-	{
-		return false;
-	}
-
-	Swap(*Source, *Target);
+	Swap(*GetMutableItem(From), *GetMutableItem(To));
 
 	// 스탯을 먼저 다시 건다. 그 뒤 저장 알림이 바뀐 최대 체력으로 비율을 적는다.
 	if ( From.IsInventory() == false )
@@ -158,6 +149,20 @@ bool UYSPartSubsystem::MovePart(const FYSPartLocation& From, const FYSPartLocati
 
 	NotifyEdited();
 	return true;
+}
+
+bool UYSPartSubsystem::CanMove(const FYSPartLocation& From, const FYSPartLocation& To) const
+{
+	const FYSPartItem* Source = GetItem(From);
+	const FYSPartItem* Target = GetItem(To);
+
+	if ( Source == nullptr || Target == nullptr || Source == Target || Source->IsEmpty() )
+	{
+		return false;
+	}
+
+	// 맞바꾸므로 두 방향이 다 맞아야 한다. 투구를 무기 칸에 놓으면 무기가 투구 칸으로 가지 못한다.
+	return CanPlace(*Source, To) && CanPlace(*Target, From);
 }
 
 FYSPartLocation UYSPartSubsystem::FindQuickTarget(const FYSPartLocation& From, int32 Member) const
@@ -175,6 +180,18 @@ FYSPartLocation UYSPartSubsystem::FindQuickTarget(const FYSPartLocation& From, i
 		return Empty == INDEX_NONE ? FYSPartLocation() : FYSPartLocation(INDEX_NONE, Empty);
 	}
 
+	return FindMemberSlot(From, Member);
+}
+
+FYSPartLocation UYSPartSubsystem::FindMemberSlot(const FYSPartLocation& From, int32 Member) const
+{
+	const FYSPartItem* Item = GetItem(From);
+
+	if ( Item == nullptr || Item->IsEmpty() )
+	{
+		return FYSPartLocation();
+	}
+
 	if ( Loadouts.IsValidIndex(Member) == false )
 	{
 		return FYSPartLocation();
@@ -187,7 +204,8 @@ FYSPartLocation UYSPartSubsystem::FindQuickTarget(const FYSPartLocation& From, i
 	{
 		const FYSPartLocation At(Member, Slot);
 
-		if ( CanPlace(*Item, At) == false )
+		// 맞바꾸므로 그 칸의 파츠가 From 으로 돌아갈 수 있어야 한다.
+		if ( CanMove(From, At) == false )
 		{
 			continue;
 		}

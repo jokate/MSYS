@@ -61,17 +61,7 @@ FText UYSInteractableComponent::GetPrompt(const AYSPlayerController& Controller)
 
 const FYSInteractionCondition* UYSInteractableComponent::FindUnmetCondition(const AYSPlayerController& Controller) const
 {
-	for ( const FInstancedStruct& Condition : Conditions )
-	{
-		const FYSInteractionCondition* ConditionPtr = Condition.GetPtr<FYSInteractionCondition>();
-
-		if ( ConditionPtr != nullptr && ConditionPtr->IsMet(Controller, GetOwner()) == false )
-		{
-			return ConditionPtr;
-		}
-	}
-
-	return nullptr;
+	return FindUnmetInteractionCondition(Conditions, Controller, GetOwner());
 }
 
 void UYSInteractableComponent::PlayExecutedFeedback() const
