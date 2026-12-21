@@ -51,6 +51,7 @@ void FYSStateTreeEvaluatorAbilityActivation::Tick(FStateTreeExecutionContext& Co
 
 	const FYSAIAbilitySelection Selection = UYSGameplayAbility_AIBase::SelectAbility(YSASC);
 	InstanceData.RequestPermits = Selection.RequestPermits;
+	InstanceData.EarlyPermits = Selection.EarlyPermits;
 	InstanceData.bIsAbilityActive = Selection.Scores.ContainsByPredicate([](const FYSAIAbilityScore& Score) { return Score.bIsActive; });
 
 	const FYSAIAbilityScore* Best = Selection.GetBest();

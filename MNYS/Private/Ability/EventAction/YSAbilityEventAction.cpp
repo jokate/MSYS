@@ -6,6 +6,7 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemInterface.h"
+#include "EnvironmentQuery/EnvQueryManager.h"
 #include "Abilities/Tasks/AbilityTask_ApplyRootMotionMoveToForce.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
@@ -229,6 +230,70 @@ bool UYSAbilityEventAction_GameplayEffect::Execute_GameplayEffectFromInstigator(
 		OwningAbility->AddRuntimeEffectSpecHandle(Handle);	
 	}
 	
+	return true;
+}
+
+bool UYSAbilityEventAction_GameplayEffectToQuery::Execute_Implementation(UYSGameplayAbility* OwningAbility,
+	const FGameplayEventData& EventData)
+{
+	if ( IsValid(OwningAbility) == false || IsValid(TargetQuery) == false || GameplayEffect == nullptr )
+	{
+		return false;
+	}
+
+	AActor* Avatar = OwningAbility->GetAvatarActorFromActorInfo();
+	UAbilitySystemComponent* OwnerASC = OwningAbility->GetAbilitySystemComponentFromActorInfo();
+
+	if ( IsValid(Avatar) == false || IsValid(OwnerASC) == false )
+	{
+		return false;
+	}
+
+	// 같은 액션 애셋을 여러 몬스터가 나눠 쓰니 결과 처리에 필요한 것은 값으로 잡는다.
+	FEnvQueryRequest Request(TargetQuery, Avatar);
+	Request.Execute(EEnvQueryRunMode::AllMatching, FQueryFinishedSignature::CreateWeakLambda(OwnerASC,
+		[WeakASC = TWeakObjectPtr<UAbilitySystemComponent>(OwnerASC), WeakAvatar = TWeakObjectPtr<AActor>(Avatar),
+		 Effect = GameplayEffect, Max = MaxTargets, bSelf = bIncludeSelf, EffectLevel = Level](TSharedPtr<FEnvQueryResult> Result)
+		{
+			UAbilitySystemComponent* SourceASC = WeakASC.Get();
+
+			if ( IsValid(SourceASC) == false || Result.IsValid() == false || Result->IsSuccessful() == false )
+			{
+				return;
+			}
+
+			TArray<AActor*> Targets;
+			Result->GetAllAsActors(Targets);
+
+			FGameplayEffectContextHandle Context = SourceASC->MakeEffectContext();
+			Context.AddInstigator(WeakAvatar.Get(), WeakAvatar.Get());
+			const FGameplayEffectSpecHandle Spec = SourceASC->MakeOutgoingSpec(Effect, EffectLevel, Context);
+			int32 Applied = 0;
+
+			for ( AActor* Target : Targets )
+			{
+				if ( Max > 0 && Applied >= Max )
+				{
+					break;
+				}
+
+				if ( bSelf == false && Target == WeakAvatar.Get() )
+				{
+					continue;
+				}
+
+				UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
+
+				if ( IsValid(TargetASC) == false || Spec.IsValid() == false )
+				{
+					continue;
+				}
+
+				SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC);
+				++Applied;
+			}
+		}));
+
 	return true;
 }
 

@@ -6,6 +6,8 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/RootMotionSource.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
 
 bool FYSDamageEffectBase::CanApply(const FYSDamageEffectContext& Context) const
@@ -68,6 +70,48 @@ void FYSDamageEffect_Knockback::Apply(const FYSDamageEffectContext& Context) con
 
 	const float AppliedLift = UYSBlueprintFunctionLibrary::CanBeLaunched(TargetCharacter) ? Lift : 0.f;
 	TargetCharacter->LaunchCharacter(Direction.GetSafeNormal() * Strength + FVector::UpVector * AppliedLift, true, true);
+}
+
+void FYSDamageEffect_Pull::Apply(const FYSDamageEffectContext& Context) const
+{
+	ACharacter* TargetCharacter = Cast<ACharacter>(Context.Target);
+	const AActor* Puller = Context.Instigator.Get();
+
+	if ( IsValid(TargetCharacter) == false || IsValid(Puller) == false )
+	{
+		return;
+	}
+
+	UCharacterMovementComponent* Movement = TargetCharacter->GetCharacterMovement();
+
+	if ( IsValid(Movement) == false )
+	{
+		return;
+	}
+
+	const FVector TargetLocation = TargetCharacter->GetActorLocation();
+	FVector ToTarget = TargetLocation - Puller->GetActorLocation();
+	ToTarget.Z = 0.f;
+
+	if ( ToTarget.Size() <= StopDistance )
+	{
+		return;
+	}
+
+	const FVector Destination = Puller->GetActorLocation() + ToTarget.GetSafeNormal() * StopDistance;
+
+	TSharedPtr<FRootMotionSource_MoveToForce> MoveTo = MakeShared<FRootMotionSource_MoveToForce>();
+	MoveTo->InstanceName = TEXT("YSDamageEffect_Pull");
+	MoveTo->AccumulateMode = ERootMotionAccumulateMode::Override;
+	MoveTo->Priority = 500;
+	MoveTo->Duration = Duration;
+	MoveTo->StartLocation = TargetLocation;
+	MoveTo->TargetLocation = FVector(Destination.X, Destination.Y, TargetLocation.Z);
+	MoveTo->bRestrictSpeedToExpected = true;
+	MoveTo->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
+	MoveTo->FinishVelocityParams.SetVelocity = FVector::ZeroVector;
+
+	Movement->ApplyRootMotionSource(MoveTo);
 }
 
 void FYSDamageEffect_ApplyGameplayEffect::Apply(const FYSDamageEffectContext& Context) const

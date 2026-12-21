@@ -38,6 +38,9 @@ struct FYSAIAbilitySelection
 	// 허락마다 그 허락만 있다고 칠 때 최고점 어빌리티가 그 허락을 요구하면 담긴다.
 	TArray<EYSConductorPermit> RequestPermits;
 
+	// RequestPermits 가운데 고른 어빌리티가 「도착 전 신청」을 켠 허락.
+	TArray<EYSConductorPermit> EarlyPermits;
+
 	const FYSAIAbilityScore* GetBest() const { return Scores.IsValidIndex(BestIndex) ? &Scores[BestIndex] : nullptr; }
 };
 

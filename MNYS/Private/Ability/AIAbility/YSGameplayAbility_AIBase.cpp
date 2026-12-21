@@ -87,6 +87,11 @@ namespace
 			}
 
 			Selection.RequestPermits.Add(Permit);
+
+			if ( UYSAIAbilityScoreFunction_ConductorPermit::AllowsEarlyRequest(Best->Ability, Permit) )
+			{
+				Selection.EarlyPermits.Add(Permit);
+			}
 		}
 	}
 }

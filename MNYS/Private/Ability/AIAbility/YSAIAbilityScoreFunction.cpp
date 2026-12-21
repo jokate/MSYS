@@ -123,20 +123,37 @@ bool UYSAIAbilityScoreFunction_Hp::GetInputValue(const FGameplayAbilityActorInfo
 	return true;
 }
 
-bool UYSAIAbilityScoreFunction_ConductorPermit::IsRequiredBy(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
+const UYSAIAbilityScoreFunction_ConductorPermit* UYSAIAbilityScoreFunction_ConductorPermit::Find(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
 {
 	const UYSGameplayAbility_AIBase* AIAbility = Cast<UYSGameplayAbility_AIBase>(Ability);
 
 	if ( IsValid(AIAbility) == false )
 	{
-		return false;
+		return nullptr;
 	}
 
-	return AIAbility->UtilityScore.ContainsByPredicate([InPermit](const UYSAIAbilityScoreFunctionBase* Function)
+	for ( const UYSAIAbilityScoreFunctionBase* Function : AIAbility->UtilityScore )
 	{
 		const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Cast<UYSAIAbilityScoreFunction_ConductorPermit>(Function);
-		return IsValid(PermitFunction) && PermitFunction->Permit == InPermit;
-	});
+
+		if ( IsValid(PermitFunction) && PermitFunction->Permit == InPermit )
+		{
+			return PermitFunction;
+		}
+	}
+
+	return nullptr;
+}
+
+bool UYSAIAbilityScoreFunction_ConductorPermit::IsRequiredBy(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
+{
+	return Find(Ability, InPermit) != nullptr;
+}
+
+bool UYSAIAbilityScoreFunction_ConductorPermit::AllowsEarlyRequest(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
+{
+	const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Find(Ability, InPermit);
+	return PermitFunction != nullptr && PermitFunction->bRequestBeforeArrival;
 }
 
 bool UYSAIAbilityScoreFunction_ConductorPermit::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,
@@ -151,6 +168,36 @@ bool UYSAIAbilityScoreFunction_ConductorPermit::GetInputValue(const FGameplayAbi
 	}
 
 	return Super::GetInputValue(ActorInfo, TargetingActorCollections, OutRawInput);
+}
+
+UYSAIAbilityScoreFunction_Angle::UYSAIAbilityScoreFunction_Angle()
+{
+	InputRange = FFloatInterval(0.f, 180.f);
+}
+
+bool UYSAIAbilityScoreFunction_Angle::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,
+	const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const
+{
+	if ( ActorInfo == nullptr || TargetingActorCollections == nullptr )
+	{
+		return false;
+	}
+
+	const AActor* OwnerActor = ActorInfo->OwnerActor.Get();
+	const AActor* TargetActor = TargetingActorCollections->GetBestTargetActor();
+
+	if ( IsValid(OwnerActor) == false || IsValid(TargetActor) == false )
+	{
+		return false;
+	}
+
+	const AActor* From = Subject == EYSScoreObjectType::Owner ? OwnerActor : TargetActor;
+	const AActor* To = Subject == EYSScoreObjectType::Owner ? TargetActor : OwnerActor;
+	const FVector Forward = From->GetActorForwardVector().GetSafeNormal2D();
+	const FVector Direction = (To->GetActorLocation() - From->GetActorLocation()).GetSafeNormal2D();
+
+	OutRawInput = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Forward, Direction), -1.f, 1.f)));
+	return true;
 }
 
 bool UYSAIAbilityScoreFunction_MaxOf::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,

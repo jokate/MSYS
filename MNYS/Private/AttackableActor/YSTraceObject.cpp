@@ -1,7 +1,8 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "AttackableActor/YSTraceObject.h"
+#include "AttackableActor/YSBlockingActor.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -159,6 +160,11 @@ void UYSTraceObject::_TraceByConfig()
 	
 	const float  CurrentTime = World->GetTimeSeconds();
 	TArray<FHitResult> ValidHits;
+	int32 BlockedCount = 0;
+
+	// 투사체 · 장판은 그 액터 자리에서, 근접은 휘두른 이의 자리에서 온다.
+	const AActor* HitSource = ( IsValid(OwnerActor) && OwnerActor != Instigator ) ? OwnerActor.Get() : Instigator.Get();
+	const FVector HitSourceLocation = IsValid(HitSource) ? HitSource->GetActorLocation() : Location;
 	
 	if (bHit)
 	{
@@ -180,6 +186,13 @@ void UYSTraceObject::_TraceByConfig()
 			{
 				if (TracedActors.Contains(HitActor)) continue;
 				TracedActors.Add(HitActor);
+			}
+
+			// 막혔으면 위 기록이 남아 이번 판정 동안 다시 맞지 않는다.
+			if (AYSBlockingActor::FindBlocker(HitActor, HitSourceLocation))
+			{
+				++BlockedCount;
+				continue;
 			}
 
 			ValidHits.Add(Hit);
@@ -229,6 +242,16 @@ void UYSTraceObject::_TraceByConfig()
 		}
 	}
 #endif
+
+	// 막은 것도 맞힌 수에 든다. 투사체는 방패에 막혀 사라진다.
+	for (int32 Index = 0; Index < BlockedCount; ++Index)
+	{
+		if (DecreaseHitProcessCount())
+		{
+			_End();
+			return;
+		}
+	}
 
 	if (ValidHits.Num() > 0)
 	{

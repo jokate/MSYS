@@ -88,6 +88,8 @@ class MNYS_API UYSAIAbilityScoreFunction_ConductorPermit : public UYSAIAbilitySc
 public :
 	static bool IsRequiredBy(const class UGameplayAbility* Ability, EYSConductorPermit InPermit);
 
+	static bool AllowsEarlyRequest(const class UGameplayAbility* Ability, EYSConductorPermit InPermit);
+
 	// 허락이 없으면 실행을 막는 거부권이라 「보는 때」 칸과 상관없이 실행 점수에만 곱한다.
 	virtual EYSScoreFactorUse GetEffectiveUse() const override { return EYSScoreFactorUse::ExecuteOnly; }
 
@@ -97,6 +99,30 @@ protected :
 public :
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "종류"))
 	EYSConductorPermit Permit = EYSConductorPermit::Beat;
+
+	// 대기 자리에 닿기 전에도 이 허락을 신청한다. 접근 중에 쓰는 공격(돌진 등)용.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "도착 전 신청"))
+	bool bRequestBeforeArrival = false;
+
+private :
+	static const UYSAIAbilityScoreFunction_ConductorPermit* Find(const class UGameplayAbility* Ability, EYSConductorPermit InPermit);
+};
+
+/** 기준 액터 정면과 상대 방향 사이 각(0~180도). 나: 내 정면에서 본 타겟. 타겟: 타겟 정면에서 본 나. */
+UCLASS(DisplayName = "각도 대조")
+class MNYS_API UYSAIAbilityScoreFunction_Angle : public UYSAIAbilityScoreFunctionBase
+{
+	GENERATED_BODY()
+
+public :
+	UYSAIAbilityScoreFunction_Angle();
+
+protected :
+	virtual bool GetInputValue(const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const override;
+
+public :
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "기준"))
+	EYSScoreObjectType Subject = EYSScoreObjectType::Owner;
 };
 
 /** 자식 항목 점수 가운데 가장 큰 값. 자식의 「보는 때」는 보지 않는다. */

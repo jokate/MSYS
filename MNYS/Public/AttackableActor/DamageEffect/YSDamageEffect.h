@@ -79,6 +79,22 @@ struct FYSDamageEffect_Knockback : public FYSDamageEffectBase
 };
 
 
+/** 맞은 대상을 가해자 앞 정지 거리까지 끌어온다. 맞아야 걸리니 저스트 회피로 피한다. */
+USTRUCT(DisplayName = "끌어당기기")
+struct FYSDamageEffect_Pull : public FYSDamageEffectBase
+{
+	GENERATED_BODY()
+
+	virtual void Apply(const FYSDamageEffectContext& Context) const override;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "가해자 앞 정지 거리", ClampMin = "0"))
+	float StopDistance = 150.f;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "끌려오는 시간 (초)", ClampMin = "0.05"))
+	float Duration = 0.35f;
+};
+
+
 USTRUCT(DisplayName = "게임 플레이 이펙트 적용")
 struct FYSDamageEffect_ApplyGameplayEffect : public FYSDamageEffectBase
 {

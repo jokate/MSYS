@@ -13,6 +13,7 @@ class AYSSaveEcho;
 struct FYSSavedTechnique;
 class UYSAbilityTriggerPayload_Velocity;
 class UGameplayEffect;
+class UEnvQuery;
 struct FYSComboTransition;
 struct FGameplayEventData;
 class UYSGameplayAbility;
@@ -109,6 +110,32 @@ public :
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "끝났을 때 제거 여부"))
 	bool bRemoveWhenFinished = false;
+};
+
+/** EQS 질의가 돌려준 액터들에게 GE 를 건다. 아군 버프 · 주변 적 디버프를 질의와 GE 로 고른다. */
+UCLASS(DisplayName = "질의 대상에게 Gameplay Effect")
+class MNYS_API UYSAbilityEventAction_GameplayEffectToQuery : public UYSAbilityEventAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool Execute_Implementation(UYSGameplayAbility* OwningAbility, const FGameplayEventData& EventData) override;
+
+public :
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "대상 질의"))
+	TObjectPtr<UEnvQuery> TargetQuery;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "걸 게임 플레이 이펙트"))
+	TSubclassOf<UGameplayEffect> GameplayEffect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "최대 대상 수 (0 = 전부)", ClampMin = "0"))
+	int32 MaxTargets = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "자기 포함"))
+	bool bIncludeSelf = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "GE 레벨"))
+	float Level = 1.f;
 };
 
 UCLASS(DisplayName = "속도 적용")
