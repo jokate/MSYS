@@ -31,6 +31,9 @@ public :
 	bool IsCompleted() const { return bCompleted; }
 
 protected :
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	UFUNCTION(BlueprintImplementableEvent, Category = "YS | Stage", meta = (DisplayName = "On Completed"))
 	void ReceiveCompleted();
 

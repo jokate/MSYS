@@ -122,6 +122,13 @@ void UYSConductorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	BeatPool = NewObject<UYSConductorBeatPool>(this);
 	Pools.Add(BeatPool);
 	Pools.Add(NewObject<UYSConductorJabPool>(this));
+
+	for ( const EYSConductorPermit CapPermit : { EYSConductorPermit::Ranged, EYSConductorPermit::Special } )
+	{
+		UYSConductorCapPool* CapPool = NewObject<UYSConductorCapPool>(this);
+		CapPool->Init(CapPermit);
+		Pools.Add(CapPool);
+	}
 }
 
 void UYSConductorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
@@ -336,6 +343,8 @@ void UYSConductorSubsystem::Step(float DeltaTime)
 
 	RefreshPlayer();
 
+	Profile = ChooseProfile();
+
 	const FYSConductorFrame Frame = MakeFrame(DeltaTime);
 
 	UpdateAttention(Members, Frame);
@@ -386,7 +395,58 @@ FYSConductorFrame UYSConductorSubsystem::MakeFrame(float DeltaTime) const
 	Frame.Now = Now();
 	Frame.DeltaTime = DeltaTime;
 	Frame.LastBeatAttackStartTime = BeatPool->GetLastAttackStartTime();
+	Frame.Profile = Profile;
 	return Frame;
+}
+
+EYSConductorProfile UYSConductorSubsystem::ChooseProfile() const
+{
+	if ( Members.Num() == 1 )
+	{
+		return EYSConductorProfile::OneOnOne;
+	}
+
+	for ( int32 Index = ProfileOverrides.Num() - 1; Index >= 0; --Index )
+	{
+		if ( ProfileOverrides[Index].Key.IsValid() )
+		{
+			return ProfileOverrides[Index].Value;
+		}
+	}
+
+	return EYSConductorProfile::Surround;
+}
+
+void UYSConductorSubsystem::SetProfileOverride(const UObject* Source, EYSConductorProfile InProfile)
+{
+	if ( IsValid(Source) == false )
+	{
+		return;
+	}
+
+	ClearProfileOverride(Source);
+	ProfileOverrides.Emplace(Source, InProfile);
+}
+
+void UYSConductorSubsystem::ClearProfileOverride(const UObject* Source)
+{
+	ProfileOverrides.RemoveAll([Source](const TPair<TWeakObjectPtr<const UObject>, EYSConductorProfile>& Override)
+	{
+		return Override.Key.IsValid() == false || Override.Key.Get() == Source;
+	});
+}
+
+bool UYSConductorSubsystem::FindPermitRing(const AActor* Actor, EYSConductorRing& OutRing) const
+{
+	for ( const UYSConductorPermitPool* Pool : Pools )
+	{
+		if ( Pool->Grants(Actor) && GetTuning().FindPermitRing(Pool->GetPermit(), OutRing) )
+		{
+			return true;
+		}
+	}
+
+	return false;
 }
 
 TSet<const APawn*> UYSConductorSubsystem::CollectHolders(const UYSConductorPermitPool* Except, bool bAttackingOnly) const

@@ -54,6 +54,12 @@ protected :
 	void Prune(const FYSConductorFrame& Frame, TArray<FYSConductorPermitHolder>& OutEnded);
 	bool IsCoolingDown(const APawn* Pawn, const FYSConductorFrame& Frame) const;
 
+	/** 이번 틱 프로필의 이 풀 정원. */
+	int32 GetCapacity(const FYSConductorFrame& Frame) const;
+
+	/** 정원이 줄었으면 넘친 만큼 배정만 된 허락을 늦게 받은 쪽부터 회수한다. 치는 중인 허락은 둔다. */
+	void RevokeExcess(const FYSConductorFrame& Frame, TArray<FYSConductorPermitHolder>& OutEnded);
+
 	/** 이 허락을 신청했고, 살아 있고, 아직 안 쥐었고, 다른 풀 허락이 없고, 회수 뒤 제외 중이 아닌 적. */
 	void CollectRequesters(const TArray<FYSConductorMember>& Members, const TSet<const APawn*>& Excluded, const FYSConductorFrame& Frame, TArray<const FYSConductorMember*>& OutCandidates) const;
 
@@ -94,6 +100,18 @@ class MNYS_API UYSConductorJabPool : public UYSConductorPermitPool
 
 public :
 	UYSConductorJabPool();
+
+	virtual void Update(const TArray<FYSConductorMember>& Members, const TSet<const APawn*>& Excluded, const FYSConductorFrame& Frame, TArray<FYSConductorPermitHolder>& OutEnded) override;
+};
+
+/** 정원만 센다. 신청한 적에게 먼저 신청한 순으로 준다. 신청을 거두면 배정만 된 허락을 회수한다. 원거리 · 특수 허락. */
+UCLASS()
+class MNYS_API UYSConductorCapPool : public UYSConductorPermitPool
+{
+	GENERATED_BODY()
+
+public :
+	void Init(EYSConductorPermit InPermit) { Permit = InPermit; }
 
 	virtual void Update(const TArray<FYSConductorMember>& Members, const TSet<const APawn*>& Excluded, const FYSConductorFrame& Frame, TArray<FYSConductorPermitHolder>& OutEnded) override;
 };

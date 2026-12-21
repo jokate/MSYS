@@ -280,6 +280,25 @@ enum class EYSConductorPermit : uint8
 	Beat	UMETA(DisplayName = "공격 박자"),
 	Jab		UMETA(DisplayName = "견제 공격"),
 	Ranged	UMETA(DisplayName = "원거리"),
+	Special	UMETA(DisplayName = "특수"),
+};
+
+// 플레이어를 둘러싼 거리 띠. 반경은 지휘자 튜닝 애셋이 정한다.
+UENUM(BlueprintType)
+enum class EYSConductorRing : uint8
+{
+	Inner	UMETA(DisplayName = "내곽"),
+	Middle	UMETA(DisplayName = "중곽"),
+	Outer	UMETA(DisplayName = "외곽"),
+};
+
+// 허락 풀 정원 한 벌. 지휘자가 틱마다 고른다.
+UENUM(BlueprintType)
+enum class EYSConductorProfile : uint8
+{
+	OneOnOne	UMETA(DisplayName = "1대1"),
+	Surround	UMETA(DisplayName = "포위"),
+	Rush		UMETA(DisplayName = "쇄도"),
 };
 
 // 노드가 낸 판정의 성질. 플레이백 노드에 적고 판정이 시작될 때의 노드로 정한다.

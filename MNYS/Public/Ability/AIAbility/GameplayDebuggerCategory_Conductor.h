@@ -40,6 +40,11 @@ protected :
 		int32 JabCount = 0;
 		int32 JabCapacity = 0;
 		bool bJabEnabled = false;
+		FString Profile;
+		int32 RangedCount = 0;
+		int32 RangedCapacity = 0;
+		int32 SpecialCount = 0;
+		int32 SpecialCapacity = 0;
 
 		void Serialize(FArchive& Ar);
 	};

@@ -71,4 +71,5 @@ struct FYSConductorFrame
 	float Now = 0.f;
 	float DeltaTime = 0.f;
 	float LastBeatAttackStartTime = -BIG_NUMBER;
+	EYSConductorProfile Profile = EYSConductorProfile::Surround;
 };

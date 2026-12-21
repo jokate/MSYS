@@ -4,6 +4,8 @@
 #include "AI/StateTree/Task/YSAIStateTreeTask.h"
 
 #include "StateTreeExecutionContext.h"
+#include "Character/YSMonster.h"
+#include "Data/YSDataStruct.h"
 #include "GameFramework/Controller.h"
 #include "Perception/AIPerceptionSystem.h"
 #include "Perception/AISense_Team.h"
@@ -37,6 +39,19 @@ void FYSStateTreeTaskBase::ExitState(FStateTreeExecutionContext& Context,
 
 namespace
 {
+	void FilterBySpecies(const APawn* Pawn, TArray<EYSConductorPermit>& InOutPermits)
+	{
+		const AYSMonster* Monster = Cast<AYSMonster>(Pawn);
+		const FYSMonsterSpecies* Species = IsValid(Monster) ? Monster->FindSpecies() : nullptr;
+
+		if ( Species == nullptr || Species->AllowedPermits.IsEmpty() )
+		{
+			return;
+		}
+
+		InOutPermits.RemoveAll([Species](EYSConductorPermit Permit) { return Species->AllowedPermits.Contains(Permit) == false; });
+	}
+
 	APawn* GetOwnerControllerPawn(const FStateTreeExecutionContext& Context)
 	{
 		const AController* Controller = Cast<AController>(Context.GetOwner());
@@ -159,7 +174,8 @@ EStateTreeRunStatus FYSRequestPermitsTask::Tick(FStateTreeExecutionContext& Cont
 		return EStateTreeRunStatus::Running;
 	}
 
-	const TArray<EYSConductorPermit> Requests = MakeRequests(InstanceData, Conductor->IsArrived(Pawn));
+	TArray<EYSConductorPermit> Requests = MakeRequests(InstanceData, Conductor->IsArrived(Pawn));
+	FilterBySpecies(Pawn, Requests);
 
 	if ( Requests == InstanceData.SentPermits )
 	{

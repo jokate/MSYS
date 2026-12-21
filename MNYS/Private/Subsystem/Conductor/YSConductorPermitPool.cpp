@@ -163,6 +163,24 @@ void UYSConductorPermitPool::Prune(const FYSConductorFrame& Frame, TArray<FYSCon
 	}
 }
 
+int32 UYSConductorPermitPool::GetCapacity(const FYSConductorFrame& Frame) const
+{
+	return Frame.Tuning != nullptr ? Frame.Tuning->GetPoolCapacity(Frame.Profile, Permit) : 0;
+}
+
+void UYSConductorPermitPool::RevokeExcess(const FYSConductorFrame& Frame, TArray<FYSConductorPermitHolder>& OutEnded)
+{
+	const int32 Capacity = GetCapacity(Frame);
+
+	for ( int32 Index = Holders.Num() - 1; Index >= 0 && CountOccupied() > Capacity; --Index )
+	{
+		if ( Holders[Index].Phase == EYSPermitPhase::Assigned )
+		{
+			Revoke(Index, Frame.Now, OutEnded);
+		}
+	}
+}
+
 bool UYSConductorPermitPool::IsCoolingDown(const APawn* Pawn, const FYSConductorFrame& Frame) const
 {
 	const float* RevokedTime = RevokedTimes.Find(Pawn);
@@ -224,7 +242,9 @@ void UYSConductorBeatPool::Update(const TArray<FYSConductorMember>& Members, con
 		}
 	}
 
-	const int32 Capacity = Tuning->GetPoolCapacity(Permit);
+	RevokeExcess(Frame, OutEnded);
+
+	const int32 Capacity = GetCapacity(Frame);
 
 	while ( CountOccupied() < Capacity )
 	{
@@ -301,6 +321,8 @@ void UYSConductorJabPool::Update(const TArray<FYSConductorMember>& Members, cons
 		}
 	}
 
+	RevokeExcess(Frame, OutEnded);
+
 	if ( Tuning->bJabEnabled == false || Frame.Now - Frame.LastBeatAttackStartTime < Tuning->JabBlockAfterBeatStart )
 	{
 		return;
@@ -312,7 +334,60 @@ void UYSConductorJabPool::Update(const TArray<FYSConductorMember>& Members, cons
 	// 덜 보이는 적이 먼저 찌른다.
 	Candidates.Sort([](const FYSConductorMember& A, const FYSConductorMember& B) { return A.Attention < B.Attention; });
 
-	const int32 Capacity = Tuning->GetPoolCapacity(Permit);
+	const int32 Capacity = GetCapacity(Frame);
+
+	for ( const FYSConductorMember* Candidate : Candidates )
+	{
+		if ( CountOccupied() >= Capacity )
+		{
+			return;
+		}
+
+		Grant(Candidate->Pawn, Frame.Now);
+	}
+}
+
+void UYSConductorCapPool::Update(const TArray<FYSConductorMember>& Members, const TSet<const APawn*>& Excluded, const FYSConductorFrame& Frame, TArray<FYSConductorPermitHolder>& OutEnded)
+{
+	const UYSConductorTuning* Tuning = Frame.Tuning;
+
+	if ( Tuning == nullptr )
+	{
+		return;
+	}
+
+	Prune(Frame, OutEnded);
+
+	for ( int32 Index = Holders.Num() - 1; Index >= 0; --Index )
+	{
+		const FYSConductorPermitHolder& Holder = Holders[Index];
+		const FYSConductorMember* Member = FYSConductorMember::Find(Members, Holder.Owner.Get());
+
+		if ( Holder.Phase != EYSPermitPhase::Assigned )
+		{
+			continue;
+		}
+
+		const bool bRevoke = Member == nullptr || Member->HasRequested(Permit) == false || Frame.Now - Holder.PhaseTime > Tuning->PermitRevokeTime;
+
+		if ( bRevoke )
+		{
+			Revoke(Index, Frame.Now, OutEnded);
+		}
+	}
+
+	RevokeExcess(Frame, OutEnded);
+
+	TArray<const FYSConductorMember*> Candidates;
+	CollectRequesters(Members, Excluded, Frame, Candidates);
+
+	const EYSConductorPermit CapPermit = Permit;
+	Candidates.StableSort([CapPermit](const FYSConductorMember& A, const FYSConductorMember& B)
+	{
+		return A.Requests.FindChecked(CapPermit) < B.Requests.FindChecked(CapPermit);
+	});
+
+	const int32 Capacity = GetCapacity(Frame);
 
 	for ( const FYSConductorMember* Candidate : Candidates )
 	{

@@ -80,9 +80,14 @@ void FGameplayDebuggerCategory_Conductor::CollectData(APlayerController* OwnerPC
 
 	const UYSConductorTuning& Tuning = Conductor->GetTuning();
 	DataPack.BeatCount = Conductor->CountOccupied(EYSConductorPermit::Beat);
-	DataPack.BeatCapacity = Tuning.GetPoolCapacity(EYSConductorPermit::Beat);
+	DataPack.BeatCapacity = Tuning.GetPoolCapacity(Conductor->GetProfile(), EYSConductorPermit::Beat);
 	DataPack.JabCount = Conductor->CountOccupied(EYSConductorPermit::Jab);
-	DataPack.JabCapacity = Tuning.GetPoolCapacity(EYSConductorPermit::Jab);
+	DataPack.JabCapacity = Tuning.GetPoolCapacity(Conductor->GetProfile(), EYSConductorPermit::Jab);
+	DataPack.Profile = UEnum::GetDisplayValueAsText(Conductor->GetProfile()).ToString();
+	DataPack.RangedCount = Conductor->CountOccupied(EYSConductorPermit::Ranged);
+	DataPack.RangedCapacity = Tuning.GetPoolCapacity(Conductor->GetProfile(), EYSConductorPermit::Ranged);
+	DataPack.SpecialCount = Conductor->CountOccupied(EYSConductorPermit::Special);
+	DataPack.SpecialCapacity = Tuning.GetPoolCapacity(Conductor->GetProfile(), EYSConductorPermit::Special);
 	DataPack.bJabEnabled = Tuning.bJabEnabled;
 
 	for ( const FYSConductorMember& Member : Conductor->GetMembers() )
@@ -139,9 +144,10 @@ void FGameplayDebuggerCategory_Conductor::DrawData(APlayerController* OwnerPC, F
 		return;
 	}
 
-	CanvasContext.Printf(TEXT("공격 박자 {yellow}%d / %d{white}   견제 공격 %s%d / %d"),
-		DataPack.BeatCount, DataPack.BeatCapacity,
-		DataPack.bJabEnabled ? TEXT("{orange}") : TEXT("{grey}꺼짐 "), DataPack.JabCount, DataPack.JabCapacity);
+	CanvasContext.Printf(TEXT("프로필 {cyan}%s{white}   공격 박자 {yellow}%d / %d{white}   견제 공격 %s%d / %d{white}   원거리 %d / %d   특수 %d / %d"),
+		*DataPack.Profile, DataPack.BeatCount, DataPack.BeatCapacity,
+		DataPack.bJabEnabled ? TEXT("{orange}") : TEXT("{grey}꺼짐 "), DataPack.JabCount, DataPack.JabCapacity,
+		DataPack.RangedCount, DataPack.RangedCapacity, DataPack.SpecialCount, DataPack.SpecialCapacity);
 
 	for ( const FRepData::FMemberDebug& Entry : DataPack.Members )
 	{
@@ -199,6 +205,11 @@ void FGameplayDebuggerCategory_Conductor::FRepData::Serialize(FArchive& Ar)
 	Ar << JabCount;
 	Ar << JabCapacity;
 	Ar << bJabEnabled;
+	Ar << Profile;
+	Ar << RangedCount;
+	Ar << RangedCapacity;
+	Ar << SpecialCount;
+	Ar << SpecialCapacity;
 
 	int32 NumMembers = Members.Num();
 	Ar << NumMembers;

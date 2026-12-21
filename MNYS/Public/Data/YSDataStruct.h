@@ -201,6 +201,14 @@ public :
 	// 공통 트리의 AI.Flow 링크 자리를 덮어쓴다. 비우면 링크 자리의 기본 흐름. 파라미터 묶음이 ST_Flow_Wander 와 같아야 한다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | AI", meta = (DisplayName = "판단 흐름", Schema = "/Script/GameplayStateTreeModule.StateTreeAIComponentSchema"))
 	FStateTreeReference FlowStateTree;
+
+	// 허락을 쥐지 않은 동안 기다리는 링.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | AI", meta = (DisplayName = "선호 링"))
+	EYSConductorRing PreferredRing = EYSConductorRing::Middle;
+
+	// 이 종이 지휘자에 신청할 수 있는 허락. 비우면 거르지 않는다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | AI", meta = (DisplayName = "허용 허락"))
+	TArray<EYSConductorPermit> AllowedPermits;
 };
 
 USTRUCT()
@@ -225,6 +233,10 @@ struct FYSOutpostDefinition : public FTableRowBase
 	// 이 거점을 처리하면 위협도에 더한다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "위협도 증가량", ClampMin = "0"))
 	int32 ThreatIncrease = 1;
+
+	// 포위가 아니면 이 거점이 떠 있고 처리 전인 동안 전투 지휘자가 이 프로필을 쓴다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "압박 프로필"))
+	EYSConductorProfile PressureProfile = EYSConductorProfile::Surround;
 };
 
 /** 스테이지 하나에 거점 종류 하나를 몇 개 깔지. */

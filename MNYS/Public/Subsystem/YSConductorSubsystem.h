@@ -51,6 +51,15 @@ public :
 	int32 CountOccupied(EYSConductorPermit Permit) const;
 	const UYSConductorTuning& GetTuning() const;
 
+	EYSConductorProfile GetProfile() const { return Profile; }
+
+	/** Source 가 켜 둔 동안 이 프로필을 쓴다. 남은 적이 1명이면 1대1 이 이긴다. 나중에 켠 쪽이 이긴다. */
+	void SetProfileOverride(const UObject* Source, EYSConductorProfile InProfile);
+	void ClearProfileOverride(const UObject* Source);
+
+	/** 쥔 허락이 보내는 링. 허락이 없거나 표에 없으면 false. */
+	bool FindPermitRing(const AActor* Actor, EYSConductorRing& OutRing) const;
+
 protected :
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
@@ -62,6 +71,7 @@ private :
 
 	void RefreshPlayer();
 	FYSConductorFrame MakeFrame(float DeltaTime) const;
+	EYSConductorProfile ChooseProfile() const;
 
 	/** Except 풀을 뺀 나머지 풀에서 허락을 쥔 적. bAttackingOnly 면 치는 중인 적만. */
 	TSet<const APawn*> CollectHolders(const UYSConductorPermitPool* Except, bool bAttackingOnly) const;
@@ -118,4 +128,7 @@ private :
 	TWeakObjectPtr<AActor> LockedTarget;
 
 	float AccumulatedTime = 0.f;
+
+	EYSConductorProfile Profile = EYSConductorProfile::Surround;
+	TArray<TPair<TWeakObjectPtr<const UObject>, EYSConductorProfile>> ProfileOverrides;
 };
