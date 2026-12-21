@@ -3,6 +3,7 @@
 
 #include "Ability/AIAbility/GameplayDebuggerCategory_IAUS.h"
 
+#if WITH_GAMEPLAY_DEBUGGER_MENU
 #include "AbilitySystemGlobals.h"
 #include "YSAbilitySystemComponent.h"
 #include "Ability/AIAbility/YSAIAbilityScoreFunction.h"
@@ -133,3 +134,5 @@ void FGameplayDebuggerCategory_IAUS::FRepData::Serialize(FArchive& Ar)
         }
     }
 }
+
+#endif
