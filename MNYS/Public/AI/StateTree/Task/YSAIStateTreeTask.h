@@ -103,16 +103,12 @@ public :
 	UPROPERTY(EditAnywhere, Category = "Input", meta = (DisplayName = "신청할 허락"))
 	TArray<EYSConductorPermit> RequestPermits;
 
-	// 도착해야 보내는 허락이라도 여기 있으면 도착 전에 보낸다.
-	UPROPERTY(EditAnywhere, Category = "Input", meta = (DisplayName = "도착 전 신청할 허락"))
-	TArray<EYSConductorPermit> EarlyPermits;
-
 	// 참이면 신청을 비운다.
 	UPROPERTY(EditAnywhere, Category = "Input", meta = (DisplayName = "어빌리티 도는 중"))
 	bool bIsAbilityActive = false;
 
 	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (DisplayName = "도착해야 보내는 허락"))
-	TArray<EYSConductorPermit> PermitsAfterArrival = { EYSConductorPermit::Jab };
+	TArray<EYSConductorPermit> PermitsAfterArrival;
 
 	UPROPERTY()
 	TArray<EYSConductorPermit> SentPermits;

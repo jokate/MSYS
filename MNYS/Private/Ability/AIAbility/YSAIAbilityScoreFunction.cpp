@@ -123,37 +123,20 @@ bool UYSAIAbilityScoreFunction_Hp::GetInputValue(const FGameplayAbilityActorInfo
 	return true;
 }
 
-const UYSAIAbilityScoreFunction_ConductorPermit* UYSAIAbilityScoreFunction_ConductorPermit::Find(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
+bool UYSAIAbilityScoreFunction_ConductorPermit::IsRequiredBy(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
 {
 	const UYSGameplayAbility_AIBase* AIAbility = Cast<UYSGameplayAbility_AIBase>(Ability);
 
 	if ( IsValid(AIAbility) == false )
 	{
-		return nullptr;
+		return false;
 	}
 
-	for ( const UYSAIAbilityScoreFunctionBase* Function : AIAbility->UtilityScore )
+	return AIAbility->UtilityScore.ContainsByPredicate([InPermit](const UYSAIAbilityScoreFunctionBase* Function)
 	{
 		const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Cast<UYSAIAbilityScoreFunction_ConductorPermit>(Function);
-
-		if ( IsValid(PermitFunction) && PermitFunction->Permit == InPermit )
-		{
-			return PermitFunction;
-		}
-	}
-
-	return nullptr;
-}
-
-bool UYSAIAbilityScoreFunction_ConductorPermit::IsRequiredBy(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
-{
-	return Find(Ability, InPermit) != nullptr;
-}
-
-bool UYSAIAbilityScoreFunction_ConductorPermit::AllowsEarlyRequest(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
-{
-	const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Find(Ability, InPermit);
-	return PermitFunction != nullptr && PermitFunction->bRequestBeforeArrival;
+		return IsValid(PermitFunction) && PermitFunction->Permit == InPermit;
+	});
 }
 
 bool UYSAIAbilityScoreFunction_ConductorPermit::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,

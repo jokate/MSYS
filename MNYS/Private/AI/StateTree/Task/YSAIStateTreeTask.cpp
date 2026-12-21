@@ -72,7 +72,7 @@ namespace
 
 		return InstanceData.RequestPermits.FilterByPredicate([&InstanceData](EYSConductorPermit Permit)
 		{
-			return InstanceData.PermitsAfterArrival.Contains(Permit) == false || InstanceData.EarlyPermits.Contains(Permit);
+			return InstanceData.PermitsAfterArrival.Contains(Permit) == false;
 		});
 	}
 
