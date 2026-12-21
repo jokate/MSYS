@@ -4,6 +4,7 @@
 #include "Ability/AIAbility/YSGameplayAbility_AIBase.h"
 
 #include "YSAbilitySystemComponent.h"
+#include "YSBattleActor.h"
 #include "Ability/AIAbility/YSAIAbilityScoreFunction.h"
 #include "AI/Component/YSAIPerceptionComponent.h"
 #include "Data/YSAbilityDataAsset.h"
@@ -164,6 +165,15 @@ bool UYSGameplayAbility_AIBase::CanActivateAbility(const FGameplayAbilitySpecHan
 	if ( IsValid(ASC) && ASC->HasMatchingGameplayTag(YSTags::AISuppress_HitReact) )
 	{
 		return false;
+	}
+
+	// StateTree 밖(이벤트 트리거 · 지휘자)에서 켜는 경로도 죽은 뒤엔 막는다. UYSGameplayAbility_Hit 와 같은 기준이다.
+	if ( const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(ActorInfo != nullptr ? ActorInfo->OwnerActor.Get() : nullptr) )
+	{
+		if ( BattleActor->IsDead() )
+		{
+			return false;
+		}
 	}
 
 	return Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);

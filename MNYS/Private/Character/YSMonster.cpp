@@ -20,6 +20,23 @@ AYSMonster::AYSMonster(const FObjectInitializer& ObjectInitializer) : Super(Obje
 	PrimaryActorTick.bCanEverTick = true;
 	
 	PhaseChangeComponent = CreateDefaultSubobject<UYSPhaseChangeComponent>(TEXT("PhaseChangeComponent"));
+
+	CorpseLifeTime = 5.f;
+}
+
+void AYSMonster::HandleDeath()
+{
+	if ( const AYSAIController* AIController = AYSAIController::Get(this) )
+	{
+		AIController->StopLogic();
+	}
+
+	if ( AController* MonsterController = GetController() )
+	{
+		MonsterController->StopMovement();
+	}
+
+	Super::HandleDeath();
 }
 
 void AYSMonster::BeginPlay()

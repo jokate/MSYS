@@ -10,6 +10,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "General/YSDefine.h"
 #include "MotionWarp/UYSMotionWarpingComponent.h"
+#include "Subsystem/YSObjectPoolingSubsystem.h"
 
 
 AYSCharacterBase::AYSCharacterBase(const FObjectInitializer& ObjectInitializer)
@@ -59,6 +60,31 @@ void AYSCharacterBase::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
 	AbilitySystemComponent->AddSet<UYSCharacterAttributeSetBase>();
+}
+
+void AYSCharacterBase::HandleDeath()
+{
+	// 사망 몽타주를 덮을 어빌리티를 먼저 끝낸다. ABIL_DEATH 는 이 뒤에 Event.OnDead 로 켜진다.
+	if ( IsValid(AbilitySystemComponent) )
+	{
+		AbilitySystemComponent->CancelAllAbilities();
+	}
+
+	if ( UCharacterMovementComponent* Movement = GetCharacterMovement() )
+	{
+		Movement->StopMovementImmediately();
+	}
+
+	if ( CorpseLifeTime > 0.f )
+	{
+		GetWorldTimerManager().SetTimer(CorpseTimerHandle, this, &ThisClass::RemoveCorpse, CorpseLifeTime, false);
+	}
+}
+
+void AYSCharacterBase::RemoveCorpse()
+{
+	// 풀에서 나온 액터면 풀로 돌리고, 아니면 지운다.
+	UYSObjectPoolingSubsystem::ReturnToPool(this);
 }
 
 bool AYSCharacterBase::IsDead() const

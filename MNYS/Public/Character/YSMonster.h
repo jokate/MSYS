@@ -32,6 +32,8 @@ public:
 
 	virtual float GetDefeatHpRatio() const override { return DefeatHpRatio; }
 
+	virtual void HandleDeath() override;
+
 public : 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | PhaseChange")
 	TObjectPtr<UYSPhaseChangeComponent> PhaseChangeComponent;

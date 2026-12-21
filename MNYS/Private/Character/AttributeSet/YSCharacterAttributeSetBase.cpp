@@ -5,6 +5,7 @@
 
 #include "GameplayEffectExtension.h"
 #include "YSBattleActor.h"
+#include "Character/YSCharacterBase.h"
 #include "Character/YSPlayerController.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -136,6 +137,11 @@ void UYSCharacterAttributeSetBase::PostAttributeChange(const FGameplayAttribute&
 			if ( bSquadMember )
 			{
 				HandleDowned();
+			}
+
+			if ( AYSCharacterBase* DeadCharacter = Cast<AYSCharacterBase>(Owner) )
+			{
+				DeadCharacter->HandleDeath();
 			}
 
 			if (IsValid(DeadASC))

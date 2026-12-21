@@ -42,6 +42,20 @@ public:
 	virtual FGenericTeamId GetGenericTeamId() const override { return GenericTeamId; }
 	
 	const FYSCharacterInfo* GetCharacterInfo() const;
+
+	// Hp 가 0 이 된 프레임에 Event.OnDead 보다 먼저 불린다. 사망 이후 멈출 것을 여기서 멈춘다.
+	virtual void HandleDeath();
+
+protected:
+	// 0 이면 지우지 않는다. 사망 몽타주와 상관없이 이 시간이 지나면 지운다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Combat", meta = (DisplayName = "시체 제거 시간", ClampMin = "0.0", Units = "s"))
+	float CorpseLifeTime = 0.f;
+
+private:
+	void RemoveCorpse();
+
+	FTimerHandle CorpseTimerHandle;
+
 public :
 	UPROPERTY(BlueprintReadWrite, Category = "MotionWarping", EditDefaultsOnly )
 	TObjectPtr<UYSMotionWarpingComponent> MotionWarpingComponent;
