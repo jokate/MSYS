@@ -11,7 +11,7 @@
 #include "Character/Components/YSTargetingComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "Engine/DataTable.h"
-#include "Interaction/YSInteractableComponent.h"
+#include "Interface/YSInteractableObject.h"
 #include "Interaction/YSInteractionCondition.h"
 #include "Subsystem/YSMetaSubsystem.h"
 #include "UI/YSCombatHUDComponent.h"
@@ -60,49 +60,83 @@ void AYSPlayerController::PlayerTick(float DeltaTime)
 	UpdateInteractPrompt();
 }
 
-void AYSPlayerController::Interact()
+namespace YSInteract
 {
-	if ( const UYSInteractableComponent* Target = FindInteractTarget() )
+	/** 로그에 적을 대상의 액터. 컴포넌트면 그 주인이다. */
+	const AActor* GetActor(const UObject* Object)
 	{
-		Target->Interact(*this);
+		const AActor* Actor = Cast<AActor>(Object);
+		return Actor ? Actor : Object ? Object->GetTypedOuter<AActor>() : nullptr;
 	}
 }
 
-const UYSInteractableComponent* AYSPlayerController::FindInteractTarget() const
+void AYSPlayerController::Interact()
+{
+	TArray<TScriptInterface<IYSInteractableObject>> Targets;
+	GetInteractTargets(Targets);
+
+	if ( Targets.IsEmpty() )
+	{
+		return;
+	}
+
+	// 누르기 전에 읽는다. 누른 대상이 다 주워져 사라질 수 있다.
+	// 누른 대상이 조건에 막히면 함께 하지 않는다. 받은 것이 없어도(칸이 모자라도) 조건이 참이면 함께 한다.
+	const UScriptStruct* BatchKey = Targets[0]->CanInteract(*this) ? Targets[0]->GetBatchKey() : nullptr;
+	Targets[0]->Interact(*this);
+
+	if ( BatchKey == nullptr )
+	{
+		return;
+	}
+
+	// 같은 종류 행동을 가진 손 닿는 대상과 함께 한다. 누른 대상 다음, 가까운 순이다. 그 대상의 조건도 지킨다.
+	for ( int32 Index = 1; Index < Targets.Num(); ++Index )
+	{
+		IYSInteractableObject* Other = Targets[Index].GetInterface();
+
+		if ( IsValid(Targets[Index].GetObject()) && Other->GetBatchKey() == BatchKey && Other->CanInteract(*this) )
+		{
+			Other->Interact(*this);
+		}
+	}
+}
+
+void AYSPlayerController::GetInteractTargets(TArray<TScriptInterface<IYSInteractableObject>>& OutTargets) const
 {
 	const APawn* ControlledPawn = GetPawn();
 
 	if ( ControlledPawn == nullptr )
 	{
-		return nullptr;
+		return;
 	}
 
 	TArray<UPrimitiveComponent*> Overlaps;
 	ControlledPawn->GetOverlappingComponents(Overlaps);
 
-	const FVector PawnLocation = ControlledPawn->GetActorLocation();
-	const UYSInteractableComponent* Nearest = nullptr;
-	float NearestDistSq = TNumericLimits<float>::Max();
-
-	for ( const UPrimitiveComponent* Overlap : Overlaps )
+	for ( UPrimitiveComponent* Overlap : Overlaps )
 	{
-		const UYSInteractableComponent* Interactable = Cast<UYSInteractableComponent>(Overlap);
-		const float DistSq = Interactable ? FVector::DistSquared(PawnLocation, Interactable->GetComponentLocation()) : 0.f;
-
-		if ( Interactable != nullptr && DistSq < NearestDistSq )
+		if ( IsValid(Overlap) && Overlap->Implements<UYSInteractableObject>() )
 		{
-			Nearest = Interactable;
-			NearestDistSq = DistSq;
+			OutTargets.Add(TScriptInterface<IYSInteractableObject>(Overlap));
 		}
 	}
 
-	return Nearest;
+	const FVector PawnLocation = ControlledPawn->GetActorLocation();
+
+	OutTargets.Sort([&PawnLocation](const TScriptInterface<IYSInteractableObject>& A, const TScriptInterface<IYSInteractableObject>& B)
+	{
+		return FVector::DistSquared(PawnLocation, A->GetInteractLocation()) < FVector::DistSquared(PawnLocation, B->GetInteractLocation());
+	});
 }
 
 void AYSPlayerController::UpdateInteractPrompt()
 {
-	const UYSInteractableComponent* Target = FindInteractTarget();
-	const FText Prompt = Target ? Target->GetPrompt(*this) : FText::GetEmpty();
+	TArray<TScriptInterface<IYSInteractableObject>> Targets;
+	GetInteractTargets(Targets);
+
+	const UObject* Target = Targets.IsEmpty() ? nullptr : Targets[0].GetObject();
+	const FText Prompt = Target ? Targets[0]->GetPrompt(*this) : FText::GetEmpty();
 	FText Key;
 
 	const UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
@@ -122,7 +156,7 @@ void AYSPlayerController::UpdateInteractPrompt()
 	ShownPrompt = Prompt;
 	ShownPromptKey = Key;
 
-	UE_LOG(LogTemp, Log, TEXT("[Interaction] 안내 %s : [%s] %s"), *GetNameSafe(Target ? Target->GetOwner() : nullptr), *Key.ToString(), *Prompt.ToString());
+	UE_LOG(LogTemp, Log, TEXT("[Interaction] 안내 %s : [%s] %s"), *GetNameSafe(YSInteract::GetActor(Target)), *Key.ToString(), *Prompt.ToString());
 
 	UYSCombatHUDWidget* HUDWidget = CombatHUDComponent ? CombatHUDComponent->GetHUDWidget() : nullptr;
 

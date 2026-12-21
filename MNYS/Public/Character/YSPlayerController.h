@@ -4,13 +4,14 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "UObject/ScriptInterface.h"
 #include "YSPlayerController.generated.h"
 
 class UYSTargetingComponent;
 class UYSCameraManageComponent;
 class UYSCombatTargetComponent;
 class UYSCombatHUDComponent;
-class UYSInteractableComponent;
+class IYSInteractableObject;
 class UInputMappingContext;
 class UInputAction;
 class UYSPopupWidget;
@@ -35,8 +36,11 @@ protected :
 
 	void OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass);
 
-	/** G 를 누르면 실행될 대상. 안내 표시도 이것을 쓴다 — 둘이 다른 대상을 가리키면 안 된다. */
-	const UYSInteractableComponent* FindInteractTarget() const;
+	/**
+	 * 지금 손이 닿는 대상. 폰과 겹친 대상을 가까운 순으로 낸다.
+	 * 첫째가 G 로 실행될 대상이고 안내도 첫째를 쓴다 — 둘이 다른 대상을 가리키면 안 된다.
+	 */
+	void GetInteractTargets(TArray<TScriptInterface<IYSInteractableObject>>& OutTargets) const;
 
 	// 다시 골라 안내가 바뀌었을 때만 HUD 에 내린다.
 	void UpdateInteractPrompt();
@@ -78,7 +82,7 @@ private :
 	UPROPERTY()
 	TArray<FName> SortieRoster;
 
-	TWeakObjectPtr<const UYSInteractableComponent> ShownPromptTarget;
+	TWeakObjectPtr<const UObject> ShownPromptTarget;
 	FText ShownPrompt;
 	FText ShownPromptKey;
 };

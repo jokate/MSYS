@@ -21,30 +21,43 @@ UYSInteractableComponent::UYSInteractableComponent()
 	SetGenerateOverlapEvents(true);
 }
 
-void UYSInteractableComponent::Interact(AYSPlayerController& Controller) const
+bool UYSInteractableComponent::Interact(AYSPlayerController& Controller)
 {
-	const FYSInteractionAction* ActionPtr = Action.GetPtr<FYSInteractionAction>();
+	// 행동이 제 상태를 고칠 수 있게 고칠 수 있는 포인터를 넘긴다. 행동 칸은 이 대상만의 값이다.
+	FYSInteractionAction* ActionPtr = Action.GetMutablePtr<FYSInteractionAction>();
 
 	if ( ActionPtr == nullptr )
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[Interaction] %s 의 행동 칸이 비어 있다."), *GetNameSafe(GetOwner()));
-		return;
+		return false;
 	}
 
 	if ( const FYSInteractionCondition* Unmet = FindUnmetCondition(Controller) )
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Interaction] %s : 조건 %s 이 거짓이라 누르지 않았다."), *GetNameSafe(GetOwner()), *Unmet->BlockedPrompt.ToString());
-		return;
+		return false;
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("[Interaction] %s : %s"), *GetNameSafe(GetOwner()), *Action.GetScriptStruct()->GetName());
 
 	if ( ActionPtr->Execute(Controller, GetOwner()) == false )
 	{
-		return;
+		return false;
 	}
 
 	PlayExecutedFeedback();
+	return true;
+}
+
+bool UYSInteractableComponent::CanInteract(const AYSPlayerController& Controller) const
+{
+	return Action.GetPtr<FYSInteractionAction>() != nullptr && FindUnmetCondition(Controller) == nullptr;
+}
+
+const UScriptStruct* UYSInteractableComponent::GetBatchKey() const
+{
+	const FYSInteractionAction* ActionPtr = Action.GetPtr<FYSInteractionAction>();
+	return ActionPtr && ActionPtr->IsBatched() ? Action.GetScriptStruct() : nullptr;
 }
 
 FText UYSInteractableComponent::GetPrompt(const AYSPlayerController& Controller) const

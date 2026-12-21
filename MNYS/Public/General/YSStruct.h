@@ -597,6 +597,9 @@ struct FYSRunReceipt
 	UPROPERTY()
 	int32 Currency = 0;
 
+	// 귀환하면 메타가 바로 해금할 새 레시피. 런 끝에서만 채우고 저장하지 않는다. 그래서 UPROPERTY 가 아니고 Append 도 더하지 않는다.
+	TArray<FName> Recipes;
+
 	bool IsEmpty() const { return Currency == 0; }
 
 	void Append(const FYSRunReceipt& Other) { Currency += Other.Currency; }

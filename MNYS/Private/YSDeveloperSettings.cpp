@@ -264,6 +264,30 @@ const UDataTable* UYSDeveloperSettings::GetStageTable() const
 	return Table;
 }
 
+const UDataTable* UYSDeveloperSettings::GetMaterialTable() const
+{
+	const UDataTable* Table = MaterialTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSMaterialDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
+const UDataTable* UYSDeveloperSettings::GetRecipeTable() const
+{
+	const UDataTable* Table = RecipeTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSRecipeDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
 const UDataTable* UYSDeveloperSettings::GetPartTable() const
 {
 	const UDataTable* Table = PartTable.LoadSynchronous();

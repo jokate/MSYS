@@ -88,6 +88,20 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Part", meta = (DisplayName = "인벤토리 칸 수", ClampMin = "1"))
 	int32 PartInventoryCapacity = 12;
 
+	/** 행 구조가 FYSMaterialDefinition 이 아니면 nullptr. */
+	const UDataTable* GetMaterialTable() const;
+
+	// 재료 종류를 늘리는 일은 이 표에 행 하나로 끝난다. 귀환 환산 값도 행마다 있다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Craft", meta = (DisplayName = "재료 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSMaterialDefinition"))
+	TSoftObjectPtr<UDataTable> MaterialTable;
+
+	/** 행 구조가 FYSRecipeDefinition 이 아니면 nullptr. */
+	const UDataTable* GetRecipeTable() const;
+
+	// 행 이름이 레시피 ID 이자 해금 ID 다. 본부에서 사는 레시피는 해금 표에도 같은 이름의 행을 둔다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Craft", meta = (DisplayName = "레시피 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSRecipeDefinition"))
+	TSoftObjectPtr<UDataTable> RecipeTable;
+
 	/** 행 구조가 FYSCharacterInfo 가 아니면 nullptr. */
 	const UDataTable* GetCharacterTable() const;
 

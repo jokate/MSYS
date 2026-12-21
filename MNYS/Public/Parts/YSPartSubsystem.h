@@ -45,6 +45,12 @@ public :
 	UFUNCTION(BlueprintCallable, Category = "YS | Part")
 	bool DiscardPart(const FYSPartLocation& At);
 
+	/** At 의 파츠를 빼내고 행을 돌려준다. 버리기 · 분해가 같이 쓴다. 빈 칸이면 false. */
+	bool TakePart(const FYSPartLocation& At, FName& OutPartRow);
+
+	/** 빈 인벤토리 칸 수. 제작이 넣기 전에 본다. */
+	int32 GetFreeInventorySlotCount() const;
+
 	/** 대원이 낀 파츠의 장착 효과. 대원 스탯 컴포넌트가 읽는다. */
 	void GetMemberEffects(int32 Member, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const;
 
@@ -59,7 +65,7 @@ public :
 	/** 화면을 다시 그릴 때. 새 런 · 이어 하기 · 플레이어 편집 모두 낸다. */
 	FYSOnPartsChanged OnPartsChanged;
 
-	/** 플레이어가 줍기 · 옮기기 · 버리기를 했을 때만. 런이 이것을 받아 저장한다. */
+	/** 플레이어가 줍기 · 옮기기 · 버리기 · 분해 · 제작을 했을 때만. 런이 이것을 받아 저장한다. */
 	FYSOnPartsChanged OnPartsEdited;
 
 	/** 대원 한 명의 칸이 바뀌었을 때. 대원 스탯 컴포넌트가 받아 파츠 출처를 다시 건다. */

@@ -1,5 +1,7 @@
 ﻿#include "Parts/YSPartSubsystem.h"
 
+#include "Algo/Count.h"
+#include "Engine/GameInstance.h"
 #include "GameplayEffect.h"
 #include "YSDeveloperSettings.h"
 #include "Engine/DataTable.h"
@@ -223,6 +225,12 @@ FYSPartLocation UYSPartSubsystem::FindMemberSlot(const FYSPartLocation& From, in
 
 bool UYSPartSubsystem::DiscardPart(const FYSPartLocation& At)
 {
+	FName Discarded;
+	return TakePart(At, Discarded);
+}
+
+bool UYSPartSubsystem::TakePart(const FYSPartLocation& At, FName& OutPartRow)
+{
 	FYSPartItem* Item = GetMutableItem(At);
 
 	if ( Item == nullptr || Item->IsEmpty() )
@@ -230,6 +238,7 @@ bool UYSPartSubsystem::DiscardPart(const FYSPartLocation& At)
 		return false;
 	}
 
+	OutPartRow = Item->PartRow;
 	*Item = FYSPartItem();
 
 	if ( At.IsInventory() == false )
@@ -239,6 +248,25 @@ bool UYSPartSubsystem::DiscardPart(const FYSPartLocation& At)
 
 	NotifyEdited();
 	return true;
+}
+
+int32 UYSPartSubsystem::GetFreeInventorySlotCount() const
+{
+	return Algo::CountIf(Inventory, [](const FYSPartItem& Item) { return Item.IsEmpty(); });
+}
+
+int32 FYSPartDefinition::Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const
+{
+	UYSPartSubsystem* Parts = GameInstance.GetSubsystem<UYSPartSubsystem>();
+	int32 Collected = 0;
+
+	// 한 개씩 넣는다. 칸이 다 차면 멈추고 남은 수는 대상에 남는다.
+	while ( Parts && Collected < Amount && Parts->AddToInventory(Row) )
+	{
+		++Collected;
+	}
+
+	return Collected;
 }
 
 void UYSPartSubsystem::GetMemberEffects(int32 Member, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const

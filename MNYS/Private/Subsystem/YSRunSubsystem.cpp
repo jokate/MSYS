@@ -12,6 +12,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Stage/YSZoneSlot.h"
+#include "Parts/YSCraftSubsystem.h"
 #include "Parts/YSPartSubsystem.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSaveData.h"
@@ -33,6 +34,11 @@ void UYSRunSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		PartsEditedHandle = Parts->OnPartsEdited.AddUObject(this, &ThisClass::HandlePartsEdited);
 	}
+
+	if ( UYSCraftSubsystem* Craft = Collection.InitializeDependency<UYSCraftSubsystem>() )
+	{
+		CraftEditedHandle = Craft->OnCraftEdited.AddUObject(this, &ThisClass::HandleCraftEdited);
+	}
 }
 
 void UYSRunSubsystem::Deinitialize()
@@ -49,13 +55,48 @@ void UYSRunSubsystem::Deinitialize()
 		Parts->OnPartsEdited.Remove(PartsEditedHandle);
 	}
 
+	if ( UYSCraftSubsystem* Craft = GetGameInstance()->GetSubsystem<UYSCraftSubsystem>() )
+	{
+		Craft->OnCraftEdited.Remove(CraftEditedHandle);
+	}
+
 	GetGameInstance()->GetTimerManager().ClearTimer(ReturnToHQTimer);
+	GetGameInstance()->GetTimerManager().ClearAllTimersForObject(this);
 
 	Super::Deinitialize();
 }
 
 void UYSRunSubsystem::HandlePartsEdited()
 {
+	RequestSave();
+}
+
+void UYSRunSubsystem::HandleCraftEdited()
+{
+	RequestSave();
+}
+
+void UYSRunSubsystem::RequestSave()
+{
+	if ( bSaveRequested )
+	{
+		return;
+	}
+
+	bSaveRequested = true;
+	GetGameInstance()->GetTimerManager().SetTimerForNextTick(this, &ThisClass::FlushRequestedSave);
+}
+
+void UYSRunSubsystem::FlushRequestedSave()
+{
+	bSaveRequested = false;
+
+	// 같은 프레임에 런이 끝났으면 저장 파일은 이미 지워졌다. 다시 만들지 않는다.
+	if ( IsRunActive() == false )
+	{
+		return;
+	}
+
 	// 끼운 파츠가 최대 체력을 바꿨을 수 있다. 제단(GrantEffects)과 같이 비율을 다시 적고 저장한다.
 	CaptureMembers();
 	SaveRun();
@@ -138,6 +179,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 
 	// 파츠를 끼우고 출발하지 않는다 (07_RUN_GROWTH §0.5).
 	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->ResetForRun(Members.Num());
+	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->ResetForRun();
 
 	CurrentStageIndex = 0;
 	RunPhase = EYSRunPhase::InProgress;
@@ -176,6 +218,9 @@ void UYSRunSubsystem::EndRun(EYSRunResult Result)
 	RunPhase = EYSRunPhase::Ended;
 	DeleteSavedRun();
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 끝 — %s · 스테이지 %d/%d"), *UEnum::GetDisplayValueAsText(Result).ToString(), CurrentStageIndex + 1, StagePlans.Num());
+
+	// 결과와 상관없이 환산한다. 전멸이면 메타가 영수증째 버린다 (07_RUN_GROWTH §0.5).
+	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->FillReturnReceipt(Receipt);
 
 	if ( UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>() )
 	{
@@ -303,6 +348,7 @@ void UYSRunSubsystem::ResetRunData()
 	RiftAlert = 0;
 	RunEffects.Reset();
 	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->ResetForRun(0);
+	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->ResetForRun();
 	Receipt = FYSRunReceipt();
 }
 
@@ -374,6 +420,7 @@ bool UYSRunSubsystem::ResumeSavedRun()
 	RiftAlert = SaveData->RiftAlert;
 	RunEffects = SaveData->RunEffects;
 	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->RestoreState(SaveData->Parts, Members.Num());
+	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->RestoreState(SaveData->Craft);
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 이어 하기 — 스테이지 %d/%d %s · 위협도 %d · 정화한 구역 %d곳"), CurrentStageIndex + 1, StagePlans.Num(),
 		*StagePlans[CurrentStageIndex].StageRow.ToString(), RiftAlert, Algo::CountIf(ZoneStates, [](const TPair<int32, FYSZoneState>& Pair) { return Pair.Value.bCleared; }));
@@ -406,8 +453,9 @@ void UYSRunSubsystem::SaveRun() const
 	SaveData->RiftAlert = RiftAlert;
 	SaveData->RunEffects = RunEffects;
 
-	// 파츠는 파츠 서브시스템이 갖고, 파일은 런 저장 하나다. 둘로 나누면 한쪽만 써진 채 꺼질 수 있다.
+	// 파츠 · 재료는 각 서브시스템이 갖고, 파일은 런 저장 하나다. 둘로 나누면 한쪽만 써진 채 꺼질 수 있다.
 	SaveData->Parts = GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->CaptureState();
+	SaveData->Craft = GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->CaptureState();
 
 	if ( UGameplayStatics::SaveGameToSlot(SaveData, SlotName, 0) == false )
 	{

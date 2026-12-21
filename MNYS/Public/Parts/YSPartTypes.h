@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "Parts/YSCraftTypes.h"
+#include "Parts/YSItemTypes.h"
 #include "YSPartTypes.generated.h"
 
 class UGameplayEffect;
@@ -20,21 +22,34 @@ enum class EYSPartSlotKind : uint8
 	Ultimate,
 };
 
-/** 파츠 표의 행 하나. 같은 행을 여러 개 주울 수 있다. */
+/** 파츠 등급 (GEMINI Q22). 지금은 표에 적기만 하고 읽는 곳이 없다. */
+UENUM(BlueprintType)
+enum class EYSPartGrade : uint8
+{
+	Common		UMETA(DisplayName = "일반"),
+	Rare		UMETA(DisplayName = "희귀"),
+	Legendary	UMETA(DisplayName = "전설"),
+};
+
+/** 파츠 표의 행 하나. 같은 행을 여러 개 주울 수 있다. 이름 · 아이콘은 부모가 갖는다. */
 USTRUCT(BlueprintType)
-struct MNYS_API FYSPartDefinition : public FTableRowBase
+struct MNYS_API FYSPartDefinition : public FYSItemDefinition
 {
 	GENERATED_BODY()
 
 public :
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part")
-	FText DisplayName;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part")
-	TObjectPtr<UTexture2D> Icon;
+	/** 빈 인벤토리 칸에 Amount 개까지 넣는다. 칸이 모자라면 들어간 만큼만 받는다. */
+	virtual int32 Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "칸 종류"))
 	EYSPartSlotKind SlotKind = EYSPartSlotKind::Head;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "등급"))
+	EYSPartGrade Grade = EYSPartGrade::Common;
+
+	// 분해하면 받는 재료. 여러 종류를 여러 개 적는다. 비우면 분해해도 재료가 없다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "분해 재료"))
+	TArray<FYSMaterialAmount> DismantleMaterials;
 
 	// 끼운 동안 거는 효과. 뺄 때 핸들로 지우므로 지속 시간이 무한이어야 한다.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "장착 효과"))

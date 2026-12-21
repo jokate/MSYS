@@ -3,12 +3,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Parts/YSItemTypes.h"
 #include "YSInteractionAction.generated.h"
 
 class AYSPlayerController;
 class UGameplayEffect;
 
-/** 상호작용 대상이 눌렸을 때 하는 일. 새 상호작용은 이 구조체를 하나 더 만든다. */
+/**
+ * 상호작용 대상이 눌렸을 때 하는 일. 새 상호작용은 이 구조체를 하나 더 만든다.
+ * 대상마다 제 값을 갖는다. 남은 상태가 있는 행동은 Execute 에서 제 칸을 고친다.
+ */
 USTRUCT()
 struct MNYS_API FYSInteractionAction
 {
@@ -18,10 +22,13 @@ public :
 	virtual ~FYSInteractionAction() = default;
 
 	/** 했으면 true. true 일 때만 상호작용 컴포넌트가 「한 뒤 연출」을 튼다. */
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const { return false; }
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) { return false; }
 
 	/** 누르면 할 일이 상태에 따라 바뀌는 행동은 덮어써 지금 상태의 안내를 고른다. */
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const { return Prompt; }
+
+	/** true 면 G 한 번에 같은 종류 행동을 가진 손 닿는 대상과 함께 한다. */
+	virtual bool IsBatched() const { return false; }
 };
 
 /** 본부에서 고른 편성으로 런을 시작한다. */
@@ -31,7 +38,7 @@ struct MNYS_API FYSInteractionAction_Sortie : public FYSInteractionAction
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 };
 
 /** 본부에서 저장해 둔 런을 이어 한다. 저장한 런이 없으면 프롬프트를 띄우지 않는다. */
@@ -41,7 +48,7 @@ struct MNYS_API FYSInteractionAction_ResumeRun : public FYSInteractionAction
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 };
 
@@ -52,7 +59,7 @@ struct MNYS_API FYSInteractionAction_ToggleRosterMember : public FYSInteractionA
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "캐릭터 표 행"))
@@ -70,21 +77,27 @@ struct MNYS_API FYSInteractionAction_ContinueRun : public FYSInteractionAction
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 };
 
-/** 파츠 하나를 인벤토리에 넣고 대상을 치운다. 인벤토리가 가득이면 줍지 않고 그 자리에 둔다. */
-USTRUCT(meta = (DisplayName = "파츠 줍기"))
-struct MNYS_API FYSInteractionAction_PickUpPart : public FYSInteractionAction
+/**
+ * 대상에 든 아이템을 들어가는 만큼 받는다. 파츠 · 재료 · 레시피를 다 이것으로 줍는다.
+ * 남은 줄은 이 칸에 남고, 다 받으면 대상을 치운다. 손 닿는 다른 줍기 대상과 함께 한다.
+ */
+USTRUCT(meta = (DisplayName = "아이템 줍기"))
+struct MNYS_API FYSInteractionAction_PickUpItem : public FYSInteractionAction
 {
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
+	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
+	virtual bool IsBatched() const override { return true; }
 
-	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "파츠 표 행"))
-	FName PartRow;
+	// 레벨에 놓은 값이 시작 값이다. 주울 때마다 줄어든다. 대상 하나가 여러 줄을 가질 수 있다(상자).
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "아이템"))
+	TArray<FYSItemStack> Items;
 };
 
 /** 보스를 깬 뒤 본부로 귀환해 영수증을 확정한다. 선택 대기가 아니면 아무것도 하지 않는다. */
@@ -94,7 +107,7 @@ struct MNYS_API FYSInteractionAction_ReturnFromRun : public FYSInteractionAction
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
 };
 
@@ -105,7 +118,7 @@ struct MNYS_API FYSInteractionAction_RequestSettlement : public FYSInteractionAc
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 };
 
 /** 본부에서 재화로 해금 하나를 산다. */
@@ -115,7 +128,7 @@ struct MNYS_API FYSInteractionAction_PurchaseUnlock : public FYSInteractionActio
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "해금 표 행"))
 	FName UnlockId;
@@ -128,7 +141,7 @@ struct MNYS_API FYSInteractionAction_GrantRunEffect : public FYSInteractionActio
 	GENERATED_BODY()
 
 public :
-	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) const override;
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 
 	// 무한 지속 GE. 런 동안 적어 두고 스테이지마다 새로 생기는 대원에게 다시 건다.
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "런 동안 효과"))

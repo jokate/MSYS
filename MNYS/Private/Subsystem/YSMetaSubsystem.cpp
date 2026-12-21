@@ -93,6 +93,13 @@ void UYSMetaSubsystem::HandleRunEnded(EYSRunResult Result, const FYSRunReceipt& 
 		return;
 	}
 
+	// 새 레시피는 귀환하면 바로 연다 (10_UNLOCK §0.1). 정산을 기다리지 않는다.
+	// 이미 연 레시피는 제작 서브시스템이 영수증 재화로 바꿔 두어 여기 오지 않는다.
+	for ( const FName& Recipe : Receipt.Recipes )
+	{
+		Unlock(Recipe);
+	}
+
 	PendingReceipt.Append(Receipt);
 	UE_LOG(LogTemp, Log, TEXT("[Meta] 영수증 보관 — 미정산 재화 %d"), PendingReceipt.Currency);
 	Save();

@@ -5,12 +5,11 @@
 
 #include "Character/YSPlayerController.h"
 #include "Engine/GameInstance.h"
-#include "Parts/YSPartSubsystem.h"
 #include "Stage/YSOutpost.h"
 #include "Subsystem/YSMetaSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
 
-bool FYSInteractionAction_Sortie::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_Sortie::Execute(AYSPlayerController& Controller, AActor* Target)
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 	UYSRunSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<UYSRunSubsystem>() : nullptr;
@@ -23,7 +22,7 @@ bool FYSInteractionAction_Sortie::Execute(AYSPlayerController& Controller, AActo
 	return Run->StartRun(Controller.GetSortieRoster());
 }
 
-bool FYSInteractionAction_ResumeRun::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_ResumeRun::Execute(AYSPlayerController& Controller, AActor* Target)
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
@@ -56,7 +55,7 @@ FText FYSInteractionAction_ResumeRun::GetPrompt(const AYSPlayerController& Contr
 	return IsValid(Run) && Run->HasSavedRun() ? Prompt : FText::GetEmpty();
 }
 
-bool FYSInteractionAction_ToggleRosterMember::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_ToggleRosterMember::Execute(AYSPlayerController& Controller, AActor* Target)
 {
 	Controller.ToggleSortieRosterMember(CharacterRow);
 	return true;
@@ -67,7 +66,7 @@ FText FYSInteractionAction_ToggleRosterMember::GetPrompt(const AYSPlayerControll
 	return Controller.GetSortieRoster().Contains(CharacterRow) ? RemovePrompt : Prompt;
 }
 
-bool FYSInteractionAction_ContinueRun::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_ContinueRun::Execute(AYSPlayerController& Controller, AActor* Target)
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
@@ -100,7 +99,7 @@ FText FYSInteractionAction_ContinueRun::GetPrompt(const AYSPlayerController& Con
 	return IsValid(Run) && Run->IsAwaitingChoice() ? Prompt : FText::GetEmpty();
 }
 
-bool FYSInteractionAction_ReturnFromRun::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_ReturnFromRun::Execute(AYSPlayerController& Controller, AActor* Target)
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
@@ -133,7 +132,7 @@ FText FYSInteractionAction_ReturnFromRun::GetPrompt(const AYSPlayerController& C
 	return IsValid(Run) && Run->IsAwaitingChoice() ? Prompt : FText::GetEmpty();
 }
 
-bool FYSInteractionAction_RequestSettlement::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_RequestSettlement::Execute(AYSPlayerController& Controller, AActor* Target)
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
@@ -152,7 +151,7 @@ bool FYSInteractionAction_RequestSettlement::Execute(AYSPlayerController& Contro
 	return Meta->RequestSettlement();
 }
 
-bool FYSInteractionAction_PurchaseUnlock::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_PurchaseUnlock::Execute(AYSPlayerController& Controller, AActor* Target)
 {
 	UGameInstance* GameInstance = Controller.GetGameInstance();
 
@@ -171,7 +170,7 @@ bool FYSInteractionAction_PurchaseUnlock::Execute(AYSPlayerController& Controlle
 	return Meta->TryPurchaseUnlock(UnlockId);
 }
 
-bool FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controller, AActor* Target)
 {
 	AYSOutpost* Outpost = Cast<AYSOutpost>(Target);
 	UGameInstance* GameInstance = Controller.GetGameInstance();
@@ -194,20 +193,29 @@ bool FYSInteractionAction_GrantRunEffect::Execute(AYSPlayerController& Controlle
 	return true;
 }
 
-bool FYSInteractionAction_PickUpPart::Execute(AYSPlayerController& Controller, AActor* Target) const
+bool FYSInteractionAction_PickUpItem::Execute(AYSPlayerController& Controller, AActor* Target)
 {
-	UYSPartSubsystem* Parts = Controller.GetGameInstance()->GetSubsystem<UYSPartSubsystem>();
+	UGameInstance* GameInstance = Controller.GetGameInstance();
 
-	if ( Parts == nullptr || Parts->AddToInventory(PartRow) == false )
+	if ( GameInstance == nullptr || Items.IsEmpty() )
 	{
-		UE_LOG(LogTemp, Log, TEXT("[Part] %s 을 줍지 못했다. 인벤토리가 가득이거나 표에 없는 행이다."), *PartRow.ToString());
 		return false;
 	}
 
-	if ( IsValid(Target) )
+	// 들어가는 만큼 받는다. 남은 수는 이 칸에 남는다.
+	const int32 Collected = YSItem::CollectStacks(*GameInstance, Items);
+	UE_LOG(LogTemp, Log, TEXT("[Item] %s — %d개 받음, 남은 줄 %d"), *GetNameSafe(Target), Collected, Items.Num());
+
+	if ( Items.IsEmpty() && IsValid(Target) )
 	{
 		Target->Destroy();
 	}
 
-	return true;
+	// 하나라도 받았을 때만 「한 뒤 연출」을 튼다.
+	return Collected > 0;
+}
+
+FText FYSInteractionAction_PickUpItem::GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const
+{
+	return Items.IsEmpty() ? FText::GetEmpty() : Prompt;
 }
