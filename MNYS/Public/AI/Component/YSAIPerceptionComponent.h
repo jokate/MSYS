@@ -27,6 +27,9 @@ public:
 	static AActor* GetBestTarget(const AActor* Actor);
 	static bool MatchesAffiliation(const FActorPerceptionInfo& Info, EYSPerceptionAffiliation Affiliation);
 
+	// 죽은 대상을 퍼셉션 시스템에서 빼고, 모든 AI 가 즉시 잊게 하고, 쥔 타겟이면 비운다.
+	static void ForgetDeadActor(AActor* DeadActor);
+
 public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

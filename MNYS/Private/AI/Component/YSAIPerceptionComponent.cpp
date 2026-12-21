@@ -4,6 +4,8 @@
 #include "AI/Component/YSAIPerceptionComponent.h"
 
 #include "AI/YSAIController.h"
+#include "EngineUtils.h"
+#include "Perception/AIPerceptionSystem.h"
 #include "Perception/AISense_Damage.h"
 #include "Perception/AISense_Hearing.h"
 #include "Perception/AISense_Sight.h"
@@ -59,6 +61,42 @@ AActor* UYSAIPerceptionComponent::GetBestTarget(const AActor* Actor)
 {
 	const TSharedPtr<FYSTargetingActorCollections> TargetingCollections = GetTargetingCollection(Actor);
 	return TargetingCollections.IsValid() ? TargetingCollections->GetBestTargetActor() : nullptr;
+}
+
+void UYSAIPerceptionComponent::ForgetDeadActor(AActor* DeadActor)
+{
+	if ( IsValid(DeadActor) == false )
+	{
+		return;
+	}
+
+	UWorld* World = DeadActor->GetWorld();
+
+	// 앞으로 아무 감각에도 잡히지 않게 한다. 자동 등록된 폰도 여기서 빠진다.
+	if ( UAIPerceptionSystem* PerceptionSystem = UAIPerceptionSystem::GetCurrent(World) )
+	{
+		PerceptionSystem->UnregisterSource(*DeadActor);
+	}
+
+	// 이미 기억한 자극은 MaxAge 동안 남으므로 지금 잊게 한다.
+	for ( TActorIterator<AYSAIController> It(World); It; ++It )
+	{
+		UYSAIPerceptionComponent* Perception = It->MainPerceptionComponent;
+
+		if ( IsValid(Perception) == false )
+		{
+			continue;
+		}
+
+		Perception->ForgetActor(DeadActor);
+
+		const TSharedPtr<FYSTargetingActorCollections>& Targeting = Perception->GetTargetingActorCollections();
+
+		if ( Targeting.IsValid() && Targeting->GetBestTargetActor() == DeadActor )
+		{
+			Targeting->ResetBestTargetActor();
+		}
+	}
 }
 
 bool UYSAIPerceptionComponent::MatchesAffiliation(const FActorPerceptionInfo& Info, EYSPerceptionAffiliation Affiliation)

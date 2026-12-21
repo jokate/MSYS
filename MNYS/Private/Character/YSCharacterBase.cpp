@@ -3,6 +3,7 @@
 
 #include "MNYS/Public/Character/YSCharacterBase.h"
 #include "YSAbilitySystemComponent.h"
+#include "AI/Component/YSAIPerceptionComponent.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -74,6 +75,8 @@ void AYSCharacterBase::HandleDeath()
 	{
 		Movement->StopMovementImmediately();
 	}
+
+	UYSAIPerceptionComponent::ForgetDeadActor(this);
 
 	if ( CorpseLifeTime > 0.f )
 	{
