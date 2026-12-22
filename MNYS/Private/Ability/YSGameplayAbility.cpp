@@ -12,6 +12,7 @@
 #include "AnimNotifyState/YSAnimNotifyState_SendGameplayTagEvent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "General/YSGameplayTag.h"
@@ -304,7 +305,8 @@ void UYSGameplayAbility::ApplyCooldown(const FGameplayAbilitySpecHandle Handle,
 		return;
 	}
 	
-	YSASC->StartCoolDown(GetClass(), SkillInfo->Cooldown);
+	const float Multiplier = YSASC->GetNumericAttribute(UYSCharacterAttributeSetBase::GetCooldownMultiplierAttribute());
+	YSASC->StartCoolDown(GetClass(), SkillInfo->Cooldown * Multiplier);
 }
 
 void UYSGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
