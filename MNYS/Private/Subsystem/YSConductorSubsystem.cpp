@@ -23,39 +23,18 @@ namespace
 	void UpdateAttention(TArray<FYSConductorMember>& Members, const FYSConductorFrame& Frame)
 	{
 		const UYSConductorTuning* Tuning = Frame.Tuning;
-		const APlayerController* Controller = Frame.Controller;
 
 		if ( Tuning == nullptr )
 		{
 			return;
 		}
 
-		int32 ViewportWidth = 0;
-		int32 ViewportHeight = 0;
-
-		if ( IsValid(Controller) )
-		{
-			Controller->GetViewportSize(ViewportWidth, ViewportHeight);
-		}
-
-		const FVector2D ScreenCenter(ViewportWidth * 0.5f, ViewportHeight * 0.5f);
-		const float HalfDiagonal = FMath::Max(ScreenCenter.Size(), 1.f);
-
 		for ( FYSConductorMember& Member : Members )
 		{
 			const APawn* Pawn = Member.Pawn.Get();
-
-			FVector2D ScreenLocation = FVector2D::ZeroVector;
-			const bool bProjected = IsValid(Controller) && Controller->ProjectWorldLocationToScreen(Pawn->GetActorLocation(), ScreenLocation, true);
-
-			Member.bOnScreen = bProjected
-				&& ScreenLocation.X >= 0.f && ScreenLocation.X <= ViewportWidth
-				&& ScreenLocation.Y >= 0.f && ScreenLocation.Y <= ViewportHeight;
-
-			const float Centered = Member.bOnScreen ? 1.f - FVector2D::Distance(ScreenLocation, ScreenCenter) / HalfDiagonal : 0.f;
 			const float Hit = 1.f - (Frame.Now - Member.LastHitTime) / Tuning->AttentionFallTime;
 
-			float Goal = FMath::Max(Centered * Tuning->ScreenCenterAttentionMax, FMath::Clamp(Hit, 0.f, 1.f));
+			float Goal = FMath::Clamp(Hit, 0.f, 1.f);
 
 			if ( Frame.CurrentTarget == Pawn || Frame.LockedTarget == Pawn )
 			{
@@ -389,7 +368,6 @@ FYSConductorFrame UYSConductorSubsystem::MakeFrame(float DeltaTime) const
 {
 	FYSConductorFrame Frame;
 	Frame.Tuning = &GetTuning();
-	Frame.Controller = BoundController.Get();
 	Frame.CurrentTarget = CurrentTarget.Get();
 	Frame.LockedTarget = LockedTarget.Get();
 	Frame.Now = Now();

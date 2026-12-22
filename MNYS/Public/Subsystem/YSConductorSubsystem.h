@@ -7,6 +7,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "YSConductorSubsystem.generated.h"
 
+class APlayerController;
 class UGameplayAbility;
 class UYSCombatTargetComponent;
 class UYSConductorBeatPool;

@@ -234,7 +234,7 @@ void UYSConductorBeatPool::Update(const TArray<FYSConductorMember>& Members, con
 			continue;
 		}
 
-		const bool bRevoke = Member == nullptr || Member->bOnScreen == false || Frame.Now - Holder.PhaseTime > Tuning->PermitRevokeTime;
+		const bool bRevoke = Member == nullptr || Frame.Now - Holder.PhaseTime > Tuning->PermitRevokeTime;
 
 		if ( Holder.Phase == EYSPermitPhase::Assigned && bRevoke )
 		{
@@ -250,7 +250,6 @@ void UYSConductorBeatPool::Update(const TArray<FYSConductorMember>& Members, con
 	{
 		TArray<const FYSConductorMember*> Candidates;
 		CollectRequesters(Members, Excluded, Frame, Candidates);
-		Candidates.RemoveAll([](const FYSConductorMember* Member) { return Member->bOnScreen == false; });
 
 		if ( Candidates.Num() == 0 )
 		{
@@ -331,8 +330,17 @@ void UYSConductorJabPool::Update(const TArray<FYSConductorMember>& Members, cons
 	TArray<const FYSConductorMember*> Candidates;
 	CollectRequesters(Members, Excluded, Frame, Candidates);
 
-	// 덜 보이는 적이 먼저 찌른다.
-	Candidates.Sort([](const FYSConductorMember& A, const FYSConductorMember& B) { return A.Attention < B.Attention; });
+	// 플레이어가 겨누거나 때리지 않은 적이 먼저 찌른다. 같으면 먼저 신청한 적.
+	const EYSConductorPermit JabPermit = Permit;
+	Candidates.Sort([JabPermit](const FYSConductorMember& A, const FYSConductorMember& B)
+	{
+		if ( A.Attention != B.Attention )
+		{
+			return A.Attention < B.Attention;
+		}
+
+		return A.Requests.FindChecked(JabPermit) < B.Requests.FindChecked(JabPermit);
+	});
 
 	const int32 Capacity = GetCapacity(Frame);
 

@@ -5,7 +5,6 @@
 
 #if WITH_GAMEPLAY_DEBUGGER_MENU
 #include "AIController.h"
-#include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
 #include "Data/YSConductorTuning.h"
 #include "Perception/AIPerceptionComponent.h"
@@ -107,7 +106,6 @@ void FGameplayDebuggerCategory_Conductor::CollectData(APlayerController* OwnerPC
 		Entry.Location = Pawn->GetActorLocation();
 		Entry.Attention = Member.Attention;
 		Entry.bHasWaitPoint = FAISystem::IsValidLocation(WaitPoint);
-		Entry.bOnScreen = Member.bOnScreen;
 		Entry.bArrived = Member.bArrived;
 		Entry.Requests = ToRequestText(Member.Requests);
 		Entry.BeatPhase = ToPhaseCode(Beat);
@@ -151,45 +149,13 @@ void FGameplayDebuggerCategory_Conductor::DrawData(APlayerController* OwnerPC, F
 
 	for ( const FRepData::FMemberDebug& Entry : DataPack.Members )
 	{
-		CanvasContext.Printf(TEXT("%s%s{white}  주목도 %.2f  %s%s%s%s  {yellow}%s{orange}%s"),
+		CanvasContext.Printf(TEXT("%s%s{white}  주목도 %.2f  %s%s%s  {yellow}%s{orange}%s"),
 			Entry.BeatPhase != 0 ? TEXT("{yellow}") : TEXT("{white}"), *Entry.Name,
 			Entry.Attention, Entry.bHasWaitPoint ? TEXT("대기 점") : TEXT("{grey}점 없음{white}"),
 			Entry.bArrived ? TEXT("") : TEXT(" {grey}미도착{white}"),
 			Entry.Requests.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" 신청 %s"), *Entry.Requests),
-			Entry.bOnScreen ? TEXT("") : TEXT(" {grey}화면 밖{white}"),
 			Entry.BeatPhase != 0 ? *FString::Printf(TEXT(" 박자 %s"), ToPhaseText(Entry.BeatPhase)) : TEXT(""),
 			Entry.JabPhase != 0 ? *FString::Printf(TEXT(" 견제 %s"), ToPhaseText(Entry.JabPhase)) : TEXT(""));
-	}
-
-	UCanvas* Canvas = CanvasContext.Canvas.Get();
-
-	if ( IsValid(OwnerPC) == false || IsValid(Canvas) == false )
-	{
-		return;
-	}
-
-	// 화면 밖 견제 공격의 예고. 소리 애셋이 없어 시험판은 화면 가장자리 표시로 대신한다.
-	FVector ViewLocation;
-	FRotator ViewRotation;
-	OwnerPC->GetPlayerViewPoint(ViewLocation, ViewRotation);
-
-	const FVector2D Center(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
-	const float Margin = 40.f;
-
-	for ( const FRepData::FMemberDebug& Entry : DataPack.Members )
-	{
-		if ( Entry.bOnScreen || static_cast<EYSPermitPhase>(Entry.JabPhase - 1) != EYSPermitPhase::Attacking )
-		{
-			continue;
-		}
-
-		const float RelativeYaw = FMath::DegreesToRadians(FRotator::NormalizeAxis((Entry.Location - ViewLocation).Rotation().Yaw - ViewRotation.Yaw));
-		const FVector2D Direction(FMath::Sin(RelativeYaw), -FMath::Cos(RelativeYaw));
-		const float Scale = FMath::Min((Center.X - Margin) / FMath::Max(FMath::Abs(Direction.X), KINDA_SMALL_NUMBER),
-			(Center.Y - Margin) / FMath::Max(FMath::Abs(Direction.Y), KINDA_SMALL_NUMBER));
-		const FVector2D EdgePoint = Center + Direction * Scale;
-
-		CanvasContext.PrintAt(EdgePoint.X, EdgePoint.Y, FColor::Orange, TEXT("◆ 견제"));
 	}
 }
 
@@ -225,7 +191,6 @@ void FGameplayDebuggerCategory_Conductor::FRepData::Serialize(FArchive& Ar)
 		Ar << Entry.Location;
 		Ar << Entry.Attention;
 		Ar << Entry.bHasWaitPoint;
-		Ar << Entry.bOnScreen;
 		Ar << Entry.bArrived;
 		Ar << Entry.Requests;
 		Ar << Entry.BeatPhase;

@@ -7,7 +7,6 @@
 #include "General/YSEnum.h"
 
 class APawn;
-class APlayerController;
 class UAbilitySystemComponent;
 class UYSConductorTuning;
 
@@ -28,7 +27,6 @@ struct FYSConductorMember
 	TMap<EYSConductorPermit, float> Requests;
 	// 판단 흐름이 대기 점에 닿았는지. 대기 점이 없는 흐름은 바꾸지 않으므로 늘 도착으로 본다.
 	bool bArrived = true;
-	bool bOnScreen = false;
 	FDelegateHandle ActivatedHandle;
 	FDelegateHandle EndedHandle;
 	FDelegateHandle HpHandle;
@@ -65,7 +63,6 @@ struct FYSConductorPermitHolder
 struct FYSConductorFrame
 {
 	const UYSConductorTuning* Tuning = nullptr;
-	const APlayerController* Controller = nullptr;
 	const AActor* CurrentTarget = nullptr;
 	const AActor* LockedTarget = nullptr;
 	float Now = 0.f;

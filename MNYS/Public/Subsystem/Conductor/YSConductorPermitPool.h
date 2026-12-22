@@ -69,7 +69,7 @@ protected :
 	TMap<TWeakObjectPtr<const APawn>, float> RevokedTimes;
 };
 
-/** 공격 박자. 화면 안 · 박자를 먼저 신청한 적부터. 배정된 박자는 신청을 거둬도 회수하지 않는다. 정원은 배정됨만 세서, 받은 적이 공격을 켜면 다음 적에게 넘어간다. 회복은 그 적만 다시 받지 못하게 한다. */
+/** 공격 박자. 박자를 먼저 신청한 적부터. 배정된 박자는 신청을 거둬도 회수하지 않는다. 정원은 배정됨만 세서, 받은 적이 공격을 켜면 다음 적에게 넘어간다. 회복은 그 적만 다시 받지 못하게 한다. */
 UCLASS()
 class MNYS_API UYSConductorBeatPool : public UYSConductorPermitPool
 {
@@ -92,7 +92,7 @@ private :
 	float LastAttackStartTime = -BIG_NUMBER;
 };
 
-/** 견제 공격. 빈틈은 몬스터가 판단해 신청한다. 신청한 적에게 주목도 낮은 적부터. 신청을 거두면 배정만 된 허락을 회수한다. */
+/** 견제 공격. 빈틈은 몬스터가 판단해 신청한다. 신청한 적에게 주목도 낮은 적부터, 같으면 먼저 신청한 적부터. 신청을 거두면 배정만 된 허락을 회수한다. */
 UCLASS()
 class MNYS_API UYSConductorJabPool : public UYSConductorPermitPool
 {

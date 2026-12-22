@@ -49,9 +49,6 @@ public :
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Attention", meta = (DisplayName = "주목도 내림 (초)", ClampMin = "0.01"))
 	float AttentionFallTime = 1.2f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Attention", meta = (DisplayName = "화면 중앙 주목도 최대", ClampMin = "0", ClampMax = "1"))
-	float ScreenCenterAttentionMax = 0.5f;
-
 	// 합 끝에서 같은 적이 다시 박자를 받기까지. 다른 적은 막지 않는다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Beat", meta = (DisplayName = "회복 간격 (초)", ClampMin = "0"))
 	float RecoveryInterval = 1.f;
