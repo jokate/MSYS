@@ -187,6 +187,9 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stat", meta = (DisplayName = "피해감소율", ClampMin = "0", ClampMax = "1"))
 	float DefenseRate = 0.1f;
 
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Growth", meta = (DisplayName = "경험치", ClampMin = "0"))
+	int32 Experience = 10;
+
 	// 0 이면 BP 이동 컴포넌트 값을 쓴다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stat", meta = (DisplayName = "이동 속도", ClampMin = "0"))
 	float MoveSpeed = 0.f;

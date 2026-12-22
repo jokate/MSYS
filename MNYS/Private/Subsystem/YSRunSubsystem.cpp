@@ -9,6 +9,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "Growth/YSGrowthSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Stage/YSZoneSlot.h"
@@ -39,6 +40,11 @@ void UYSRunSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		CraftEditedHandle = Craft->OnCraftEdited.AddUObject(this, &ThisClass::HandleCraftEdited);
 	}
+
+	if ( UYSGrowthSubsystem* Growth = Collection.InitializeDependency<UYSGrowthSubsystem>() )
+	{
+		GrowthEditedHandle = Growth->OnGrowthEdited.AddUObject(this, &ThisClass::HandleGrowthEdited);
+	}
 }
 
 void UYSRunSubsystem::Deinitialize()
@@ -60,6 +66,11 @@ void UYSRunSubsystem::Deinitialize()
 		Craft->OnCraftEdited.Remove(CraftEditedHandle);
 	}
 
+	if ( UYSGrowthSubsystem* Growth = GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>() )
+	{
+		Growth->OnGrowthEdited.Remove(GrowthEditedHandle);
+	}
+
 	GetGameInstance()->GetTimerManager().ClearTimer(ReturnToHQTimer);
 	GetGameInstance()->GetTimerManager().ClearAllTimersForObject(this);
 
@@ -72,6 +83,11 @@ void UYSRunSubsystem::HandlePartsEdited()
 }
 
 void UYSRunSubsystem::HandleCraftEdited()
+{
+	RequestSave();
+}
+
+void UYSRunSubsystem::HandleGrowthEdited()
 {
 	RequestSave();
 }
@@ -180,6 +196,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 	// 파츠를 끼우고 출발하지 않는다 (07_RUN_GROWTH §0.5).
 	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->ResetForRun(Members.Num());
 	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->ResetForRun();
+	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->ResetForRun(Members.Num());
 
 	CurrentStageIndex = 0;
 	RunPhase = EYSRunPhase::InProgress;
@@ -349,6 +366,7 @@ void UYSRunSubsystem::ResetRunData()
 	RunEffects.Reset();
 	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->ResetForRun(0);
 	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->ResetForRun();
+	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->ResetForRun(0);
 	Receipt = FYSRunReceipt();
 }
 
@@ -421,6 +439,7 @@ bool UYSRunSubsystem::ResumeSavedRun()
 	RunEffects = SaveData->RunEffects;
 	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->RestoreState(SaveData->Parts, Members.Num());
 	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->RestoreState(SaveData->Craft);
+	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->RestoreState(SaveData->Growth, Members.Num());
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 이어 하기 — 스테이지 %d/%d %s · 위협도 %d · 정화한 구역 %d곳"), CurrentStageIndex + 1, StagePlans.Num(),
 		*StagePlans[CurrentStageIndex].StageRow.ToString(), RiftAlert, Algo::CountIf(ZoneStates, [](const TPair<int32, FYSZoneState>& Pair) { return Pair.Value.bCleared; }));
@@ -456,6 +475,7 @@ void UYSRunSubsystem::SaveRun() const
 	// 파츠 · 재료는 각 서브시스템이 갖고, 파일은 런 저장 하나다. 둘로 나누면 한쪽만 써진 채 꺼질 수 있다.
 	SaveData->Parts = GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->CaptureState();
 	SaveData->Craft = GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->CaptureState();
+	SaveData->Growth = GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->CaptureState();
 
 	if ( UGameplayStatics::SaveGameToSlot(SaveData, SlotName, 0) == false )
 	{

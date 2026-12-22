@@ -288,6 +288,18 @@ const UDataTable* UYSDeveloperSettings::GetRecipeTable() const
 	return Table;
 }
 
+const UDataTable* UYSDeveloperSettings::GetGrowthCardTable() const
+{
+	const UDataTable* Table = GrowthCardTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSGrowthCardDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
 const UDataTable* UYSDeveloperSettings::GetPartTable() const
 {
 	const UDataTable* Table = PartTable.LoadSynchronous();

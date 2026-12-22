@@ -57,6 +57,10 @@ public :
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "YS | Combat")
 	TObjectPtr<UYSGroggyComponent> GroggyComponent;
 
+	// 처치하면 필드 대원이 다 받고 후방 대원은 나눠 받는다. 종 행을 고르면 행 값을 쓴다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Growth", meta = (DisplayName = "경험치", ClampMin = "0"))
+	int32 Experience = 10;
+
 	const FYSMonsterSpecies* FindSpecies() const;
 
 private :

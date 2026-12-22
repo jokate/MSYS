@@ -4,6 +4,7 @@
 #include "YSAbilitySystemComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Growth/YSGrowthSubsystem.h"
 #include "Parts/YSPartSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
 
@@ -61,6 +62,11 @@ void UYSMemberStatComponent::BindSources()
 	{
 		PartsHandle = Parts->OnMemberPartsChanged.AddUObject(this, &ThisClass::HandleMemberPartsChanged);
 	}
+
+	if ( UYSGrowthSubsystem* Growth = GameInstance->GetSubsystem<UYSGrowthSubsystem>() )
+	{
+		CardsHandle = Growth->OnMemberCardsChanged.AddUObject(this, &ThisClass::HandleMemberCardsChanged);
+	}
 }
 
 void UYSMemberStatComponent::UnbindSources()
@@ -80,6 +86,11 @@ void UYSMemberStatComponent::UnbindSources()
 	if ( UYSPartSubsystem* Parts = GameInstance->GetSubsystem<UYSPartSubsystem>() )
 	{
 		Parts->OnMemberPartsChanged.Remove(PartsHandle);
+	}
+
+	if ( UYSGrowthSubsystem* Growth = GameInstance->GetSubsystem<UYSGrowthSubsystem>() )
+	{
+		Growth->OnMemberCardsChanged.Remove(CardsHandle);
 	}
 }
 
@@ -174,6 +185,13 @@ void UYSMemberStatComponent::GatherEffects(EYSStatSource Source, TArray<TSubclas
 		}
 		break;
 
+	case EYSStatSource::Growth:
+		if ( const UYSGrowthSubsystem* Growth = GameInstance->GetSubsystem<UYSGrowthSubsystem>() )
+		{
+			Growth->GetMemberEffects(MemberIndex, OutEffects);
+		}
+		break;
+
 	default:
 		break;
 	}
@@ -192,6 +210,16 @@ void UYSMemberStatComponent::HandleMemberPartsChanged(int32 ChangedMember)
 	}
 
 	RefreshSource(EYSStatSource::Parts, true);
+}
+
+void UYSMemberStatComponent::HandleMemberCardsChanged(int32 ChangedMember)
+{
+	if ( ChangedMember != MemberIndex )
+	{
+		return;
+	}
+
+	RefreshSource(EYSStatSource::Growth, true);
 }
 
 UYSAbilitySystemComponent* UYSMemberStatComponent::GetASC() const
