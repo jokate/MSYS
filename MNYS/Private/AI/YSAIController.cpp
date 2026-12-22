@@ -4,6 +4,7 @@
 #include "AI/YSAIController.h"
 
 #include "AI/Component/YSAIPerceptionComponent.h"
+#include "AI/EQS/Context/YSEQC_ConductorMates.h"
 #include "Character/YSMonster.h"
 #include "Components/StateTreeAIComponent.h"
 #include "Data/YSDataStruct.h"
@@ -100,5 +101,56 @@ void AYSAIController::StartLogic() const
 void AYSAIController::StopLogic() const
 {
 	StateTreeComponent->StopLogic(TEXT("Stopped"));
+}
+
+void AYSAIController::RememberWaitPoint(const FVector& Point)
+{
+	const AActor* Target = GetFocusActor();
+
+	if ( IsValid(Target) == false )
+	{
+		WaitPointMemory.bValid = false;
+		return;
+	}
+
+	if ( WaitPointMemory.bValid && Point.Equals(WaitPointMemory.Point) )
+	{
+		return;
+	}
+
+	WaitPointMemory.Point = Point;
+	WaitPointMemory.Anchor = Target->GetActorLocation();
+	WaitPointMemory.bValid = true;
+}
+
+bool AYSAIController::FindKeptWaitPoint(FVector& OutPoint) const
+{
+	const AActor* Target = GetFocusActor();
+
+	if ( WaitPointMemory.bValid == false || IsValid(Target) == false )
+	{
+		return false;
+	}
+
+	if ( FVector::Dist2D(Target->GetActorLocation(), WaitPointMemory.Anchor) > WaitPointKeepDistance )
+	{
+		return false;
+	}
+
+	TArray<FVector> MatePoints;
+	UYSEQC_ConductorMates::CollectMatePoints(this, MatePoints);
+
+	const bool bBlocked = MatePoints.ContainsByPredicate([this](const FVector& MatePoint)
+	{
+		return FVector::Dist2D(MatePoint, WaitPointMemory.Point) < WaitPointMateSpacing;
+	});
+
+	if ( bBlocked )
+	{
+		return false;
+	}
+
+	OutPoint = WaitPointMemory.Point;
+	return true;
 }
 

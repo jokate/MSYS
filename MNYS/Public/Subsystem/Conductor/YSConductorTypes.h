@@ -26,8 +26,6 @@ struct FYSConductorMember
 	float LastHitTime = -BIG_NUMBER;
 	// 몬스터의 「허락 신청」 태스크가 보낸 신청과 그 종류를 처음 신청한 시각. 풀은 이 안에서만 발급한다.
 	TMap<EYSConductorPermit, float> Requests;
-	// 판단 흐름이 대기 점에 닿았는지. 대기 점이 없는 흐름은 바꾸지 않으므로 늘 도착으로 본다.
-	bool bArrived = true;
 	bool bOnScreen = false;
 	FDelegateHandle ActivatedHandle;
 	FDelegateHandle EndedHandle;
