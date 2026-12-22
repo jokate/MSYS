@@ -47,8 +47,8 @@ public:
 	/** 지난 점을 다시 알린 것이면 타깃 위치를 새로 적지 않는다. 적으면 타깃이 조금씩 멀어질 때 영영 다시 고르지 않는다. */
 	void RememberWaitPoint(const FVector& Point);
 
-	/** 지난 대기 점을 다시 써도 되면 OutPoint 에 담아 true. 타깃이 유지 거리 넘게 움직였거나 동료 점이 가까우면 false. */
-	bool FindKeptWaitPoint(FVector& OutPoint) const;
+	/** 지난 대기 점을 다시 써도 되면 OutPoint 에 담아 true. 타깃이 유지 거리 넘게 움직였거나 동료 점이 MateSpacing 안이면 false. */
+	bool FindKeptWaitPoint(float MateSpacing, FVector& OutPoint) const;
 
 private:
 	void ApplySpeciesFlowOverride(const APawn* InPawn) const;
@@ -62,9 +62,6 @@ public :
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | WaitPoint", meta = (DisplayName = "대기 점 유지 거리", ClampMin = "0", Units = "cm"))
 	float WaitPointKeepDistance = 300.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | WaitPoint", meta = (DisplayName = "대기 점 동료 간격", ClampMin = "0", Units = "cm"))
-	float WaitPointMateSpacing = 150.f;
 
 private :
 	FYSWaitPointMemory WaitPointMemory;

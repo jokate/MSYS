@@ -108,6 +108,10 @@ struct FYSWaitPointKeptConditionInstancedData
 {
 	GENERATED_BODY()
 
+	// 흐름의 매개변수 「동료 떨어짐 거리」에 바인딩한다. 0 이면 동료를 보지 않는다.
+	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (DisplayName = "동료 떨어짐 거리", ClampMin = "0", Units = "cm"))
+	float MateSpacing = 0.f;
+
 	UPROPERTY(EditAnywhere)
 	bool bInvert = false;
 };

@@ -103,6 +103,10 @@ public :
 	// Run Env Query 의 Result 처럼 흐름의 매개변수 「대기 점」에 바로 쓴다.
 	UPROPERTY(EditAnywhere, Category = "Out", meta = (DisplayName = "대기 점", RefType = "/Script/CoreUObject.Vector"))
 	FStateTreePropertyRef WaitPoint;
+
+	// 흐름의 매개변수 「동료 떨어짐 거리」에 바인딩한다. 0 이면 동료를 보지 않는다.
+	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (DisplayName = "동료 떨어짐 거리", ClampMin = "0", Units = "cm"))
+	float MateSpacing = 0.f;
 };
 
 /** 판단 흐름에 들어올 때 지난 대기 점을 다시 쓸 수 있으면 그 점을 내보내고 성공한다. 못 쓰면 실패하므로 실패 전이가 EQS 로 가야 한다. */

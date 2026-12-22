@@ -123,7 +123,7 @@ void AYSAIController::RememberWaitPoint(const FVector& Point)
 	WaitPointMemory.bValid = true;
 }
 
-bool AYSAIController::FindKeptWaitPoint(FVector& OutPoint) const
+bool AYSAIController::FindKeptWaitPoint(float MateSpacing, FVector& OutPoint) const
 {
 	const AActor* Target = GetFocusActor();
 
@@ -140,9 +140,9 @@ bool AYSAIController::FindKeptWaitPoint(FVector& OutPoint) const
 	TArray<FVector> MatePoints;
 	UYSEQC_ConductorMates::CollectMatePoints(this, MatePoints);
 
-	const bool bBlocked = MatePoints.ContainsByPredicate([this](const FVector& MatePoint)
+	const bool bBlocked = MatePoints.ContainsByPredicate([this, MateSpacing](const FVector& MatePoint)
 	{
-		return FVector::Dist2D(MatePoint, WaitPointMemory.Point) < WaitPointMateSpacing;
+		return FVector::Dist2D(MatePoint, WaitPointMemory.Point) < MateSpacing;
 	});
 
 	if ( bBlocked )

@@ -118,5 +118,5 @@ bool FYSWaitPointKeptCondition::TestCondition(FStateTreeExecutionContext& Contex
 	}
 
 	FVector KeptPoint;
-	return Controller->FindKeptWaitPoint(KeptPoint) ^ InstanceData->bInvert;
+	return Controller->FindKeptWaitPoint(InstanceData->MateSpacing, KeptPoint) ^ InstanceData->bInvert;
 }

@@ -167,7 +167,7 @@ EStateTreeRunStatus FYSKeepWaitPointTask::EnterState(FStateTreeExecutionContext&
 		return EStateTreeRunStatus::Failed;
 	}
 
-	return Controller->FindKeptWaitPoint(*WaitPoint) ? EStateTreeRunStatus::Succeeded : EStateTreeRunStatus::Failed;
+	return Controller->FindKeptWaitPoint(InstanceData.MateSpacing, *WaitPoint) ? EStateTreeRunStatus::Succeeded : EStateTreeRunStatus::Failed;
 }
 
 EStateTreeRunStatus FYSRequestPermitsTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
