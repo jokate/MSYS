@@ -100,3 +100,28 @@ public :
 	virtual bool TestCondition(FStateTreeExecutionContext& Context) const override;
 
 };
+
+
+
+USTRUCT()
+struct FYSWaitPointKeptConditionInstancedData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere)
+	bool bInvert = false;
+};
+
+/** 걷는 동안 EQS 를 다시 돌릴지 가를 때 쓴다. */
+USTRUCT(DisplayName = "대기 점 유지 가능")
+struct MNYS_API FYSWaitPointKeptCondition : public FYSAIStateTreeConditionBase
+{
+	GENERATED_BODY()
+
+public :
+	using UInstanceDataType = FYSWaitPointKeptConditionInstancedData;
+
+	virtual const UStruct* GetInstanceDataType() const override { return UInstanceDataType::StaticStruct(); }
+	virtual bool TestCondition(FStateTreeExecutionContext& Context) const override;
+
+};

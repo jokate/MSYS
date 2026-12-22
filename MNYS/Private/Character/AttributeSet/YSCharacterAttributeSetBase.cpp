@@ -31,6 +31,7 @@ UYSCharacterAttributeSetBase::UYSCharacterAttributeSetBase()
 	InitTagGaugeRate(1.f);
 	InitIncomingDamage(0.f);
 	InitIncomingDamageMultiplier(1.f);
+	InitCooldownMultiplier(1.f);
 }
 
 void UYSCharacterAttributeSetBase::PostInitProperties()
@@ -54,6 +55,12 @@ void UYSCharacterAttributeSetBase::ApplyAttributeGuards(const FGameplayAttribute
 	if (Attribute == GetIncomingDamageMultiplierAttribute())
 	{
 		NewValue = FMath::Max(NewValue, 0.f);
+	}
+
+	// 하한이 없으면 쿨다운 카드가 쌓일수록 궁극기와 회피를 거의 쉬지 않고 쓴다.
+	if (Attribute == GetCooldownMultiplierAttribute())
+	{
+		NewValue = FMath::Max(NewValue, 0.4f);
 	}
 
 	// 피해 식이 (1 - DefenseRate) 이므로 1.0 이 완전 방어다. 넘으면 피해가 음수(회복)가 된다.

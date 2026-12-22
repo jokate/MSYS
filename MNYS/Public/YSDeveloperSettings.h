@@ -8,6 +8,7 @@
 #include "Data/YSDataStruct.h"
 #include "General/YSStruct.h"
 #include "Engine/DeveloperSettings.h"
+#include "Growth/YSGrowthTypes.h"
 #include "Input/Combo/YSComboData.h"
 #include "Input/StateMachine/YSInputStates.h"
 #include "Parts/YSPartTypes.h"
@@ -101,6 +102,30 @@ public :
 	// 행 이름이 레시피 ID 이자 해금 ID 다. 본부에서 사는 레시피는 해금 표에도 같은 이름의 행을 둔다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Craft", meta = (DisplayName = "레시피 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSRecipeDefinition"))
 	TSoftObjectPtr<UDataTable> RecipeTable;
+
+	/** 행 구조가 FYSGrowthCardDefinition 이 아니면 nullptr. */
+	const UDataTable* GetGrowthCardTable() const;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Growth", meta = (DisplayName = "증강 카드 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSGrowthCardDefinition"))
+	TSoftObjectPtr<UDataTable> GrowthCardTable;
+
+	// 레벨 L 에서 다음 레벨까지 = 첫 레벨업 경험치 + 증가량 × (L - 1).
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Growth", meta = (DisplayName = "첫 레벨업 경험치", ClampMin = "1"))
+	int32 FirstLevelExperience = 200;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Growth", meta = (DisplayName = "레벨당 경험치 증가량", ClampMin = "0"))
+	int32 LevelExperienceStep = 40;
+
+	// 필드 대원이 받는 양을 1 로 본 후방 대원의 몫. 1 이면 모두 같고 0 이면 필드만 받는다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Growth", meta = (DisplayName = "후방 경험치 비율", ClampMin = "0", ClampMax = "1"))
+	float BenchExperienceShare = 0.5f;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Growth", meta = (DisplayName = "한 번에 보이는 카드 수", ClampMin = "1"))
+	int32 CardOfferCount = 3;
+
+	// 번호가 이어서 넘긴 횟수다. 줄 수 - 1 이 누적 상한이다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Growth", meta = (DisplayName = "넘긴 횟수별 등급 확률"))
+	TArray<FYSCardGradeOdds> CardGradeOdds;
 
 	/** 행 구조가 FYSCharacterInfo 가 아니면 nullptr. */
 	const UDataTable* GetCharacterTable() const;

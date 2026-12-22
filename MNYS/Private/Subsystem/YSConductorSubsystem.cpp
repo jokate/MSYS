@@ -273,24 +273,6 @@ void UYSConductorSubsystem::SetRequests(const APawn* Pawn, const TArray<EYSCondu
 	}
 }
 
-void UYSConductorSubsystem::SetArrived(const APawn* Pawn, bool bArrived)
-{
-	FYSConductorMember* Member = FindMember(Pawn);
-
-	if ( Member == nullptr )
-	{
-		return;
-	}
-
-	Member->bArrived = bArrived;
-}
-
-bool UYSConductorSubsystem::IsArrived(const AActor* Actor) const
-{
-	const FYSConductorMember* Member = FYSConductorMember::Find(Members, Actor);
-	return Member == nullptr || Member->bArrived;
-}
-
 const FYSConductorPermitHolder* UYSConductorSubsystem::FindHolder(const AActor* Actor, EYSConductorPermit Permit) const
 {
 	const UYSConductorPermitPool* Pool = FindPool(Permit);

@@ -100,3 +100,23 @@ bool FYSConductorPermitCondition::TestCondition(FStateTreeExecutionContext& Cont
 
 	return Conductor->HasPermit(Controller->GetPawn(), InstanceData->Permit) ^ InstanceData->bInvert;
 }
+
+bool FYSWaitPointKeptCondition::TestCondition(FStateTreeExecutionContext& Context) const
+{
+	UInstanceDataType* InstanceData = Context.GetInstanceDataPtr<UInstanceDataType>(*this);
+
+	if ( InstanceData == nullptr )
+	{
+		return false;
+	}
+
+	const AYSAIController* Controller = GetAIControllerFromContext(Context);
+
+	if ( IsValid(Controller) == false )
+	{
+		return false;
+	}
+
+	FVector KeptPoint;
+	return Controller->FindKeptWaitPoint(KeptPoint) ^ InstanceData->bInvert;
+}

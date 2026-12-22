@@ -96,6 +96,9 @@ public :
 	/** 쓰러졌으면 0. 슬롯에 없는 대원이면 false 이고 OutRatio 를 건드리지 않는다. */
 	bool GetMemberHpRatio(int32 MemberIndex, float& OutRatio) const;
 
+	/** 필드 대원의 편성 번호. 스쿼드가 비었으면 INDEX_NONE. */
+	int32 GetActiveMember() const { return Slots.IsValidIndex(ActiveSlot) ? Slots[ActiveSlot].MemberIndex : INDEX_NONE; }
+
 	/** 살아 있는 대원에게 Effect 를 한 번 건다. 쓰러진 대원의 폰은 숨긴 채 남아 있지만 건너뛴다. 회복 같은 즉시 효과용이다. 런 동안 남는 효과는 런 서브시스템 목록에 넣는다. */
 	void ApplyEffectToMembers(TSubclassOf<UGameplayEffect> Effect) const;
 	

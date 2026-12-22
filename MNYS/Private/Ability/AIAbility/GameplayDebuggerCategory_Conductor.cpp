@@ -5,6 +5,7 @@
 
 #if WITH_GAMEPLAY_DEBUGGER_MENU
 #include "AIController.h"
+#include "AI/YSAIController.h"
 #include "GameFramework/PlayerController.h"
 #include "Data/YSConductorTuning.h"
 #include "Perception/AIPerceptionComponent.h"
@@ -106,7 +107,8 @@ void FGameplayDebuggerCategory_Conductor::CollectData(APlayerController* OwnerPC
 		Entry.Location = Pawn->GetActorLocation();
 		Entry.Attention = Member.Attention;
 		Entry.bHasWaitPoint = FAISystem::IsValidLocation(WaitPoint);
-		Entry.bArrived = Member.bArrived;
+		const AYSAIController* MemberController = Cast<AYSAIController>(Pawn->GetController());
+		Entry.bArrived = IsValid(MemberController) == false || MemberController->IsArrived();
 		Entry.Requests = ToRequestText(Member.Requests);
 		Entry.BeatPhase = ToPhaseCode(Beat);
 		Entry.JabPhase = ToPhaseCode(Conductor->FindHolder(Pawn, EYSConductorPermit::Jab));

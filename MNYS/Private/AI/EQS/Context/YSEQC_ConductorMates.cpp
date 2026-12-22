@@ -18,6 +18,13 @@ void UYSEQC_ConductorMates::ProvideContext(FEnvQueryInstance& QueryInstance, FEn
 	const APawn* OwnerPawn = Cast<APawn>(Owner);
 	const AAIController* Controller = IsValid(OwnerPawn) ? OwnerPawn->GetController<AAIController>() : Cast<AAIController>(Owner);
 
+	TArray<FVector> Points;
+	CollectMatePoints(Controller, Points);
+	UEnvQueryItemType_Point::SetContextHelper(ContextData, Points);
+}
+
+void UYSEQC_ConductorMates::CollectMatePoints(const AAIController* Controller, TArray<FVector>& OutPoints)
+{
 	if ( IsValid(Controller) == false || IsValid(Controller->GetAIPerceptionComponent()) == false )
 	{
 		return;
@@ -30,8 +37,6 @@ void UYSEQC_ConductorMates::ProvideContext(FEnvQueryInstance& QueryInstance, FEn
 
 	// UAISense_Team 은 보낸 본인을 거르지 않는다.
 	Mates.Remove(Controller->GetPawn());
-
-	TArray<FVector> Points;
 
 	for ( const AActor* Mate : Mates )
 	{
@@ -49,8 +54,6 @@ void UYSEQC_ConductorMates::ProvideContext(FEnvQueryInstance& QueryInstance, FEn
 			continue;
 		}
 
-		Points.Add(Point);
+		OutPoints.Add(Point);
 	}
-
-	UEnvQueryItemType_Point::SetContextHelper(ContextData, Points);
 }

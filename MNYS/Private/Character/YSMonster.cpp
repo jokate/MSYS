@@ -70,6 +70,7 @@ void AYSMonster::PostInitializeComponents()
 	{
 		StaggerGrade = Species->StaggerGrade;
 		GroggyProfile = Species->GroggyProfile;
+		Experience = Species->Experience;
 	}
 
 	if ( GetDefault<UYSDeveloperSettings>()->GetStaggerRule(StaggerGrade).bHasGroggy )

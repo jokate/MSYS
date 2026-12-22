@@ -14,6 +14,7 @@ enum class EYSStatSource : uint8
 {
 	Run,
 	Parts,
+	Growth,
 	Count UMETA(Hidden),
 };
 ENUM_RANGE_BY_COUNT(EYSStatSource, EYSStatSource::Count);
@@ -58,6 +59,7 @@ private :
 
 	void HandleRunEffectsChanged();
 	void HandleMemberPartsChanged(int32 ChangedMember);
+	void HandleMemberCardsChanged(int32 ChangedMember);
 
 	UYSAbilitySystemComponent* GetASC() const;
 
@@ -67,4 +69,5 @@ private :
 
 	FDelegateHandle RunEffectsHandle;
 	FDelegateHandle PartsHandle;
+	FDelegateHandle CardsHandle;
 };

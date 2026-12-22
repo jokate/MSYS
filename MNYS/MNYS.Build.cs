@@ -13,7 +13,7 @@ public class MNYS : ModuleRules
 			"UMG", "AnimGraphRuntime", "Niagara", "LevelSequence", "MovieScene", "NavigationSystem", "StateTreeModule", "PhysicsCore"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "AnimationLocomotionLibraryRuntime", "GameplayStateTreeModule", "Slate", "SlateCore", "CommonUI", "CommonInput" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AnimationLocomotionLibraryRuntime", "GameplayStateTreeModule", "PropertyBindingUtils", "Slate", "SlateCore", "CommonUI", "CommonInput" });
 
 		PublicIncludePaths.AddRange(new string[] {"MNYS"});
 

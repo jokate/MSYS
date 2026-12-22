@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "StateTreePropertyRef.h"
 #include "StateTreeTaskBase.h"
 #include "YSAIStateTreeTaskInstanceData.h"
 #include "General/YSEnum.h"
@@ -78,7 +79,7 @@ public :
 	float TimeLeft = 0.f;
 };
 
-/** 걷기 · 쉬기를 묶은 대기 상태에 둔다. 점을 Team Sense 로 알리고, 그 점에 닿았는지를 지휘자 장부 「도착함」에 적는다. 알릴 때 명단에 없거나 지휘자나 Pawn 이 없으면 실패하므로 그 상태에 「끝남 → Root」 전이가 있어야 한다. */
+/** 걷기 · 쉬기를 묶은 대기 상태에 둔다. 점을 Team Sense 로 알리고, 그 점과 닿았는지를 AI 컨트롤러에 적는다. 알릴 때 명단에 없거나 지휘자나 Pawn 이 없으면 실패하므로 그 상태에 「끝남 → Root」 전이가 있어야 한다. */
 USTRUCT(DisplayName = "대기 점 알리기")
 struct MNYS_API FYSClaimWaitPointTask : public FStateTreeTaskCommonBase
 {
@@ -91,6 +92,30 @@ public :
 	virtual EStateTreeRunStatus EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const override;
 	virtual EStateTreeRunStatus Tick(FStateTreeExecutionContext& Context, const float DeltaTime) const override;
 	virtual void ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const override;
+};
+
+USTRUCT()
+struct MNYS_API FYSStateTree_KeepWaitPoint
+{
+	GENERATED_BODY()
+
+public :
+	// Run Env Query 의 Result 처럼 흐름의 매개변수 「대기 점」에 바로 쓴다.
+	UPROPERTY(EditAnywhere, Category = "Out", meta = (DisplayName = "대기 점", RefType = "/Script/CoreUObject.Vector"))
+	FStateTreePropertyRef WaitPoint;
+};
+
+/** 판단 흐름에 들어올 때 지난 대기 점을 다시 쓸 수 있으면 그 점을 내보내고 성공한다. 못 쓰면 실패하므로 실패 전이가 EQS 로 가야 한다. */
+USTRUCT(DisplayName = "대기 점 유지")
+struct MNYS_API FYSKeepWaitPointTask : public FStateTreeTaskCommonBase
+{
+	GENERATED_BODY()
+
+public :
+	using FInstanceDataType = FYSStateTree_KeepWaitPoint;
+
+	virtual const UStruct* GetInstanceDataType() const override { return FInstanceDataType::StaticStruct(); }
+	virtual EStateTreeRunStatus EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const override;
 };
 
 USTRUCT()

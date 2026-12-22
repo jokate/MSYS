@@ -40,6 +40,7 @@ public :
 	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, StatSYN);
 	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, IncomingDamage);
 	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, IncomingDamageMultiplier);
+	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, CooldownMultiplier);
 	
  
 	/** Health 가 0에 도달했을 때. 스쿼드가 구독해 강제 태그를 건다. */
@@ -80,6 +81,8 @@ protected :
 	FGameplayAttributeData MoveSpeed;
 	UPROPERTY(BlueprintReadOnly, Category = "YS | Combat")
 	FGameplayAttributeData IncomingDamageMultiplier;
+	UPROPERTY(BlueprintReadOnly, Category = "YS | Combat")
+	FGameplayAttributeData CooldownMultiplier;
 	
 	UPROPERTY(BlueprintReadOnly, Category = "YS | Stat")
 	FGameplayAttributeData StatHP;

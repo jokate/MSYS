@@ -4,9 +4,9 @@
 #include "AI/StateTree/Task/YSAIStateTreeTask.h"
 
 #include "StateTreeExecutionContext.h"
+#include "AI/YSAIController.h"
 #include "Character/YSMonster.h"
 #include "Data/YSDataStruct.h"
-#include "GameFramework/Controller.h"
 #include "Perception/AIPerceptionSystem.h"
 #include "Perception/AISense_Team.h"
 #include "Subsystem/YSConductorSubsystem.h"
@@ -52,12 +52,6 @@ namespace
 		InOutPermits.RemoveAll([Species](EYSConductorPermit Permit) { return Species->AllowedPermits.Contains(Permit) == false; });
 	}
 
-	APawn* GetOwnerControllerPawn(const FStateTreeExecutionContext& Context)
-	{
-		const AController* Controller = Cast<AController>(Context.GetOwner());
-		return IsValid(Controller) ? Controller->GetPawn() : nullptr;
-	}
-
 	TArray<EYSConductorPermit> MakeRequests(const FYSStateTree_RequestPermits& InstanceData, bool bArrived)
 	{
 		if ( InstanceData.bIsAbilityActive )
@@ -97,15 +91,14 @@ EStateTreeRunStatus FYSClaimWaitPointTask::EnterState(FStateTreeExecutionContext
 	InstanceData.SeenPoint = InstanceData.WaitPoint;
 	InstanceData.bClaimed = false;
 
-	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
-	const APawn* Pawn = GetOwnerControllerPawn(Context);
+	AYSAIController* Controller = Cast<AYSAIController>(Context.GetOwner());
 
-	if ( IsValid(Conductor) == false || IsValid(Pawn) == false )
+	if ( IsValid(UYSConductorSubsystem::Get(Context.GetWorld())) == false || IsValid(Controller) == false || IsValid(Controller->GetPawn()) == false )
 	{
 		return EStateTreeRunStatus::Failed;
 	}
 
-	Conductor->SetArrived(Pawn, false);
+	Controller->SetArrived(false);
 	return EStateTreeRunStatus::Running;
 }
 
@@ -113,7 +106,8 @@ EStateTreeRunStatus FYSClaimWaitPointTask::Tick(FStateTreeExecutionContext& Cont
 {
 	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
 	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
-	APawn* Pawn = GetOwnerControllerPawn(Context);
+	AYSAIController* Controller = Cast<AYSAIController>(Context.GetOwner());
+	APawn* Pawn = IsValid(Controller) ? Controller->GetPawn() : nullptr;
 
 	if ( IsValid(Conductor) == false || IsValid(Pawn) == false )
 	{
@@ -124,7 +118,14 @@ EStateTreeRunStatus FYSClaimWaitPointTask::Tick(FStateTreeExecutionContext& Cont
 	{
 		InstanceData.SeenPoint = InstanceData.WaitPoint;
 		InstanceData.bClaimed = ReportTeamEvent(InstanceData, Conductor, Pawn);
-		return InstanceData.bClaimed ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Failed;
+
+		if ( InstanceData.bClaimed == false )
+		{
+			return EStateTreeRunStatus::Failed;
+		}
+
+		Controller->RememberWaitPoint(InstanceData.WaitPoint);
+		return EStateTreeRunStatus::Running;
 	}
 
 	if ( InstanceData.bClaimed == false )
@@ -139,20 +140,34 @@ EStateTreeRunStatus FYSClaimWaitPointTask::Tick(FStateTreeExecutionContext& Cont
 		return EStateTreeRunStatus::Failed;
 	}
 
-	Conductor->SetArrived(Pawn, FVector::Dist2D(Pawn->GetActorLocation(), InstanceData.WaitPoint) <= InstanceData.ArriveTolerance);
+	Controller->SetArrived(FVector::Dist2D(Pawn->GetActorLocation(), InstanceData.WaitPoint) <= InstanceData.ArriveTolerance);
 	return EStateTreeRunStatus::Running;
 }
 
 void FYSClaimWaitPointTask::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
 {
-	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
+	AYSAIController* Controller = Cast<AYSAIController>(Context.GetOwner());
 
-	if ( IsValid(Conductor) == false )
+	if ( IsValid(Controller) == false )
 	{
 		return;
 	}
 
-	Conductor->SetArrived(GetOwnerControllerPawn(Context), false);
+	Controller->SetArrived(false);
+}
+
+EStateTreeRunStatus FYSKeepWaitPointTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
+{
+	const FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
+	const AYSAIController* Controller = Cast<AYSAIController>(Context.GetOwner());
+	FVector* WaitPoint = InstanceData.WaitPoint.GetMutablePtr<FVector>(Context);
+
+	if ( IsValid(Controller) == false || WaitPoint == nullptr )
+	{
+		return EStateTreeRunStatus::Failed;
+	}
+
+	return Controller->FindKeptWaitPoint(*WaitPoint) ? EStateTreeRunStatus::Succeeded : EStateTreeRunStatus::Failed;
 }
 
 EStateTreeRunStatus FYSRequestPermitsTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
@@ -167,14 +182,15 @@ EStateTreeRunStatus FYSRequestPermitsTask::Tick(FStateTreeExecutionContext& Cont
 {
 	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
 	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
-	const APawn* Pawn = GetOwnerControllerPawn(Context);
+	const AYSAIController* Controller = Cast<AYSAIController>(Context.GetOwner());
+	const APawn* Pawn = IsValid(Controller) ? Controller->GetPawn() : nullptr;
 
 	if ( IsValid(Conductor) == false || IsValid(Pawn) == false )
 	{
 		return EStateTreeRunStatus::Running;
 	}
 
-	TArray<EYSConductorPermit> Requests = MakeRequests(InstanceData, Conductor->IsArrived(Pawn));
+	TArray<EYSConductorPermit> Requests = MakeRequests(InstanceData, Controller->IsArrived());
 	FilterBySpecies(Pawn, Requests);
 
 	if ( Requests == InstanceData.SentPermits )
@@ -191,9 +207,16 @@ void FYSRequestPermitsTask::ExitState(FStateTreeExecutionContext& Context, const
 {
 	FInstanceDataType& InstanceData = Context.GetInstanceData<FInstanceDataType>(*this);
 	UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
-	const APawn* Pawn = GetOwnerControllerPawn(Context);
+	AYSAIController* Controller = Cast<AYSAIController>(Context.GetOwner());
 
 	InstanceData.SentPermits.Reset();
+
+	if ( IsValid(Controller) == false )
+	{
+		return;
+	}
+
+	Controller->SetArrived(true);
 
 	if ( IsValid(Conductor) == false )
 	{
@@ -201,6 +224,5 @@ void FYSRequestPermitsTask::ExitState(FStateTreeExecutionContext& Context, const
 	}
 
 	// 받은 박자는 거두지 않는다. 「박자 접근」 상태가 이어서 쓴다.
-	Conductor->SetRequests(Pawn, {});
-	Conductor->SetArrived(Pawn, true);
+	Conductor->SetRequests(Controller->GetPawn(), {});
 }
