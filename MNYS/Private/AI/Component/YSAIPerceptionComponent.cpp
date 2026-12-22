@@ -9,6 +9,7 @@
 #include "Perception/AISense_Damage.h"
 #include "Perception/AISense_Hearing.h"
 #include "Perception/AISense_Sight.h"
+#include "YSBattleActor.h"
 
 namespace
 {
@@ -97,6 +98,40 @@ void UYSAIPerceptionComponent::ForgetDeadActor(AActor* DeadActor)
 			Targeting->ResetBestTargetActor();
 		}
 	}
+}
+
+bool UYSAIPerceptionComponent::IsAnyoneEngagedWith(const AActor* Target)
+{
+	if ( IsValid(Target) == false )
+	{
+		return false;
+	}
+
+	for ( TActorIterator<AYSAIController> It(Target->GetWorld()); It; ++It )
+	{
+		const UYSAIPerceptionComponent* Perception = It->MainPerceptionComponent;
+
+		if ( IsValid(Perception) && Perception->IsEngagedWith(*Target) )
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool UYSAIPerceptionComponent::IsEngagedWith(const AActor& Target) const
+{
+	const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(GetControlledPawn());
+
+	if ( BattleActor == nullptr || BattleActor->IsDead() )
+	{
+		return false;
+	}
+
+	// BestTarget 은 놓친 뒤에도 남고, 교대로 숨은 대원을 가리키기도 해서 쓰지 않는다.
+	const FActorPerceptionInfo* Info = GetActorInfo(Target);
+	return Info != nullptr && Info->bIsHostile && Info->HasAnyKnownStimulus();
 }
 
 bool UYSAIPerceptionComponent::MatchesAffiliation(const FActorPerceptionInfo& Info, EYSPerceptionAffiliation Affiliation)

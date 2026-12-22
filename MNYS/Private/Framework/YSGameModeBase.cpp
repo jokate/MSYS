@@ -468,19 +468,3 @@ void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Lev
 		Outpost->FinishSpawning(SpawnTransform);
 	}
 }
-
-const AYSZoneSlot* AYSGameModeBase::FindZoneSlotAt(const FVector& Location) const
-{
-	// 구역 띄우기와 같은 자리 목록 · 같은 상자 거리를 쓴다. 상자 안이면 거리가 0 이다.
-	for ( const TWeakObjectPtr<AYSZoneSlot>& WeakSlot : ZoneSlots )
-	{
-		const AYSZoneSlot* ZoneSlot = WeakSlot.Get();
-
-		if ( ZoneSlot != nullptr && ZoneSlot->GetDistanceTo(Location) <= 0.f )
-		{
-			return ZoneSlot;
-		}
-	}
-
-	return nullptr;
-}

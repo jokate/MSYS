@@ -44,7 +44,7 @@ public :
 	virtual bool IsMet(const AYSPlayerController& Controller, const AActor* Target) const override;
 };
 
-/** 조종 중인 폰이 적이 남은 구역의 자리 상자 안에 있지 않다. 구역 밖 · 정화한 구역 · 본부는 참이다. 대상은 보지 않는다. */
+/** 조종 중인 폰을 기억하는 적이 하나도 없다. 런인지, 어느 구역에 있는지는 보지 않는다. 대상도 보지 않는다. */
 USTRUCT(meta = (DisplayName = "비전투"))
 struct MNYS_API FYSInteractionCondition_OutOfCombat : public FYSInteractionCondition
 {

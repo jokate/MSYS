@@ -30,6 +30,9 @@ public:
 	// 죽은 대상을 퍼셉션 시스템에서 빼고, 모든 AI 가 즉시 잊게 하고, 쥔 타겟이면 비운다.
 	static void ForgetDeadActor(AActor* DeadActor);
 
+	// 살아 있는 적 중 하나라도 Target 을 기억하나. 놓친 뒤에는 감각의 MaxAge 만큼 더 기억한다. 부를 때마다 AI 컨트롤러를 모두 돌므로 틱에서 부르지 않는다.
+	static bool IsAnyoneEngagedWith(const AActor* Target);
+
 public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -63,6 +66,7 @@ public :
 	bool GetOtherFightSeconds(float& OutSeconds) const;
 
 private :
+	bool IsEngagedWith(const AActor& Target) const;
 	void UpdateOpeningTrack();
 	void ClearOpeningTrack();
 	APawn* GetControlledPawn() const;
