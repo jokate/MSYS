@@ -76,7 +76,7 @@ void AYSCharacterBase::HandleDeath()
 		Movement->StopMovementImmediately();
 	}
 
-	UYSAIPerceptionComponent::ForgetDeadActor(this);
+	UYSAIPerceptionComponent::RemoveSource(this);
 
 	if ( CorpseLifeTime > 0.f )
 	{

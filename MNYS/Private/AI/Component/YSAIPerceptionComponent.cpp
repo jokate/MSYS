@@ -64,19 +64,32 @@ AActor* UYSAIPerceptionComponent::GetBestTarget(const AActor* Actor)
 	return TargetingCollections.IsValid() ? TargetingCollections->GetBestTargetActor() : nullptr;
 }
 
-void UYSAIPerceptionComponent::ForgetDeadActor(AActor* DeadActor)
+void UYSAIPerceptionComponent::AddSource(AActor* Source)
 {
-	if ( IsValid(DeadActor) == false )
+	if ( IsValid(Source) == false )
 	{
 		return;
 	}
 
-	UWorld* World = DeadActor->GetWorld();
+	if ( UAIPerceptionSystem* PerceptionSystem = UAIPerceptionSystem::GetCurrent(Source->GetWorld()) )
+	{
+		PerceptionSystem->RegisterSourceForSenseClass(UAISense_Sight::StaticClass(), *Source);
+	}
+}
 
-	// 앞으로 아무 감각에도 잡히지 않게 한다. 자동 등록된 폰도 여기서 빠진다.
+void UYSAIPerceptionComponent::RemoveSource(AActor* Source)
+{
+	if ( IsValid(Source) == false )
+	{
+		return;
+	}
+
+	UWorld* World = Source->GetWorld();
+
+	// 앞으로 아무 감각에도 잡히지 않게 한다.
 	if ( UAIPerceptionSystem* PerceptionSystem = UAIPerceptionSystem::GetCurrent(World) )
 	{
-		PerceptionSystem->UnregisterSource(*DeadActor);
+		PerceptionSystem->UnregisterSource(*Source);
 	}
 
 	// 이미 기억한 자극은 MaxAge 동안 남으므로 지금 잊게 한다.
@@ -89,13 +102,74 @@ void UYSAIPerceptionComponent::ForgetDeadActor(AActor* DeadActor)
 			continue;
 		}
 
-		Perception->ForgetActor(DeadActor);
+		Perception->ForgetActor(Source);
 
 		const TSharedPtr<FYSTargetingActorCollections>& Targeting = Perception->GetTargetingActorCollections();
 
-		if ( Targeting.IsValid() && Targeting->GetBestTargetActor() == DeadActor )
+		if ( Targeting.IsValid() && Targeting->GetBestTargetActor() == Source )
 		{
 			Targeting->ResetBestTargetActor();
+		}
+	}
+}
+
+void UYSAIPerceptionComponent::HandOverTarget(const AActor* From, AActor* To)
+{
+	if ( IsValid(From) == false || IsValid(To) == false )
+	{
+		return;
+	}
+
+	for ( TActorIterator<AYSAIController> It(To->GetWorld()); It; ++It )
+	{
+		UYSAIPerceptionComponent* Perception = It->MainPerceptionComponent;
+
+		if ( IsValid(Perception) == false )
+		{
+			continue;
+		}
+
+		Perception->HandOverMemory(*From, *To);
+
+		const TSharedPtr<FYSTargetingActorCollections>& Targeting = Perception->GetTargetingActorCollections();
+
+		if ( Targeting.IsValid() && Targeting->GetBestTargetActor() == From )
+		{
+			Targeting->SetBestTargetActor(To);
+		}
+	}
+}
+
+void UYSAIPerceptionComponent::HandOverMemory(const AActor& From, AActor& To)
+{
+	const FActorPerceptionInfo* FromInfo = GetActorInfo(From);
+
+	if ( FromInfo == nullptr || FromInfo->HasAnyKnownStimulus() == false )
+	{
+		return;
+	}
+
+	// To 의 칸을 만들면 FromInfo 가 가리키는 자리가 옮겨질 수 있어 먼저 복사한다.
+	TArray<FAIStimulus> Memory = FromInfo->LastSensedStimuli;
+	const FAISenseID SightSense = UAISense::GetSenseID<UAISense_Sight>();
+
+	// To 는 아직 시야 검사를 받지 않았다. 보는 중이던 기억은 방금 놓친 것으로 넘기고, 실제로 보이면 시야 감각이 다시 켠다.
+	if ( Memory.IsValidIndex(SightSense) && Memory[SightSense].IsActive() )
+	{
+		Memory[SightSense].MarkNoLongerSensed();
+		Memory[SightSense].SetStimulusAge(0.f);
+	}
+
+	// 기억 칸은 성공한 자극이 들어와야 생긴다. 내용은 바로 아래에서 덮는다.
+	RegisterStimulus(&To, FAIStimulus(*GetDefault<UAISense_Sight>(), 1.f, To.GetActorLocation(), To.GetActorLocation()));
+	ProcessStimuli();
+
+	for ( FActorPerceptionContainer::TIterator It = GetPerceptualDataIterator(); It; ++It )
+	{
+		if ( It->Value.Target == &To )
+		{
+			It->Value.LastSensedStimuli = MoveTemp(Memory);
+			return;
 		}
 	}
 }
@@ -129,7 +203,7 @@ bool UYSAIPerceptionComponent::IsEngagedWith(const AActor& Target) const
 		return false;
 	}
 
-	// BestTarget 은 놓친 뒤에도 남고, 교대로 숨은 대원을 가리키기도 해서 쓰지 않는다.
+	// BestTarget 은 놓친 뒤에도 남아서 쓰지 않는다.
 	const FActorPerceptionInfo* Info = GetActorInfo(Target);
 	return Info != nullptr && Info->bIsHostile && Info->HasAnyKnownStimulus();
 }

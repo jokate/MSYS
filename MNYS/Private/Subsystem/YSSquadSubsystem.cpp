@@ -5,6 +5,7 @@
 
 #include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
+#include "AI/Component/YSAIPerceptionComponent.h"
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Abilities/GameplayAbilityTypes.h"
@@ -640,6 +641,9 @@ void UYSSquadSubsystem::PerformTag(int32 NewSlot, bool bSwitchAttack, bool bOpen
 	ClearBenchHold();
 
 	SetPawnActive(NewPawn, true);
+
+	// 숨기면 AI 가 이전 대원을 잊는다. 그 전에 새 대원으로 넘겨 싸움이 끊기지 않게 한다.
+	UYSAIPerceptionComponent::HandOverTarget(OldPawn, NewPawn);
 	SetPawnActive(OldPawn, false);
 
 	// 소유권 이전 — 카메라는 짧게 블렌드해야 교대가 뚝 끊기지 않는다
@@ -756,6 +760,12 @@ void UYSSquadSubsystem::SetPawnActive(APawn* Pawn, bool bActive)
 	Pawn->SetActorEnableCollision(bActive);
 	
 	Pawn->SetActorTickEnabled(bActive);
+
+	// 나올 때 넣는 것은 AYSCharacterPlayer::PossessedBy 가 한다.
+	if (bActive == false)
+	{
+		UYSAIPerceptionComponent::RemoveSource(Pawn);
+	}
 }
 
 bool UYSSquadSubsystem::IsTagOnCooldown() const

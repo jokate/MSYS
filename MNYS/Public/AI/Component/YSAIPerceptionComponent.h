@@ -27,8 +27,14 @@ public:
 	static AActor* GetBestTarget(const AActor* Actor);
 	static bool MatchesAffiliation(const FActorPerceptionInfo& Info, EYSPerceptionAffiliation Affiliation);
 
-	// 죽은 대상을 퍼셉션 시스템에서 빼고, 모든 AI 가 즉시 잊게 하고, 쥔 타겟이면 비운다.
-	static void ForgetDeadActor(AActor* DeadActor);
+	// 대상을 시야로 볼 수 있는 대상에 넣는다. 폰 자동 등록은 DefaultGame.ini 에서 껐으므로 몬스터가 봐야 하는 폰은 이걸 불러야 한다.
+	static void AddSource(AActor* Source);
+
+	// 죽거나 필드에서 빠진 대상을 퍼셉션 시스템에서 빼고, 모든 AI 가 즉시 잊게 하고, 쥔 타겟이면 비운다.
+	static void RemoveSource(AActor* Source);
+
+	// From 에 대한 기억을 나이 · 마지막 위치 그대로 To 의 것으로 옮기고, 타겟으로 쥐었으면 To 로 바꿔 쥔다.
+	static void HandOverTarget(const AActor* From, AActor* To);
 
 	// 살아 있는 적 중 하나라도 Target 을 기억하나. 놓친 뒤에는 감각의 MaxAge 만큼 더 기억한다. 부를 때마다 AI 컨트롤러를 모두 돌므로 틱에서 부르지 않는다.
 	static bool IsAnyoneEngagedWith(const AActor* Target);
@@ -67,6 +73,7 @@ public :
 
 private :
 	bool IsEngagedWith(const AActor& Target) const;
+	void HandOverMemory(const AActor& From, AActor& To);
 	void UpdateOpeningTrack();
 	void ClearOpeningTrack();
 	APawn* GetControlledPawn() const;

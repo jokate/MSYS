@@ -5,6 +5,7 @@
 
 #include "EnhancedInputSubsystems.h"
 #include "YSAbilitySystemComponent.h"
+#include "AI/Component/YSAIPerceptionComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCameraManageComponent.h"
@@ -205,6 +206,9 @@ void AYSCharacterPlayer::PossessedBy(AController* NewController)
 	// 어빌리티 부여보다 스탯 초기화가 먼저다. 쿨다운/배율이 어트리뷰트를 참조하므로 기본값 상태에서 부여되면 첫 산출이 어긋난다.
 	AbilitySystemComponent->ApplyStatInitialization();
 	AbilitySystemComponent->GiveInitAbility();
+
+	// 몬스터는 조종 중인 폰만 본다. 스쿼드 없이 시작하는 맵도 여기를 지난다.
+	UYSAIPerceptionComponent::AddSource(this);
 }
 
 void AYSCharacterPlayer::ProcessMovementInput(const FVector2D& InputDir)
