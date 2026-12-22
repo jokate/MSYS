@@ -13,7 +13,7 @@ class UInputAction;
 class UProgressBar;
 class UTextBlock;
 
-/** 스킬 한 칸. 남은 충전 수와 다음 충전까지의 쿨다운을 보인다. 값은 UYSCombatHUDComponent 가 쿨다운 변경 알림으로 내리고, 막대만 여기서 줄인다. 입력을 적은 칸은 지금 입력 상태에서 그 입력에 묶인 스킬로 바뀐다. */
+/** 스킬 한 칸. 남은 충전 수와 다음 충전까지의 쿨다운을 보인다. 값은 UYSCombatHUDComponent 가 쿨다운 변경 알림으로 내리고, 막대와 남은 초만 여기서 줄인다. 남은 충전이 없으면 칸을 흐리게 한다. 입력을 적은 칸은 지금 입력 상태에서 그 입력에 묶인 스킬로 바뀐다. */
 UCLASS(Abstract)
 class MNYS_API UYSSkillSlotWidget : public UUserWidget
 {
@@ -43,6 +43,7 @@ protected :
 	void OnChargesChanged(int32 Available, int32 MaxCharges);
 
 private :
+	void RefreshRecharge();
 	float GetNow() const;
 	void ShowName(const FText& InName);
 
@@ -57,6 +58,9 @@ private :
 
 	UPROPERTY(EditAnywhere, Category = "YS | HUD", meta = (DisplayName = "평소 이름"))
 	FText SkillName;
+
+	UPROPERTY(EditAnywhere, Category = "YS | HUD", meta = (DisplayName = "쓸 수 없을 때 불투명도", ClampMin = "0", ClampMax = "1"))
+	float UnusableOpacity = 0.35f;
 
 	UPROPERTY(Transient)
 	TSubclassOf<UGameplayAbility> BoundAbility;
@@ -73,6 +77,10 @@ private :
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> RechargeBar;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RechargeText;
+
 	float RechargeEndTime = 0.f;
 	float RechargeDuration = 0.f;
+	bool bHasCharge = true;
 };

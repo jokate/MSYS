@@ -44,6 +44,8 @@ void UYSSkillSlotWidget::ShowName(const FText& InName)
 
 void UYSSkillSlotWidget::SetCharges(int32 Available, int32 MaxCharges)
 {
+	bHasCharge = Available > 0;
+
 	if ( IsValid(ChargeText) )
 	{
 		ChargeText->SetText(FText::FromString(FString::Printf(TEXT("%d/%d"), Available, MaxCharges)));
@@ -57,35 +59,56 @@ void UYSSkillSlotWidget::SetRecharge(float EndTime, float Duration)
 {
 	RechargeEndTime = EndTime;
 	RechargeDuration = Duration;
-
-	if ( IsValid(RechargeBar) == false )
-	{
-		return;
-	}
-
-	const bool bRecharging = RechargeEndTime > GetNow() && RechargeDuration > 0.f;
-	RechargeBar->SetVisibility(bRecharging ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	RefreshRecharge();
 }
 
 void UYSSkillSlotWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
-	if ( IsValid(RechargeBar) == false || RechargeDuration <= 0.f )
+	if ( RechargeDuration <= 0.f )
 	{
 		return;
 	}
 
-	const float Remaining = RechargeEndTime - GetNow();
+	RefreshRecharge();
+}
 
-	if ( Remaining <= 0.f )
+void UYSSkillSlotWidget::RefreshRecharge()
+{
+	const float Remaining = RechargeDuration > 0.f ? FMath::Max(RechargeEndTime - GetNow(), 0.f) : 0.f;
+	const bool bRecharging = Remaining > 0.f;
+	const bool bUsable = bHasCharge || bRecharging == false;
+
+	if ( bRecharging == false )
 	{
-		RechargeBar->SetVisibility(ESlateVisibility::Collapsed);
-		return;
+		RechargeDuration = 0.f;
 	}
 
-	// 차오르는 막대다. 남은 시간이 줄수록 찬다.
-	RechargeBar->SetPercent(FMath::Clamp(1.f - Remaining / RechargeDuration, 0.f, 1.f));
+	if ( IsValid(RechargeBar) )
+	{
+		// 차오르는 막대다. 남은 시간이 줄수록 찬다.
+		RechargeBar->SetPercent(bRecharging ? FMath::Clamp(1.f - Remaining / RechargeDuration, 0.f, 1.f) : 0.f);
+		RechargeBar->SetVisibility(bRecharging ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+
+	if ( IsValid(RechargeText) )
+	{
+		RechargeText->SetText(FText::FromString(FString::Printf(TEXT("%.1f"), Remaining)));
+		RechargeText->SetVisibility(bUsable ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	}
+
+	const float ContentOpacity = bUsable ? 1.f : UnusableOpacity;
+
+	if ( IsValid(KeyIcon) )
+	{
+		KeyIcon->SetRenderOpacity(ContentOpacity);
+	}
+
+	if ( IsValid(NameText) )
+	{
+		NameText->SetRenderOpacity(ContentOpacity);
+	}
 }
 
 float UYSSkillSlotWidget::GetNow() const
