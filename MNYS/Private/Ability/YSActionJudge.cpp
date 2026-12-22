@@ -124,6 +124,11 @@ UGameplayAbility* UYSActionJudge::JudgeStart(const TArray<FGameplayTag>& Intents
 
 			UE_LOG(LogYSJudge, Warning, TEXT("[판정] %s 시작 조건은 맞았는데 발동하지 못했다."), *GetNameSafe(AbilitySpec->Ability));
 		}
+
+		if ( IsBoundOnCooldown(Intent) )
+		{
+			return nullptr;
+		}
 	}
 
 	return nullptr;
@@ -158,6 +163,33 @@ const UGameplayAbility* UYSActionJudge::FindStartable(const FGameplayAbilitySpec
 	}
 
 	return Source;
+}
+
+bool UYSActionJudge::IsBoundOnCooldown(const FGameplayTag& Intent) const
+{
+	const UYSAbilitySystemComponent* ASC = GetOwnerASC();
+
+	for ( const FGameplayAbilitySpecHandle& AbilitySpecHandle : ASC->AbilitySpecHandles )
+	{
+		const FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromHandle(AbilitySpecHandle);
+
+		if ( AbilitySpec == nullptr || AbilitySpec->Ability == nullptr )
+		{
+			continue;
+		}
+
+		if ( AbilitySpec->GetDynamicSpecSourceTags().HasTagExact(Intent) == false )
+		{
+			continue;
+		}
+
+		if ( AbilitySpec->Ability->CheckCooldown(AbilitySpecHandle, ASC->AbilityActorInfo.Get()) == false )
+		{
+			return true;
+		}
+	}
+
+	return false;
 }
 
 const UYSAbilityPlaybackBase* UYSActionJudge::Preview(const TArray<FGameplayTag>& Intents) const
@@ -202,6 +234,11 @@ const UYSAbilityPlaybackBase* UYSActionJudge::Preview(const TArray<FGameplayTag>
 			{
 				return Ability->PreviewStart(Intent, ASC->GetOwner());
 			}
+		}
+
+		if ( IsBoundOnCooldown(Intent) )
+		{
+			return nullptr;
 		}
 	}
 

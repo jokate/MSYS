@@ -50,6 +50,9 @@ private :
 	/** ② 에서 이 스펙을 켤 수 있는가. 판정과 미리 보기가 같이 쓴다. 켤 수 있으면 시작 조건을 본 인스턴스. */
 	const UGameplayAbility* FindStartable(const FGameplayAbilitySpecHandle& AbilitySpecHandle, const FGameplayTag& Intent, bool bAirborne) const;
 
+	/** 이 의도에 묶인 어빌리티가 쿨다운인가. 쿨다운이면 넓은 의도로 넘기지 않는다. */
+	bool IsBoundOnCooldown(const FGameplayTag& Intent) const;
+
 	void CutAnimatingAbility();
 	void CutAbility(UGameplayAbility* Previous);
 
