@@ -46,9 +46,11 @@ void AYSPlayerController::SetupInputComponent()
 
 	for ( const TPair<TObjectPtr<UInputAction>, TSubclassOf<UYSPopupWidget>>& Pair : PopupActions )
 	{
-		if ( EnhancedInput != nullptr && Pair.Key != nullptr )
+		const UInputAction* Action = Pair.Key;
+
+		if ( EnhancedInput != nullptr && Action != nullptr )
 		{
-			EnhancedInput->BindAction(Pair.Key.Get(), ETriggerEvent::Started, this, &ThisClass::OpenPopup, Pair.Value);
+			EnhancedInput->BindAction(Action, ETriggerEvent::Started, this, &ThisClass::OpenPopup, Pair.Value, Action);
 		}
 	}
 }
@@ -218,7 +220,7 @@ void AYSPlayerController::AddYawInput(float Val)
 	Super::AddYawInput(Val);
 }
 
-void AYSPlayerController::OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass)
+void AYSPlayerController::OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass, const UInputAction* OpenAction)
 {
 	if ( CombatHUDComponent == nullptr || PopupClass == nullptr )
 	{
@@ -232,5 +234,5 @@ void AYSPlayerController::OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass)
 		return;
 	}
 
-	CombatHUDComponent->PushPopup(PopupClass);
+	CombatHUDComponent->PushPopup(PopupClass, OpenAction);
 }

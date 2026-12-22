@@ -7,7 +7,7 @@
 
 class UImage;
 class UTextBlock;
-class UYSPartScreenWidget;
+class UYSCraftPageWidget;
 
 /** 제작 목록의 레시피 한 줄. 누르면 화면에 제작을 넘기기만 한다. 무엇을 보일지는 제작 · 파츠 서브시스템에서 읽는다. */
 UCLASS(Abstract)
@@ -16,7 +16,7 @@ class MNYS_API UYSRecipeEntryWidget : public UCommonButtonBase
 	GENERATED_BODY()
 
 public :
-	void Setup(UYSPartScreenWidget* InScreen, FName InRecipeRow);
+	void Setup(UYSCraftPageWidget* InPage, FName InRecipeRow);
 	void Refresh();
 
 	FName GetRecipeRow() const { return RecipeRow; }
@@ -38,6 +38,6 @@ private :
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> CostText;
 
-	TWeakObjectPtr<UYSPartScreenWidget> Screen;
+	TWeakObjectPtr<UYSCraftPageWidget> Page;
 	FName RecipeRow;
 };

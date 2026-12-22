@@ -34,7 +34,7 @@ protected :
 
 	void Interact();
 
-	void OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass);
+	void OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass, const UInputAction* OpenAction);
 
 	/**
 	 * 지금 손이 닿는 대상. 폰과 겹친 대상을 가까운 순으로 낸다.

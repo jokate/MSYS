@@ -1,9 +1,8 @@
 ﻿#include "UI/YSPartScreenWidget.h"
 
-#include "Algo/StableSort.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Character/Components/YSMemberStatComponent.h"
 #include "Components/PanelWidget.h"
-#include "Components/TextBlock.h"
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
 #include "Input/CommonUIInputTypes.h"
@@ -11,8 +10,6 @@
 #include "Parts/YSPartSubsystem.h"
 #include "UI/YSPartMemberWidget.h"
 #include "UI/YSPartSlotWidget.h"
-#include "UI/YSRecipeEntryWidget.h"
-#include "YSDeveloperSettings.h"
 
 UYSPartSubsystem* UYSPartScreenWidget::GetParts() const
 {
@@ -28,7 +25,6 @@ UYSCraftSubsystem* UYSPartScreenWidget::GetCraft() const
 
 void UYSPartScreenWidget::NativeOnInitialized()
 {
-	// Super 가 팝업 공통의 닫기 키를 건다.
 	Super::NativeOnInitialized();
 
 	const auto Bind = [this](const UInputAction* Action, const FSimpleDelegate& Delegate)
@@ -41,8 +37,7 @@ void UYSPartScreenWidget::NativeOnInitialized()
 
 	Bind(QuickMoveAction, FSimpleDelegate::CreateUObject(this, &ThisClass::HandleQuickMoveAction));
 	Bind(DiscardAction, FSimpleDelegate::CreateUObject(this, &ThisClass::HandleDiscardAction));
-	Bind(PrevMemberAction, FSimpleDelegate::CreateUObject(this, &ThisClass::ShiftMember, -1));
-	Bind(NextMemberAction, FSimpleDelegate::CreateUObject(this, &ThisClass::ShiftMember, 1));
+	Bind(NextMemberAction, FSimpleDelegate::CreateUObject(this, &ThisClass::SelectNextMember));
 
 	// 분해는 바인딩하지 않는다. NativeOnKeyDown · NativeOnKeyUp 이 길게 누르기를 잰다.
 }
@@ -51,16 +46,10 @@ void UYSPartScreenWidget::NativeOnActivated()
 {
 	// Super 가 포커스 대상을 묻는다. 그 전에 칸이 있어야 패드가 바로 움직인다.
 	Rebuild();
-	RebuildRecipes();
 
 	if ( UYSPartSubsystem* Parts = GetParts() )
 	{
 		PartsChangedHandle = Parts->OnPartsChanged.AddUObject(this, &ThisClass::RefreshSlots);
-	}
-
-	if ( UYSCraftSubsystem* Craft = GetCraft() )
-	{
-		CraftChangedHandle = Craft->OnCraftChanged.AddUObject(this, &ThisClass::RefreshCraft);
 	}
 
 	// Super 가 엔진 칸의 화면 전용 매핑을 건다.
@@ -74,14 +63,11 @@ void UYSPartScreenWidget::NativeOnDeactivated()
 		Parts->OnPartsChanged.Remove(PartsChangedHandle);
 	}
 
-	if ( UYSCraftSubsystem* Craft = GetCraft() )
-	{
-		Craft->OnCraftChanged.Remove(CraftChangedHandle);
-	}
-
 	DismantlePressedTime = -1.0;
 
-	// 팝업 스택이 이 위젯을 내린다. 여기서 RemoveFromParent 하지 않는다.
+	// 끌던 채 탭을 옮기면 끌기 그림이 다른 탭 위에 남는다.
+	UWidgetBlueprintLibrary::CancelDragDrop();
+
 	Super::NativeOnDeactivated();
 }
 
@@ -155,9 +141,6 @@ void UYSPartScreenWidget::RefreshSlots()
 	{
 		Column->SetPortraitHint(false);
 	}
-
-	// 인벤토리 빈 칸이 제작 가능을 바꾼다.
-	RefreshCraft();
 }
 
 bool UYSPartScreenWidget::RequestMove(const FYSPartLocation& From, const FYSPartLocation& To)
@@ -286,13 +269,13 @@ void UYSPartScreenWidget::SelectMember(int32 Member)
 	}
 }
 
-void UYSPartScreenWidget::ShiftMember(int32 Step)
+void UYSPartScreenWidget::SelectNextMember()
 {
 	const int32 Count = MemberWidgets.Num();
 
 	if ( Count > 1 )
 	{
-		SelectMember((SelectedMember + Step + Count) % Count);
+		SelectMember((SelectedMember + 1) % Count);
 	}
 }
 
@@ -377,108 +360,5 @@ void UYSPartScreenWidget::HandleDismantleAction()
 	{
 		Held = FYSPartLocation();
 		Craft->Dismantle(FocusedSlot);
-	}
-}
-
-bool UYSPartScreenWidget::RequestCraft(FName RecipeRow)
-{
-	UYSCraftSubsystem* Craft = GetCraft();
-	return Craft && Craft->Craft(RecipeRow);
-}
-
-void UYSPartScreenWidget::RebuildRecipes()
-{
-	const UYSCraftSubsystem* Craft = GetCraft();
-
-	if ( RecipePanel == nullptr || RecipeClass == nullptr || Craft == nullptr )
-	{
-		return;
-	}
-
-	RecipePanel->ClearChildren();
-	RecipeWidgets.Reset();
-
-	TArray<FName> Known;
-	Craft->GetKnownRecipes(Known);
-
-	for ( const FName& Row : Known )
-	{
-		UYSRecipeEntryWidget* Entry = CreateWidget<UYSRecipeEntryWidget>(this, RecipeClass);
-		Entry->Setup(this, Row);
-		RecipePanel->AddChild(Entry);
-		RecipeWidgets.Add(Entry);
-	}
-
-	RefreshCraft();
-}
-
-void UYSPartScreenWidget::RefreshCraft()
-{
-	const UYSCraftSubsystem* Craft = GetCraft();
-
-	if ( Craft == nullptr )
-	{
-		return;
-	}
-
-	// 「쇠 4 · 천 2」. 재료 표 순서로, 가진 재료만.
-	if ( MaterialText )
-	{
-		TArray<FText> Lines;
-		const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetMaterialTable();
-
-		for ( const FName& Row : Table ? Table->GetRowNames() : TArray<FName>() )
-		{
-			if ( const int32 Count = Craft->GetMaterial(Row) )
-			{
-				Lines.Add(FText::Format(INVTEXT("{0} {1}"), Craft->FindMaterial(Row)->DisplayName, Count));
-			}
-		}
-
-		MaterialText->SetText(FText::Join(INVTEXT(" · "), Lines));
-	}
-
-	if ( RecipePanel == nullptr )
-	{
-		return;
-	}
-
-	// 화면이 열린 동안 레시피를 줍지 않는다. 그래도 수가 다르면 목록을 새로 만든다.
-	TArray<FName> Known;
-	Craft->GetKnownRecipes(Known);
-
-	if ( Known.Num() != RecipeWidgets.Num() )
-	{
-		RebuildRecipes();
-		return;
-	}
-
-	for ( UYSRecipeEntryWidget* Entry : RecipeWidgets )
-	{
-		Entry->Refresh();
-	}
-
-	// 지금 만들 수 있는 레시피를 위로 올린다 (Design 03 §04). 같은 묶음 안에서는 표 순서다.
-	TArray<UYSRecipeEntryWidget*> Sorted(RecipeWidgets);
-	Algo::StableSortBy(Sorted, [Craft](const UYSRecipeEntryWidget* Entry) { return Craft->GetCraftBlock(Entry->GetRecipeRow()) != EYSCraftBlock::None; });
-
-	// 누른 줄의 클릭 처리 안에서도 불린다. 순서가 같으면 판을 건드리지 않는다.
-	bool bSameOrder = RecipePanel->GetChildrenCount() == Sorted.Num();
-
-	for ( int32 Index = 0; bSameOrder && Index < Sorted.Num(); ++Index )
-	{
-		bSameOrder = RecipePanel->GetChildAt(Index) == Sorted[Index];
-	}
-
-	if ( bSameOrder )
-	{
-		return;
-	}
-
-	RecipePanel->ClearChildren();
-
-	for ( UYSRecipeEntryWidget* Entry : Sorted )
-	{
-		RecipePanel->AddChild(Entry);
 	}
 }

@@ -5,16 +5,17 @@
 #include "Engine/LocalPlayer.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
+#include "InputAction.h"
 #include "Interaction/YSInteractionCondition.h"
 #include "Widgets/SWindow.h"
 
 namespace
 {
-	/** 팝업이 열린 동안 닫기 액션에 매핑된 키를 Slate 보다 먼저 받아 팝업을 닫는다. */
-	class FYSPopupCloseKeyProcessor : public IInputProcessor
+	/** 팝업이 열린 동안 단축키 액션에 매핑된 키를 Slate 보다 먼저 받아 팝업에 넘긴다. */
+	class FYSPopupShortcutKeyProcessor : public IInputProcessor
 	{
 	public :
-		FYSPopupCloseKeyProcessor(UYSPopupWidget& InPopup, TArray<FKey>&& InKeys)
+		FYSPopupShortcutKeyProcessor(UYSPopupWidget& InPopup, TMap<FKey, TWeakObjectPtr<const UInputAction>>&& InKeys)
 			: Popup(&InPopup)
 			, Keys(MoveTemp(InKeys))
 		{
@@ -27,19 +28,20 @@ namespace
 		virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override
 		{
 			UYSPopupWidget* Target = Popup.Get();
+			const TWeakObjectPtr<const UInputAction>* Action = Keys.Find(InKeyEvent.GetKey());
 
-			if ( Target == nullptr || InKeyEvent.IsRepeat() || !Keys.Contains(InKeyEvent.GetKey()) || !IsGameWindowActive(SlateApp, *Target) )
+			if ( Target == nullptr || InKeyEvent.IsRepeat() || Action == nullptr || !IsGameWindowActive(SlateApp, *Target) )
 			{
 				return false;
 			}
 
-			Target->DeactivateWidget();
+			Target->HandleShortcut(Action->Get());
 			return true;
 		}
 
 		virtual const TCHAR* GetDebugName() const override
 		{
-			return TEXT("YSPopupCloseKey");
+			return TEXT("YSPopupShortcutKey");
 		}
 
 	private :
@@ -54,7 +56,7 @@ namespace
 		}
 
 		TWeakObjectPtr<UYSPopupWidget> Popup;
-		TArray<FKey> Keys;
+		TMap<FKey, TWeakObjectPtr<const UInputAction>> Keys;
 	};
 }
 
@@ -69,19 +71,19 @@ void UYSPopupWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
 
-	StartCloseKeyProcessor();
+	StartShortcutKeyProcessor();
 }
 
 void UYSPopupWidget::NativeOnDeactivated()
 {
-	StopCloseKeyProcessor();
+	StopShortcutKeyProcessor();
 
 	Super::NativeOnDeactivated();
 }
 
 void UYSPopupWidget::NativeDestruct()
 {
-	StopCloseKeyProcessor();
+	StopShortcutKeyProcessor();
 
 	Super::NativeDestruct();
 }
@@ -96,34 +98,50 @@ const FYSInteractionCondition* UYSPopupWidget::FindUnmetOpenCondition(const AYSP
 	return FindUnmetInteractionCondition(OpenConditions, Controller, nullptr);
 }
 
-void UYSPopupWidget::StartCloseKeyProcessor()
+void UYSPopupWidget::StartShortcutKeyProcessor()
 {
 	const ULocalPlayer* LocalPlayer = GetOwningLocalPlayer();
 	const UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer != nullptr ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
 
-	if ( CloseAction == nullptr || InputSubsystem == nullptr || CloseKeyProcessor.IsValid() || !FSlateApplication::IsInitialized() )
+	if ( InputSubsystem == nullptr || ShortcutKeyProcessor.IsValid() || !FSlateApplication::IsInitialized() )
 	{
 		return;
 	}
 
 	// 지금 켜진 매핑 컨텍스트에서 찾는다. 키를 바꾸면 다음에 열 때 따라간다.
-	TArray<FKey> Keys = InputSubsystem->QueryKeysMappedToAction(CloseAction);
+	TArray<const UInputAction*> Actions;
+	GetShortcutActions(Actions);
+
+	TMap<FKey, TWeakObjectPtr<const UInputAction>> Keys;
+
+	for ( const UInputAction* Action : Actions )
+	{
+		if ( Action == nullptr )
+		{
+			continue;
+		}
+
+		for ( const FKey& Key : InputSubsystem->QueryKeysMappedToAction(Action) )
+		{
+			Keys.Add(Key, Action);
+		}
+	}
 
 	if ( Keys.IsEmpty() )
 	{
 		return;
 	}
 
-	CloseKeyProcessor = MakeShared<FYSPopupCloseKeyProcessor>(*this, MoveTemp(Keys));
-	FSlateApplication::Get().RegisterInputPreProcessor(CloseKeyProcessor, 0);
+	ShortcutKeyProcessor = MakeShared<FYSPopupShortcutKeyProcessor>(*this, MoveTemp(Keys));
+	FSlateApplication::Get().RegisterInputPreProcessor(ShortcutKeyProcessor, 0);
 }
 
-void UYSPopupWidget::StopCloseKeyProcessor()
+void UYSPopupWidget::StopShortcutKeyProcessor()
 {
-	if ( CloseKeyProcessor.IsValid() && FSlateApplication::IsInitialized() )
+	if ( ShortcutKeyProcessor.IsValid() && FSlateApplication::IsInitialized() )
 	{
-		FSlateApplication::Get().UnregisterInputPreProcessor(CloseKeyProcessor);
+		FSlateApplication::Get().UnregisterInputPreProcessor(ShortcutKeyProcessor);
 	}
 
-	CloseKeyProcessor.Reset();
+	ShortcutKeyProcessor.Reset();
 }

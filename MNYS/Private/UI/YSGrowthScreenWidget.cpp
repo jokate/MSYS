@@ -63,11 +63,17 @@ UWidget* UYSGrowthScreenWidget::NativeGetDesiredFocusTarget() const
 	return Growth ? MemberPanel->GetChildAt(Growth->FindPendingMember(FindControlledMember())) : nullptr;
 }
 
-bool UYSGrowthScreenWidget::NativeOnHandleBackAction()
+bool UYSGrowthScreenWidget::HasNotice() const
+{
+	const UYSGrowthSubsystem* Growth = GetGrowth();
+	return Growth != nullptr && Growth->FindPendingMember(0) != INDEX_NONE;
+}
+
+bool UYSGrowthScreenWidget::GoBack()
 {
 	if ( SelectedMember == INDEX_NONE )
 	{
-		return Super::NativeOnHandleBackAction();
+		return false;
 	}
 
 	SelectMember(INDEX_NONE);
@@ -83,10 +89,9 @@ void UYSGrowthScreenWidget::Refresh()
 		return;
 	}
 
-	if ( Growth->FindPendingMember(0) == INDEX_NONE )
+	if ( IsValid(EmptyNotice) )
 	{
-		DeactivateWidget();
-		return;
+		EmptyNotice->SetVisibility(HasNotice() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 
 	// 이 대원이 다 골랐으면 대원 선택으로 돌아간다.
@@ -106,6 +111,7 @@ void UYSGrowthScreenWidget::Refresh()
 
 	StepSwitcher->SetActiveWidgetIndex(SelectedMember == INDEX_NONE ? 0 : 1);
 	RequestRefreshFocus();
+	OnNoticeChanged.Broadcast();
 }
 
 void UYSGrowthScreenWidget::RebuildMembers(const UYSGrowthSubsystem& Growth)

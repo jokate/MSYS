@@ -17,6 +17,7 @@ class UYSAbilitySystemComponent;
 class UYSCombatHUDWidget;
 class UYSInputStateMachineComponent;
 class UYSInputStates;
+class UInputAction;
 class UYSPopupWidget;
 class UYSSkillSlotWidget;
 struct FActiveGameplayEffect;
@@ -45,7 +46,7 @@ public :
 	UYSCombatHUDWidget* GetHUDWidget() const { return HUDWidget; }
 
 	/** 팝업 스택에 팝업을 연다. 맨 위가 이미 같은 팝업이면 그것을 돌려준다. 스택이 없으면 nullptr. */
-	UYSPopupWidget* PushPopup(TSubclassOf<UYSPopupWidget> PopupClass);
+	UYSPopupWidget* PushPopup(TSubclassOf<UYSPopupWidget> PopupClass, const UInputAction* OpenAction);
 
 protected :
 	virtual void BeginPlay() override;

@@ -732,7 +732,7 @@ const UYSAbilityPlaybackBase* UYSCombatHUDComponent::FindSpecialPreview() const
 	return ASC->GetActionJudge()->Preview(Intents);
 }
 
-UYSPopupWidget* UYSCombatHUDComponent::PushPopup(TSubclassOf<UYSPopupWidget> PopupClass)
+UYSPopupWidget* UYSCombatHUDComponent::PushPopup(TSubclassOf<UYSPopupWidget> PopupClass, const UInputAction* OpenAction)
 {
 	UCommonActivatableWidgetStack* Stack = IsValid(HUDWidget) ? HUDWidget->GetPopupStack() : nullptr;
 
@@ -748,7 +748,10 @@ UYSPopupWidget* UYSCombatHUDComponent::PushPopup(TSubclassOf<UYSPopupWidget> Pop
 		return Shown;
 	}
 
-	return Stack->AddWidget<UYSPopupWidget>(PopupClass);
+	return Stack->AddWidget<UYSPopupWidget>(PopupClass, [OpenAction](UYSPopupWidget& Popup)
+	{
+		Popup.PrepareToOpen(OpenAction);
+	});
 }
 
 void UYSCombatHUDComponent::HandleDisplayedPopupChanged(UCommonActivatableWidget* Shown)

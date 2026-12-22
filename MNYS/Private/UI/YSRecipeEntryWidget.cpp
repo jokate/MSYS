@@ -4,19 +4,19 @@
 #include "Components/TextBlock.h"
 #include "Parts/YSCraftSubsystem.h"
 #include "Parts/YSPartSubsystem.h"
-#include "UI/YSPartScreenWidget.h"
+#include "UI/YSCraftPageWidget.h"
 
-void UYSRecipeEntryWidget::Setup(UYSPartScreenWidget* InScreen, FName InRecipeRow)
+void UYSRecipeEntryWidget::Setup(UYSCraftPageWidget* InPage, FName InRecipeRow)
 {
-	Screen = InScreen;
+	Page = InPage;
 	RecipeRow = InRecipeRow;
 	Refresh();
 }
 
 void UYSRecipeEntryWidget::Refresh()
 {
-	const UYSPartSubsystem* Parts = Screen.IsValid() ? Screen->GetParts() : nullptr;
-	const UYSCraftSubsystem* Craft = Screen.IsValid() ? Screen->GetCraft() : nullptr;
+	const UYSPartSubsystem* Parts = Page.IsValid() ? Page->GetParts() : nullptr;
+	const UYSCraftSubsystem* Craft = Page.IsValid() ? Page->GetCraft() : nullptr;
 	const FYSRecipeDefinition* Recipe = Craft ? Craft->FindRecipe(RecipeRow) : nullptr;
 	const FYSPartDefinition* Result = Recipe && Parts ? Parts->FindDefinition(Recipe->ResultPart) : nullptr;
 
@@ -63,8 +63,8 @@ void UYSRecipeEntryWidget::NativeOnClicked()
 {
 	Super::NativeOnClicked();
 
-	if ( Screen.IsValid() )
+	if ( Page.IsValid() )
 	{
-		Screen->RequestCraft(RecipeRow);
+		Page->RequestCraft(RecipeRow);
 	}
 }

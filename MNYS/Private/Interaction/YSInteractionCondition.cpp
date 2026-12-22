@@ -7,7 +7,6 @@
 #include "Engine/GameInstance.h"
 #include "Framework/YSGameModeBase.h"
 #include "GameFramework/Pawn.h"
-#include "Growth/YSGrowthSubsystem.h"
 #include "Stage/YSOutpost.h"
 #include "Stage/YSZoneSlot.h"
 #include "Subsystem/YSRunSubsystem.h"
@@ -55,14 +54,6 @@ bool FYSInteractionCondition_OutOfCombat::IsMet(const AYSPlayerController& Contr
 
 	// 「구역 적 전멸」과 같은 판정이다. 상태가 없는 자리는 구역을 띄운 적이 없어 적도 없다.
 	return State == nullptr || State->bCleared || State->RemainingEnemies == 0;
-}
-
-bool FYSInteractionCondition_GrowthPending::IsMet(const AYSPlayerController& Controller, const AActor* Target) const
-{
-	const UGameInstance* GameInstance = Controller.GetGameInstance();
-	const UYSGrowthSubsystem* Growth = GameInstance ? GameInstance->GetSubsystem<UYSGrowthSubsystem>() : nullptr;
-
-	return Growth != nullptr && Growth->FindPendingMember(0) != INDEX_NONE;
 }
 
 const FYSInteractionCondition* FindUnmetInteractionCondition(TConstArrayView<FInstancedStruct> Conditions, const AYSPlayerController& Controller, const AActor* Target)
