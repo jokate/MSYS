@@ -130,13 +130,13 @@ bool UYSGrowthSubsystem::HasPendingChoice(int32 Member) const
 	return Growth != nullptr && Growth->PendingChoices > 0;
 }
 
-int32 UYSGrowthSubsystem::FindPendingMember(int32 From, int32 Step) const
+int32 UYSGrowthSubsystem::FindPendingMember(int32 From) const
 {
 	const int32 Count = State.Members.Num();
 
 	for ( int32 Offset = 0; Offset < Count; ++Offset )
 	{
-		const int32 Member = ( ( From + Offset * Step ) % Count + Count ) % Count;
+		const int32 Member = ( From + Offset ) % Count;
 
 		if ( HasPendingChoice(Member) )
 		{

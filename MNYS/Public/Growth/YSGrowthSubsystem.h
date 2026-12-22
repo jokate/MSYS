@@ -43,8 +43,8 @@ public :
 
 	bool HasPendingChoice(int32 Member) const;
 
-	/** From 부터 Step 방향으로 돌아 고를 카드가 있는 첫 대원. From 도 본다. 없으면 INDEX_NONE. */
-	int32 FindPendingMember(int32 From, int32 Step = 1) const;
+	/** From 부터 돌아 고를 카드가 있는 첫 대원. From 도 본다. 없으면 INDEX_NONE. */
+	int32 FindPendingMember(int32 From) const;
 
 	const FYSGrowthCardDefinition* FindCard(FName CardRow) const;
 	static int32 GetRequiredExperience(int32 Level);
