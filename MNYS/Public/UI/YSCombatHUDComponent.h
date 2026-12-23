@@ -68,10 +68,6 @@ private :
 	UFUNCTION()
 	void HandleSwitchAttackFired(const FYSSwitchAttackReport& Report);
 
-	// 적 예고: 화면 밖 공격 방향 경고
-	void HandleAttackTelegraphBegan(AActor* Attacker, bool bUnjustable);
-	void HandleAttackTelegraphEnded(AActor* Attacker);
-
 	// 플레이어 쪽: 시간창 GE
 	void BindPawnASC(APawn* Pawn);
 	void UnbindPawnASC();
@@ -135,9 +131,6 @@ private :
 	FDelegateHandle GroggyChangedHandle;
 	FDelegateHandle MaxGroggyChangedHandle;
 	FDelegateHandle GroggyBrokenHandle;
-
-	FDelegateHandle TelegraphBeganHandle;
-	FDelegateHandle TelegraphEndedHandle;
 
 	TArray<FYSHpGaugeBinding> HpGaugeBindings;
 

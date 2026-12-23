@@ -101,7 +101,7 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "콤보 막타"))
 	bool bComboFinisher = false;
 
-	// 강공격: 정예(경직 등급 1)는 이 판정에만 경직한다. 저스트 불가: 회피 창이 피해만 막고 저스트 보상은 주지 않으며, 예고가 적색으로 빛난다.
+	// 강공격: 정예(경직 등급 1)는 이 판정에만 경직한다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Playback", meta = (DisplayName = "판정 속성", Bitmask, BitmaskEnum = "/Script/MNYS.EYSHitTrait"))
 	int32 HitTraits = 0;
 

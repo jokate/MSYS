@@ -11,7 +11,6 @@ class UYSHUDWindowRowWidget;
 class UYSGroggyGaugeWidget;
 class UYSSwitchAttackToastWidget;
 class UYSNearbyRadarWidget;
-class UYSAttackDirectionIndicatorWidget;
 class UYSSkillSlotWidget;
 class UYSSkillSlotGroupWidget;
 class UTextBlock;
@@ -31,7 +30,6 @@ public :
 	UYSGroggyGaugeWidget* GetGroggyGauge() const { return GroggyGauge; }
 	UYSSwitchAttackToastWidget* GetSwitchAttackToast() const { return SwitchAttackToast; }
 	UYSNearbyRadarWidget* GetNearbyRadar() const { return NearbyRadar; }
-	UYSAttackDirectionIndicatorWidget* GetAttackDirectionIndicator() const { return AttackDirectionIndicator; }
 
 	/** HUD 에 놓인 스킬 칸 전부. 묶음 안의 칸도 센다. */
 	TArray<UYSSkillSlotWidget*> GetSkillSlots() const;
@@ -65,9 +63,6 @@ protected :
 
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UYSNearbyRadarWidget> NearbyRadar;
-
-	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
-	TObjectPtr<UYSAttackDirectionIndicatorWidget> AttackDirectionIndicator;
 
 	// 체력 게이지 칸(UYSHpGaugeWidget)을 슬롯 순서대로 담는 판. 칸 수보다 대원이 적으면 남는 칸을 숨긴다.
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
