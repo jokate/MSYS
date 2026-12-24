@@ -128,6 +128,7 @@ void UYSCombatTargetComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 
 	ScanNearbyEnemies();
 	MaintainTarget();
+	RefreshCycleTargets(false);
 	UpdateDistanceBand();
 }
 
@@ -493,6 +494,7 @@ void UYSCombatTargetComponent::ApplyTarget(AActor* NewTarget, bool bNewLockedOn,
 			GetWorld()->GetTimeSeconds(), *GetNameSafe(OldTarget), *GetNameSafe(NewTarget), static_cast<int32>(Reason), bLockedOn);
 
 		bHasLastBand = false;
+		RefreshCycleTargets(true);
 		OnTargetChanged.Broadcast(OldTarget, NewTarget, Reason);
 	}
 
@@ -546,29 +548,60 @@ AActor* UYSCombatTargetComponent::RefreshTarget()
 	return CurrentTarget.Get();
 }
 
-bool UYSCombatTargetComponent::CycleTarget(bool bNext)
+AActor* UYSCombatTargetComponent::FindCycleTarget(bool bNext) const
 {
 	// 저스트 파생 대상은 이 규칙이 덮어쓰지 않는다.
 	if ( IsJustAvoidWindowActive() )
 	{
-		return false;
+		return nullptr;
 	}
 
-	// 타겟 · 스위치 창 · 게이지가 모두 이 뒤에 있어 여기서 막으면 셋 다 막힌다.
+	// 전환과 예고가 모두 여기서 적을 받으므로, 여기서 막으면 둘 다 막힌다.
 	const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwnerPawn());
 
 	if ( IsValid(ASC) && ASC->HasMatchingGameplayTag(YSTags::BlockTargetSwitchManual) )
 	{
-		UE_LOG(LogTemp, Log, TEXT("[CombatTarget] Q/E 수동 전환을 막았다 (Block.TargetSwitch.Manual)."));
+		return nullptr;
+	}
+
+	AActor* Picked = bNext ? NextCycleTarget.Get() : PrevCycleTarget.Get();
+	return IsCycleCandidate(Picked) ? Picked : nullptr;
+}
+
+bool UYSCombatTargetComponent::IsCycleCandidate(const AActor* Candidate) const
+{
+	if ( IsValid(Candidate) == false || Candidate == CurrentTarget.Get() )
+	{
 		return false;
 	}
 
+	return GetNearbyEnemies().Contains(Candidate) && IsExcluded(Candidate) == false;
+}
+
+void UYSCombatTargetComponent::RefreshCycleTargets(bool bRepickAll)
+{
+	// 타겟이 없으면 기준이 카메라라 굳히지 않는다. 두 키가 같은 적이면 새로 온 적이 들어갈 수 있게 다시 고른다.
+	const bool bRepickBoth = bRepickAll || CurrentTarget.IsValid() == false || PrevCycleTarget == NextCycleTarget;
+
+	if ( bRepickBoth || IsCycleCandidate(PrevCycleTarget.Get()) == false )
+	{
+		PrevCycleTarget = PickCycleTarget(false);
+	}
+
+	if ( bRepickBoth || IsCycleCandidate(NextCycleTarget.Get()) == false )
+	{
+		NextCycleTarget = PickCycleTarget(true);
+	}
+}
+
+AActor* UYSCombatTargetComponent::PickCycleTarget(bool bNext) const
+{
 	const APlayerController* PC = Cast<APlayerController>(GetOwner());
 	const APawn* Pawn = GetOwnerPawn();
 
 	if ( IsValid(PC) == false || IsValid(Pawn) == false )
 	{
-		return false;
+		return nullptr;
 	}
 
 	// 레이더와 같은 방위각이다(위에서 볼 때 시계 방향으로 커진다). 기준이 카메라가 아니라 지금 타겟이라 카메라가 돌아도 순서가 그대로다.
@@ -579,7 +612,7 @@ bool UYSCombatTargetComponent::CycleTarget(bool bNext)
 		return FMath::RadiansToDegrees(FMath::Atan2(ToActor.Y, ToActor.X));
 	};
 
-	AActor* Current = CurrentTarget.Get();
+	const AActor* Current = CurrentTarget.Get();
 	const float ReferenceYaw = IsValid(Current) ? AzimuthOf(Current) : PC->GetControlRotation().Yaw;
 
 	AActor* NewTarget = nullptr;
@@ -587,14 +620,13 @@ bool UYSCombatTargetComponent::CycleTarget(bool bNext)
 
 	for ( AActor* Candidate : GetNearbyEnemies() )
 	{
-		if ( Candidate == Current || IsExcluded(Candidate) )
+		if ( IsCycleCandidate(Candidate) == false )
 		{
 			continue;
 		}
 
 		const float Yaw = AzimuthOf(Candidate);
-		// 다음(E)은 반시계, 이전(Q)은 시계 방향이다.
-		float Delta = FRotator::ClampAxis(bNext ? ReferenceYaw - Yaw : Yaw - ReferenceYaw);
+		float Delta = FRotator::ClampAxis(bNext ? Yaw - ReferenceYaw : ReferenceYaw - Yaw);
 
 		// 지금 타겟과 같은 방향의 적은 0 이 아니라 한 바퀴 끝으로 본다.
 		if ( IsValid(Current) && Delta < KINDA_SMALL_NUMBER )
@@ -609,7 +641,18 @@ bool UYSCombatTargetComponent::CycleTarget(bool bNext)
 		}
 	}
 
-	if ( IsValid(NewTarget) == false )
+	return NewTarget;
+}
+
+bool UYSCombatTargetComponent::CycleTarget(bool bNext)
+{
+	// 정해 둔 적이 방금 죽었으면 다음 틱을 기다리지 않고 다시 고른다.
+	RefreshCycleTargets(false);
+
+	const APawn* Pawn = GetOwnerPawn();
+	AActor* NewTarget = FindCycleTarget(bNext);
+
+	if ( IsValid(Pawn) == false || IsValid(NewTarget) == false )
 	{
 		return false;
 	}
@@ -617,7 +660,7 @@ bool UYSCombatTargetComponent::CycleTarget(bool bNext)
 	ManualSwitchSnapshot.Target = NewTarget;
 	ManualSwitchSnapshot.PreSwitchForward = Pawn->GetActorForwardVector();
 	ManualSwitchSnapshot.Time = GetWorld()->GetTimeSeconds();
-	ManualSwitchSnapshot.bFirstGrab = Current == nullptr;
+	ManualSwitchSnapshot.bFirstGrab = CurrentTarget.IsValid() == false;
 
 	SetTarget(NewTarget, EYSTargetChangeReason::Manual);
 

@@ -54,7 +54,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "YS | CombatTarget")
 	AActor* RefreshTarget();
 
-	/** 수동 전환. 후보는 레이더와 같은 주변 적이다. 지금 타겟(없으면 카메라 정면)에서 다음(E)은 반시계 방향, 이전(Q)은 시계 방향으로 가장 가까운 적으로 넘긴다. 고를 후보가 없으면 아무것도 하지 않는다. @return 타겟이 바뀌었으면 true */
+	/** 수동 전환을 누르면 잡힐 적. 타겟이 바뀔 때 정해 두고 다음에 바뀔 때까지 그대로 둔다. 전환이 막혔거나 후보가 없으면 nullptr. */
+	AActor* FindCycleTarget(bool bNext) const;
+
+	/** 수동 전환. FindCycleTarget 이 고른 적으로 넘긴다. @return 타겟이 바뀌었으면 true */
 	UFUNCTION(BlueprintCallable, Category = "YS | CombatTarget")
 	bool CycleTarget(bool bNext);
 
@@ -133,6 +136,13 @@ private:
 	bool IsValidCandidate(const AActor* Candidate) const;
 	bool IsExcluded(const AActor* Candidate) const;
 
+	/** 후보는 레이더와 같은 주변 적이다. 지금 타겟(없으면 카메라 정면)에서 다음은 오른쪽(위에서 볼 때 시계 방향), 이전은 왼쪽으로 가장 가까운 적이다. */
+	AActor* PickCycleTarget(bool bNext) const;
+	bool IsCycleCandidate(const AActor* Candidate) const;
+
+	/** 정해 둔 적이 죽거나 감지에서 벗어난 키만 다시 고른다. bRepickAll 이면 둘 다 다시 고른다. */
+	void RefreshCycleTargets(bool bRepickAll);
+
 	float ScoreCandidate(const AActor* Candidate) const;
 	AActor* SelectBest(const TArray<AActor*>& Candidates) const;
 
@@ -202,6 +212,9 @@ private:
 	FYSManualSwitchSnapshot ManualSwitchSnapshot;
 
 	TArray<TWeakObjectPtr<AActor>> NearbyEnemies;
+
+	TWeakObjectPtr<AActor> PrevCycleTarget;
+	TWeakObjectPtr<AActor> NextCycleTarget;
 
 	bool bEngaged = false;
 
