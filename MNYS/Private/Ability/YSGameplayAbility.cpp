@@ -179,7 +179,9 @@ EYSHitTrait FYSAbilityHitContext::GetHitTraits() const
 	}
 
 	const UYSAbilityPlaybackBase* Node = Ability->GetPlaybackMachine().GetCurrent();
-	return Node != nullptr ? Node->GetHitTraits() : EYSHitTrait::None;
+	const EYSHitTrait NodeTraits = Node != nullptr ? Node->GetHitTraits() : EYSHitTrait::None;
+
+	return NodeTraits | Ability->GetAddedHitTraits();
 }
 
 UYSGameplayAbility::UYSGameplayAbility()

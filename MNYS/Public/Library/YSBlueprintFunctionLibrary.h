@@ -64,7 +64,7 @@ public :
 	/** 공격 액터를 내는 입구는 이것 하나다. 스폰 지연이 있으면 nullptr 를 돌려주고 지연 뒤에 낸다. */
 	static AActor* SpawnByConfig(UObject* WorldContext, const FYSSpawnActorConfig& Config, const FYSTransformPolicyContext& PolicyContext, AActor* AttachParent = nullptr, const TSharedPtr<FYSAbilityHitContext>& HitContext = nullptr);
 	static FTransform CalculateSpawnTransform(UObject* WorldContext, const FYSSpawnActorConfig& Config, const FYSTransformPolicyContext& PolicyContext);
-	static void ApplyHitEffects(AActor* Source, AActor* Instigator, AActor* Target, const FName& SkillID, const FHitResult& HitResult);
+	static void ApplyHitEffects(AActor* Source, AActor* Instigator, AActor* Target, const FName& SkillID, const FHitResult& HitResult, EYSHitTrait HitTraits = EYSHitTrait::None);
 
 	/** 분신 · 판정 액터면 피해의 주인(Master), 아니면 그대로. */
 	static AActor* ResolveDamageInstigator(AActor* Actor);

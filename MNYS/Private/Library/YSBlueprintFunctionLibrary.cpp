@@ -527,7 +527,7 @@ FTransform UYSBlueprintFunctionLibrary::CalculateSpawnTransform(UObject* WorldCo
 }
 
 void UYSBlueprintFunctionLibrary::ApplyHitEffects(AActor* Source, AActor* Instigator, AActor* Target,
-	const FName& SkillID, const FHitResult& HitResult)
+	const FName& SkillID, const FHitResult& HitResult, EYSHitTrait HitTraits)
 {
 	const FYSDamageInfo* DamageInfo = UYSDeveloperSettings::GetDamageInfo(SkillID);
 
@@ -545,10 +545,18 @@ void UYSBlueprintFunctionLibrary::ApplyHitEffects(AActor* Source, AActor* Instig
 	{
 		const FYSDamageEffectBase* Effect = Instanced.GetPtr<FYSDamageEffectBase>();
 
-		if ( Effect != nullptr && Effect->CanApply(Context) )
+		if ( Effect == nullptr || Effect->CanApply(Context) == false )
 		{
-			Effect->Apply(Context);
+			continue;
 		}
+
+		// 띄우기는 피격 리액션과 따로 걸린다. 리액션만 막으면 띄우기로 끊긴다.
+		if ( EnumHasAnyFlags(HitTraits, EYSHitTrait::NoStagger) && Effect->LaunchesTarget() )
+		{
+			continue;
+		}
+
+		Effect->Apply(Context);
 	}
 }
 
@@ -573,7 +581,7 @@ bool UYSBlueprintFunctionLibrary::ApplyHitToTarget(AActor* Source, AActor* Damag
 
 	SendHitEventWithTraits(DamageInstigator, Target, ResolvedRow, EffectScale, HitTraits);
 	SpawnEffects(DamageInstigator, ResolvedRow, HitResult.ImpactPoint, EffectRotation);
-	ApplyHitEffects(Source, DamageInstigator, Target, ResolvedRow, HitResult);
+	ApplyHitEffects(Source, DamageInstigator, Target, ResolvedRow, HitResult, HitTraits);
 
 	return true;
 }

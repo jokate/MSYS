@@ -307,5 +307,6 @@ enum class EYSHitTrait : uint8
 {
 	None		= 0			UMETA(Hidden),
 	Heavy		= 1 << 0	UMETA(DisplayName = "강공격"),
+	NoStagger	= 1 << 1	UMETA(DisplayName = "경직 · 띄우기 없음"),
 };
 ENUM_CLASS_FLAGS(EYSHitTrait);

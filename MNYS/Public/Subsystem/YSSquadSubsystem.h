@@ -159,7 +159,7 @@ public :
 	/** 열려 있는 스위치 창 GE 를 걷는다. 다운 때 부른다. */
 	void CloseSwitchWindow(UAbilitySystemComponent* ASC) const;
 
-	/** 스위치 창 안 공격이 나갔다고 알린다. 적중 전, 발동 시점에 부른다. */
+	/** 스위치 창 안 공격이 나갔다고 알리고 남용 기록을 남긴다. 적중 전, 발동 시점에 부른다. */
 	void ReportSwitchAttack(const FYSSwitchAttackReport& Report);
 
 	UPROPERTY(BlueprintAssignable, Category = "YS | Squad")
@@ -181,7 +181,7 @@ protected:
 	/** 창을 열 수 있는지 보고 이번 소모량을 낸다. 상태는 바꾸지 않는다. */
 	bool EvaluateSwitchWindow(EYSSwitchTrigger Trigger, const AActor* Target, float BaseCost, float& OutCost) const;
 
-	/** 창 GE 를 걸고 개시 기록을 남긴다. 게이지는 호출한 쪽이 이미 썼다. GE 가 안 걸렸으면 경고를 남기고 false. */
+	/** 창 GE 를 건다. 수동 전환이 아니면 남용 기록도 남긴다. 게이지는 호출한 쪽이 이미 썼다. GE 가 안 걸렸으면 경고를 남기고 false. */
 	bool OpenSwitchWindow(EYSSwitchTrigger Trigger, UYSAbilitySystemComponent* ASC, AActor* Target);
 
 	/** 이 트리거가 읽고 쓸 남용 기록. 설정의 기록 범위가 공유면 모든 트리거가 한 벌을 쓴다. */

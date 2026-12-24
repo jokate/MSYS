@@ -242,6 +242,16 @@ void UYSCombatHUDComponent::HandleSwitchAttackFired(const FYSSwitchAttackReport&
 	{
 		Toast->ShowReport(Report);
 	}
+
+	const UYSSquadSubsystem* Squad = GetSquad(GetWorld());
+	UYSHUDWindowRowWidget* Row = HUDWidget->GetWindowRow();
+
+	if ( Squad == nullptr || IsValid(Row) == false )
+	{
+		return;
+	}
+
+	Row->StartAbuseCooldown(Squad->GetSwitchAbuseCooldownRemaining(Report.Target));
 }
 
 void UYSCombatHUDComponent::BindPawnASC(APawn* Pawn)

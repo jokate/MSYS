@@ -18,18 +18,23 @@ class MNYS_API UYSGameplayAbility_ContextSwitch : public UYSGameplayAbility
 public :
 	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags = nullptr, const FGameplayTagContainer* TargetTags = nullptr, FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 
-	/** 남용 감쇠 배율. 발동 때 한 번 읽는다. */
-	virtual float GetEffectScale() const override { return EffectScale; }
+	/** 같은 적에게 되풀이한 공격은 피해만 주고 끊지 못한다. */
+	virtual EYSHitTrait GetAddedHitTraits() const override { return bRepeatTarget ? EYSHitTrait::NoStagger : EYSHitTrait::None; }
 
 protected :
-	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 	virtual void SetupPlayBack(const FGameplayEventData* TriggerEventData) override;
+	virtual void OnPlaybackEntering(UYSAbilityPlaybackBase& Node) override;
+	virtual void OnPlaybackEntered(UYSAbilityPlaybackBase& Node) override;
 
 private :
 	/** 지금 수동 전환 창 안이면 그 전환의 타겟. 아니면 nullptr. */
 	AActor* FindSwitchTarget(const FGameplayAbilityActorInfo* ActorInfo) const;
 
+	/** 첫 노드에 들어갈 때마다 부른다. 처음 발동과 그래프 안에서 이어진 전환이 같은 길을 탄다. */
+	void RefreshSwitchTarget();
+	void ReportAttack() const;
+
 private :
 	TWeakObjectPtr<AActor> SwitchTarget;
-	float EffectScale = 1.f;
+	bool bRepeatTarget = false;
 };

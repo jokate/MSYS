@@ -50,7 +50,7 @@ struct FYSAbilityHitContext
 	/** 어빌리티가 끝난 뒤에 나온 공격 액터도 끝날 때의 배율을 쓴다. */
 	float GetEffectScale() const;
 
-	/** 낸 어빌리티의 지금 노드의 판정 속성. 어빌리티가 끝났으면 None. */
+	/** 낸 어빌리티의 지금 노드의 판정 속성에 어빌리티가 더한 속성을 합친 것. 어빌리티가 끝났으면 None. */
 	EYSHitTrait GetHitTraits() const;
 
 	const TArray<FHitResult>* GetHitResultsForObject(UObject* HitObject) const
@@ -218,6 +218,9 @@ public:
 
 	/** 이 어빌리티의 피해 · 그로기 피해에 곱하는 배율. 확정 히트 · 트레이스가 피해 함수에 넘긴다. */
 	virtual float GetEffectScale() const { return 1.f; }
+
+	/** 노드에 적은 판정 속성에 더할 속성. 발동 상황으로 정해지는 것만 낸다. */
+	virtual EYSHitTrait GetAddedHitTraits() const { return EYSHitTrait::None; }
 
 	virtual bool CheckCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const override;

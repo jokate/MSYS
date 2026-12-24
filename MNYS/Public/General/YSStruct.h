@@ -426,6 +426,11 @@ struct FYSStaggerRule
 
 	bool AdmitsReaction(EYSHitTrait HitTraits) const
 	{
+		if ( EnumHasAnyFlags(HitTraits, EYSHitTrait::NoStagger) )
+		{
+			return false;
+		}
+
 		const EYSHitTrait Required = static_cast<EYSHitTrait>(RequiredHitTraits);
 		return Required == EYSHitTrait::None || EnumHasAnyFlags(HitTraits, Required);
 	}

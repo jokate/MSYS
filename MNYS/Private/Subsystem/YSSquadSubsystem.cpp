@@ -380,8 +380,13 @@ bool UYSSquadSubsystem::OpenSwitchWindow(EYSSwitchTrigger Trigger, UYSAbilitySys
 
 	const float Now = World->GetTimeSeconds();
 	FYSSwitchAbuseState& AbuseState = SwitchAbuseStates.FindOrAdd(GetAbuseStateKey(Trigger));
-	AbuseState.Record(Target, Now);
 	LastOpenTrigger = Trigger;
+
+	// 수동 전환은 고르다 지나친 대상도 창을 연다. 공격이 나갔을 때 ReportSwitchAttack 이 기록한다.
+	if (Trigger != EYSSwitchTrigger::TargetSwitch)
+	{
+		AbuseState.Record(Target, Now);
+	}
 
 	TrackSwitchWindow(Trigger, ASC, Handle, Target);
 
@@ -519,6 +524,11 @@ void UYSSquadSubsystem::CloseSwitchWindow(UAbilitySystemComponent* ASC) const
 
 void UYSSquadSubsystem::ReportSwitchAttack(const FYSSwitchAttackReport& Report)
 {
+	if (const UWorld* World = GetWorld())
+	{
+		SwitchAbuseStates.FindOrAdd(GetAbuseStateKey(Report.Trigger)).Record(Report.Target, World->GetTimeSeconds());
+	}
+
 	OnSwitchAttackFired.Broadcast(Report);
 }
 

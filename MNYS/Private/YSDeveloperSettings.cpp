@@ -124,9 +124,6 @@ UYSDeveloperSettings::UYSDeveloperSettings()
 	// 남용 정책은 기획 미결이라 전역 쿨을 임시 기본으로 둔다.
 	SwitchAbusePolicy.InitializeAs<FYSSwitchAbusePolicy_GlobalCooldown>();
 
-	// 수동 Q/E 창만 전환 회전이 끝나면 닫는다. 태그 교대 창은 상한까지.
-	SwitchWindowCloseConditions.Add(EYSSwitchTrigger::TargetSwitch, FInstancedStruct::Make<FYSSwitchWindowCloseCondition_ControlYawAligned>());
-
 	SwitchWindowInputs.Add(EYSSwitchTrigger::TargetSwitch, FGameplayTagContainer(YSTags::SwitchInputAttack));
 
 	ActionBlockPassInputs.AddTag(YSInputTags::InputDodge);
