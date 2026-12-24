@@ -92,8 +92,13 @@ FRotator FYSRotationPolicy_PlaybackTarget::GetRotation(const FYSTransformPolicyC
 {
 	if (IsValid(Context.TargetActor))
 	{
-		const FVector Dir = (Context.TargetActor->GetActorLocation() - Context.OwnerActor->GetActorLocation()).GetSafeNormal();
-		return Dir.Rotation();
+		const FVector TargetLocation = Context.TargetActor->GetActorLocation();
+		const FVector FromOwner = (TargetLocation - Context.OwnerActor->GetActorLocation()).GetSafeNormal();
+		const FVector FromSpawn = (TargetLocation - Context.ResolvedLocation).GetSafeNormal();
+
+		// 붙은 적은 총구보다 안쪽에 있어 뒤로 쏘게 된다. 그때는 중심에서 잰 방향을 쓴다.
+		const bool bUseSpawn = bAimFromSpawnLocation && (FromSpawn | FromOwner) > 0.f;
+		return (bUseSpawn ? FromSpawn : FromOwner).Rotation();
 	}
 	return Super::GetRotation(Context);
 }

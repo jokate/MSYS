@@ -45,6 +45,10 @@ public:
 	void BeginPawnPassThrough(const UObject* Requester);
 	void EndPawnPassThrough(const UObject* Requester);
 
+	/** 요청자가 하나라도 남아 있으면 걷는 동안에도 몸이 이동 방향 대신 전투 타겟을 본다. 타겟이 없으면 카메라 방향을 본다. */
+	void BeginFaceCombatTarget(const UObject* Requester);
+	void EndFaceCombatTarget(const UObject* Requester);
+
 	void SetMovementBlocked(bool bBlocked) 
 	{ 
 		if (bBlocked)
@@ -87,6 +91,7 @@ private :
 	void TickTurn(float DeltaTime);
 	void CancelTurn();
 	void SetFaceYaw(float Yaw);
+	bool TickFaceCombatTarget(float DeltaTime);
 	void DeferTurn(float TargetYaw, EYSFaceYawSource Source);
 	void KeepInterruptedTurn(EYSFaceYawSource Source);
 	void HandleTurnMontageEnded(UAnimMontage* Montage, bool bInterrupted);
@@ -143,6 +148,8 @@ private :
 	// 통과를 켜기 전 응답. 값이 있으면 통과 중(복원 대기 포함)이다.
 	TOptional<TEnumAsByte<ECollisionResponse>> SavedPawnResponse;
 	bool bPawnRestorePending = false;
+
+	TArray<TWeakObjectPtr<const UObject>> FaceCombatTargetRequesters;
 
 	FActiveGameplayEffectHandle FallingStateHandle;
 };

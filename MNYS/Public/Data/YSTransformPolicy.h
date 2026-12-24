@@ -134,6 +134,11 @@ struct MNYS_API FYSRotationPolicy_PlaybackTarget : public FYSRotationPolicyBase
 	GENERATED_BODY()
 
 	virtual FRotator GetRotation(const FYSTransformPolicyContext& Context) const override;
+
+protected :
+	// 끄면 시전자 중심에서 잰 방향이라, 총구처럼 중심에서 벗어난 자리에서는 타겟과 나란히 날아간다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Target", meta = (DisplayName = "스폰 위치에서 겨눔"))
+	bool bAimFromSpawnLocation = false;
 };
 
 USTRUCT(DisplayName = "상대 오프셋")

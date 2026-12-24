@@ -160,6 +160,19 @@ void UYSCharacterAttributeSetBase::PostAttributeChange(const FGameplayAttribute&
 		return;
 	}
 	
+	// 지속형 GE 는 PostGameplayEffectExecute 로 오지 않는다. 잠깐 걸리는 감속이 걸릴 때와 풀릴 때를 여기서 받는다.
+	if ( Attribute == GetMoveSpeedAttribute() )
+	{
+		const ACharacter* Character = Cast<ACharacter>(GetOwningActor());
+
+		if ( UCharacterMovementComponent* Movement = IsValid(Character) ? Character->GetCharacterMovement() : nullptr )
+		{
+			Movement->MaxWalkSpeed = NewValue;
+		}
+
+		return;
+	}
+
 	// 따로 특정 이벤트를 발동할 게 아니라 그냥 태그를 붙이거나 제거하는 용도라면 PostAttributeChange에서 처리한다.
 	if (Attribute == GetRangeAttackCountAttribute())
 	{

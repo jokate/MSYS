@@ -26,6 +26,9 @@ namespace
 
 	// 마감까지 남은 시간이 이보다 짧으면 보간하지 않고 한 번에 돈다.
 	constexpr float TurnMinInterpDuration = 0.05f;
+
+	// 타겟 없이 쏠 때 카메라 방향으로 다 도는 마감. 마감을 넘겨야 턴 몽타주가 공격 몽타주를 끊지 않는다.
+	constexpr float AimTurnDeadline = 0.12f;
 }
 
 UYSCharacterMovementComponent::UYSCharacterMovementComponent()
@@ -97,7 +100,63 @@ void UYSCharacterMovementComponent::PhysicsRotation(float DeltaTime)
 		return;
 	}
 
+	if ( TickFaceCombatTarget(DeltaTime) )
+	{
+		return;
+	}
+
 	Super::PhysicsRotation(DeltaTime);
+}
+
+void UYSCharacterMovementComponent::BeginFaceCombatTarget(const UObject* Requester)
+{
+	FaceCombatTargetRequesters.AddUnique(TWeakObjectPtr<const UObject>(Requester));
+
+	const UYSCombatTargetComponent* CombatTarget = ResolveCombatTarget();
+
+	// 타겟이 있으면 공격 노드가 이미 그쪽으로 돌린다. 없을 때만 첫 발 전에 카메라 방향으로 돌린다.
+	if ( IsValid(CombatTarget) && IsValid(CombatTarget->GetCurrentTarget()) == false )
+	{
+		RequestFaceYaw(CharacterOwner->GetControlRotation().Yaw, EYSFaceYawSource::AttackStart, AimTurnDeadline);
+	}
+}
+
+void UYSCharacterMovementComponent::EndFaceCombatTarget(const UObject* Requester)
+{
+	FaceCombatTargetRequesters.Remove(TWeakObjectPtr<const UObject>(Requester));
+}
+
+bool UYSCharacterMovementComponent::TickFaceCombatTarget(float DeltaTime)
+{
+	if ( FaceCombatTargetRequesters.Num() == 0 )
+	{
+		return false;
+	}
+
+	const UYSCombatTargetComponent* CombatTarget = ResolveCombatTarget();
+
+	if ( IsValid(CombatTarget) == false )
+	{
+		return false;
+	}
+
+	float DesiredYaw = CharacterOwner->GetControlRotation().Yaw;
+
+	if ( const AActor* Target = CombatTarget->GetCurrentTarget() )
+	{
+		const FVector ToTarget = ( Target->GetActorLocation() - UpdatedComponent->GetComponentLocation() ).GetSafeNormal2D();
+
+		if ( ToTarget.IsNearlyZero() )
+		{
+			return false;
+		}
+
+		DesiredYaw = ToTarget.Rotation().Yaw;
+	}
+
+	const float CurrentYaw = UpdatedComponent->GetComponentRotation().Yaw;
+	SetFaceYaw(FMath::FixedTurn(CurrentYaw, DesiredYaw, GetDeltaRotation(DeltaTime).Yaw));
+	return true;
 }
 
 void UYSCharacterMovementComponent::SuspendGravity(const UObject* Requester)

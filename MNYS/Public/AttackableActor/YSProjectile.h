@@ -16,6 +16,11 @@ class MNYS_API AYSProjectile : public AYSDamagableActor
 public : 
 	AYSProjectile();
 
+	virtual void SetPoolActive(bool bActive) override;
+
+private :
+	void ResetFlight();
+
 protected : 
 	UPROPERTY(EditDefaultsOnly)
 	TObjectPtr<UProjectileMovementComponent> ProjectileMovement;

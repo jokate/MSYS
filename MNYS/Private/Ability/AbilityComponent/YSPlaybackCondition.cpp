@@ -189,6 +189,30 @@ bool FYSPlaybackCondition_TargetDirection::Evaluate(const TSharedPtr<FYSPlayback
 	return MaskAccepts(DirectionMask, static_cast<uint8>(Direction));
 }
 
+bool FYSPlaybackCondition_NearbyEnemyCount::Evaluate(const TSharedPtr<FYSPlaybackContext>& Context) const
+{
+	const AActor* Instigator = Context->Instigator;
+	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Instigator);
+
+	if ( IsValid(CombatTarget) == false )
+	{
+		return false;
+	}
+
+	const FVector Origin = Instigator->GetActorLocation();
+	int32 Count = 0;
+
+	for ( const AActor* Enemy : CombatTarget->GetNearbyEnemies() )
+	{
+		if ( FVector::DistSquared2D(Origin, Enemy->GetActorLocation()) <= FMath::Square(Radius) )
+		{
+			++Count;
+		}
+	}
+
+	return Count >= MinCount;
+}
+
 bool FYSPlaybackCondition_Input::Evaluate(const TSharedPtr<FYSPlaybackContext>& Context) const
 {
 	UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(Context->Instigator);

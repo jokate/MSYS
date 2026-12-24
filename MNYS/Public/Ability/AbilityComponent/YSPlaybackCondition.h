@@ -143,6 +143,23 @@ public :
 	EYSForwardReference Reference = EYSForwardReference::Current;
 };
 
+/** 가까이 있는 적이 정한 수 이상인지 묻는다. 전투 타겟 컴포넌트가 감지한 적만 센다. */
+USTRUCT(DisplayName = "근처 적 수")
+struct MNYS_API FYSPlaybackCondition_NearbyEnemyCount : public FYSPlaybackCondition
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool Evaluate(const TSharedPtr<FYSPlaybackContext>& Context) const override;
+
+public :
+	UPROPERTY(EditAnywhere, Category = "YS | Condition", meta = (DisplayName = "반경 (cm)", ClampMin = "0"))
+	float Radius = 600.f;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Condition", meta = (DisplayName = "최소 적 수", ClampMin = "1"))
+	int32 MinCount = 3;
+};
+
 USTRUCT(DisplayName = "인풋 관련 조건")
 struct FYSPlaybackCondition_Input : public FYSPlaybackCondition
 {

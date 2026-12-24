@@ -6,6 +6,8 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Abilities/GameplayAbilityTypes.h"
 #include "Ability/Payload/YSAbilityTriggerPayload.h"
+#include "AttackableActor/YSExplosive.h"
+#include "AttackableActor/YSProjectile.h"
 
 EYSTargetHeightBand FYSTargetBandRules::ResolveHeight(float DeltaZ) const
 {
@@ -72,6 +74,19 @@ bool FGameplayEventSendData::CarriesHit() const
 {
 	return TriggerPayloads.ContainsByPredicate([](const UYSAbilityTriggerPayload* Payload)
 	{
-		return ::IsValid(Payload) && ( Payload->IsA<UYSAbilityTriggerPayload_Trace>() || Payload->IsA<UYSAbilityTriggerPayload_DirectHit>() );
+		if ( ::IsValid(Payload) == false )
+		{
+			return false;
+		}
+
+		if ( const UYSAbilityTriggerPayload_SpawnActor* SpawnActor = Cast<UYSAbilityTriggerPayload_SpawnActor>(Payload) )
+		{
+			return SpawnActor->SpawnActorConfigs.ContainsByPredicate([](const FYSSpawnActorConfig& Config)
+			{
+				return Config.ActorClass != nullptr && ( Config.ActorClass->IsChildOf(AYSProjectile::StaticClass()) || Config.ActorClass->IsChildOf(AYSExplosive::StaticClass()) );
+			});
+		}
+
+		return Payload->IsA<UYSAbilityTriggerPayload_Trace>() || Payload->IsA<UYSAbilityTriggerPayload_DirectHit>();
 	});
 }
