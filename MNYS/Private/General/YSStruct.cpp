@@ -6,8 +6,7 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Abilities/GameplayAbilityTypes.h"
 #include "Ability/Payload/YSAbilityTriggerPayload.h"
-#include "AttackableActor/YSExplosive.h"
-#include "AttackableActor/YSProjectile.h"
+#include "AttackableActor/YSAttackableBase.h"
 
 EYSTargetHeightBand FYSTargetBandRules::ResolveHeight(float DeltaZ) const
 {
@@ -83,7 +82,13 @@ bool FGameplayEventSendData::CarriesHit() const
 		{
 			return SpawnActor->SpawnActorConfigs.ContainsByPredicate([](const FYSSpawnActorConfig& Config)
 			{
-				return Config.ActorClass != nullptr && ( Config.ActorClass->IsChildOf(AYSProjectile::StaticClass()) || Config.ActorClass->IsChildOf(AYSExplosive::StaticClass()) );
+				if ( Config.ActorClass == nullptr )
+				{
+					return false;
+				}
+
+				const AYSAttackableBase* AttackableCDO = Cast<AYSAttackableBase>(Config.ActorClass->GetDefaultObject());
+				return ::IsValid(AttackableCDO) && AttackableCDO->CarriesHit();
 			});
 		}
 

@@ -18,6 +18,8 @@ class MNYS_API AYSExplosive : public AYSAttackSpawner
 public:
 	AYSExplosive();
 
+	virtual bool CarriesHit() const override { return true; }
+
 protected:
 	virtual void OnActivate_Implementation() override;
 
@@ -32,10 +34,10 @@ private:
 	void Launch(const FVector& LandingPoint);
 
 protected:
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Explosive")
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Explosive", meta = (DisplayName = "바닥 충돌체"))
 	TObjectPtr<USphereComponent> Collision;
 
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Explosive")
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Explosive", meta = (DisplayName = "투사체 이동"))
 	TObjectPtr<UProjectileMovementComponent> ProjectileMovement;
 
 	// 거리와 상관없이 같은 시간에 떨어진다.

@@ -39,6 +39,9 @@ public:
 	/** 지연 스폰은 액터가 나오기 전이라 클래스 기본 객체로 부른다. */
 	virtual AYSTelegraphActor* SpawnTelegraph(UWorld* World, const FTransform& Transform, float Duration) const { return nullptr; }
 
+	/** 공격 판정을 내는 액터면 true. 스폰하기 전에 묻기 때문에 클래스 기본 객체로 부른다. */
+	virtual bool CarriesHit() const { return false; }
+
 protected :
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	void _NotifyLinkedActorEnded();

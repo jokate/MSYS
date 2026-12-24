@@ -17,6 +17,8 @@ public :
 	AYSProjectile();
 
 	virtual void SetPoolActive(bool bActive) override;
+	virtual void LifeSpanExpired() override;
+	virtual bool CarriesHit() const override { return true; }
 
 private :
 	void ResetFlight();

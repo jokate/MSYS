@@ -45,12 +45,17 @@ void AYSExplosive::OnActivate_Implementation()
 FVector AYSExplosive::CalculateLandingPoint() const
 {
 	const AActor* Thrower = InstigatorActor.Get();
-	const UYSCombatTargetComponent* CombatTarget = IsValid(Thrower) ? UYSCombatTargetComponent::Get(Thrower) : nullptr;
-	const AActor* Target = IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
-	const AActor* Ground = IsValid(Target) ? Target : Thrower;
+	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(Thrower);
+	const AActor* Ground = Thrower;
 
 	const FVector Start = GetActorLocation();
-	const float Distance = IsValid(Target) ? FMath::Min(FVector::Dist2D(Start, Target->GetActorLocation()), MaxRange) : DefaultRange;
+	float Distance = DefaultRange;
+
+	if ( IsValid(CombatTarget) && IsValid(CombatTarget->GetCurrentTarget()) )
+	{
+		Ground = CombatTarget->GetCurrentTarget();
+		Distance = FMath::Min(FVector::Dist2D(Start, Ground->GetActorLocation()), MaxRange);
+	}
 
 	// 방향은 스폰 회전을 따른다. 여러 개를 벌려 던질 때 각자 제 방향으로 간다.
 	FVector LandingPoint = Start + GetActorForwardVector().GetSafeNormal2D() * Distance;

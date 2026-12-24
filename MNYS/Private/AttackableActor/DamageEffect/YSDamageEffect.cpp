@@ -75,7 +75,12 @@ void FYSDamageEffect_Knockback::Apply(const FYSDamageEffectContext& Context) con
 void FYSDamageEffect_Pull::Apply(const FYSDamageEffectContext& Context) const
 {
 	ACharacter* TargetCharacter = Cast<ACharacter>(Context.Target);
-	const AActor* Puller = bToSource ? Context.Source.Get() : Context.Instigator.Get();
+	const AActor* Puller = Context.Instigator.Get();
+
+	if ( bToSource )
+	{
+		Puller = Context.Source.Get();
+	}
 
 	if ( IsValid(TargetCharacter) == false || IsValid(Puller) == false )
 	{

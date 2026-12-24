@@ -165,11 +165,12 @@ void UYSCharacterAttributeSetBase::PostAttributeChange(const FGameplayAttribute&
 	{
 		const ACharacter* Character = Cast<ACharacter>(GetOwningActor());
 
-		if ( UCharacterMovementComponent* Movement = IsValid(Character) ? Character->GetCharacterMovement() : nullptr )
+		if ( IsValid(Character) == false || IsValid(Character->GetCharacterMovement()) == false )
 		{
-			Movement->MaxWalkSpeed = NewValue;
+			return;
 		}
 
+		Character->GetCharacterMovement()->MaxWalkSpeed = NewValue;
 		return;
 	}
 

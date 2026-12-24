@@ -13,16 +13,22 @@ AYSProjectile::AYSProjectile()
 
 void AYSProjectile::SetPoolActive(bool bActive)
 {
-	// 수명은 첫 스폰 때 한 번만 걸린다. 풀에서 다시 나올 때마다 새로 걸지 않으면 날다가 사라진다.
-	// SetLifeSpan 은 InitialLifeSpan 을 덮어쓰므로 클래스 기본값에서 읽는다.
-	SetLifeSpan(bActive ? GetDefault<AYSProjectile>(GetClass())->InitialLifeSpan : 0.f);
+	SetLifeSpan(0.f);
 
 	if ( bActive )
 	{
+		// 수명은 첫 스폰 때만 걸리고 SetLifeSpan 이 InitialLifeSpan 을 덮어쓰므로, 나올 때마다 클래스 기본값으로 다시 건다.
+		SetLifeSpan(GetDefault<AYSProjectile>(GetClass())->InitialLifeSpan);
 		ResetFlight();
 	}
 
 	Super::SetPoolActive(bActive);
+}
+
+void AYSProjectile::LifeSpanExpired()
+{
+	// 엔진 기본은 액터를 지운다. 빗나간 탄도 풀로 돌려보낸다.
+	ReturnToPoolAfter(0.f);
 }
 
 void AYSProjectile::ResetFlight()
@@ -36,7 +42,12 @@ void AYSProjectile::ResetFlight()
 		LocalVelocity = LocalVelocity.GetSafeNormal() * Default->InitialSpeed;
 	}
 
-	ProjectileMovement->Velocity = Default->bInitialVelocityInLocalSpace ? GetActorRotation().RotateVector(LocalVelocity) : LocalVelocity;
+	if ( Default->bInitialVelocityInLocalSpace )
+	{
+		LocalVelocity = GetActorRotation().RotateVector(LocalVelocity);
+	}
+
+	ProjectileMovement->Velocity = LocalVelocity;
 
 	// 앞서 그리던 궤적이 새 자리까지 이어지지 않게 이펙트를 처음부터 튼다.
 	TInlineComponentArray<UFXSystemComponent*> Effects(this);
