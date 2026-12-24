@@ -92,6 +92,7 @@ private :
 	void CancelTurn();
 	void SetFaceYaw(float Yaw);
 	bool TickFaceCombatTarget(float DeltaTime);
+	bool ShouldAlwaysFaceTarget(const UYSCombatTargetComponent& CombatTarget) const;
 	void DeferTurn(float TargetYaw, EYSFaceYawSource Source);
 	void KeepInterruptedTurn(EYSFaceYawSource Source);
 	void HandleTurnMontageEnded(UAnimMontage* Montage, bool bInterrupted);

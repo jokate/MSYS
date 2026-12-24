@@ -112,6 +112,10 @@ public :
 	// 턴 몽타주의 모션 워핑 창이 쓰는 워프 타깃 이름.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Turn", meta = (DisplayName = "턴 워프 타깃 이름"))
 	FName TurnWarpTargetName = TEXT("FaceYaw");
+
+	// 켜면 공격하지 않을 때도 몸이 이동 방향 대신 현재 타겟을 본다. 타겟이 없으면 이동 방향을 본다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Turn", meta = (DisplayName = "평소에도 타겟을 봄"))
+	bool bAlwaysFaceTarget = false;
 #pragma endregion
 
 #pragma region Facing

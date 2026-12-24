@@ -128,14 +128,14 @@ void UYSCharacterMovementComponent::EndFaceCombatTarget(const UObject* Requester
 
 bool UYSCharacterMovementComponent::TickFaceCombatTarget(float DeltaTime)
 {
-	if ( FaceCombatTargetRequesters.Num() == 0 )
+	const UYSCombatTargetComponent* CombatTarget = ResolveCombatTarget();
+
+	if ( IsValid(CombatTarget) == false )
 	{
 		return false;
 	}
 
-	const UYSCombatTargetComponent* CombatTarget = ResolveCombatTarget();
-
-	if ( IsValid(CombatTarget) == false )
+	if ( FaceCombatTargetRequesters.Num() == 0 && ShouldAlwaysFaceTarget(*CombatTarget) == false )
 	{
 		return false;
 	}
@@ -157,6 +157,19 @@ bool UYSCharacterMovementComponent::TickFaceCombatTarget(float DeltaTime)
 	const float CurrentYaw = UpdatedComponent->GetComponentRotation().Yaw;
 	SetFaceYaw(FMath::FixedTurn(CurrentYaw, DesiredYaw, GetDeltaRotation(DeltaTime).Yaw));
 	return true;
+}
+
+bool UYSCharacterMovementComponent::ShouldAlwaysFaceTarget(const UYSCombatTargetComponent& CombatTarget) const
+{
+	const UYSCombatProfile* Profile = CombatTarget.GetActiveProfile();
+
+	if ( IsValid(Profile) == false || Profile->bAlwaysFaceTarget == false )
+	{
+		return false;
+	}
+
+	// 공격 · 회피 중 회전은 그쪽 노티파이와 루트 모션이 정한다.
+	return IsValid(CombatTarget.GetCurrentTarget()) && IsTurnBlocked() == false;
 }
 
 void UYSCharacterMovementComponent::SuspendGravity(const UObject* Requester)
