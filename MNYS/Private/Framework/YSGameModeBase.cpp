@@ -13,6 +13,7 @@
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "GameFramework/PlayerController.h"
+#include "Stage/YSMonsterSpawner.h"
 #include "Stage/YSOutpost.h"
 #include "Stage/YSZoneSlot.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
@@ -383,6 +384,22 @@ void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, const ULevel* Level) const
 		if ( State != nullptr && State->DefeatedActors.Contains(Actor->GetFName()) )
 		{
 			Defeated.Add(Actor);
+			continue;
+		}
+
+		const AYSMonsterSpawner* Spawner = Cast<AYSMonsterSpawner>(Actor);
+
+		// 스폰된 몬스터는 레벨에 없어 처치 기록으로 못 지운다. 깬 구역에 적이 다시 나오지 않게 스폰 액터를 지운다.
+		if ( Spawner != nullptr && State != nullptr && State->bCleared )
+		{
+			Defeated.Add(Actor);
+			continue;
+		}
+
+		// 아직 안 나온 몬스터를 빼고 세면 첫 단계만 잡아도 구역이 클리어된다.
+		if ( Spawner != nullptr )
+		{
+			RemainingEnemies += Spawner->GetPendingCount();
 			continue;
 		}
 

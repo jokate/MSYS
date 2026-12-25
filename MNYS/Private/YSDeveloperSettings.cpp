@@ -110,6 +110,8 @@ namespace
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, OutpostMinDistance),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, OutpostPlacementTries),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, OutpostGroundTraceHeight),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SpawnConditionCheckInterval),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SpawnGroundTraceHeight),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SwitchWindowInputs),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, StartingUnlocks),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, MetaSaveSlotName),

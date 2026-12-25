@@ -192,6 +192,14 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "거점 바닥 찾기 높이", ClampMin = "0"))
 	float OutpostGroundTraceHeight = 5000.f;
 
+	// 처치는 다음 틱에 바로 다시 본다. 거리처럼 알림이 없는 조건만 이 간격으로 본다(초).
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 조건 확인 간격", ClampMin = "0.05"))
+	float SpawnConditionCheckInterval = 0.25f;
+
+	// 스폰 범위에 내비메시가 없을 때만 위아래로 이만큼 바닥을 찾는다(cm).
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 바닥 찾기 높이", ClampMin = "0"))
+	float SpawnGroundTraceHeight = 2000.f;
+
 	// 비어 있으면 정화 판정만 하고 큐는 내지 않는다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "「상황 종료」 큐", Categories = "GameplayCue"))
 	FGameplayTag ZoneClearedCue;
