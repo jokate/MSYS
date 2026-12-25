@@ -127,7 +127,7 @@ private :
 	/** 플레이어(지금 조종 중인 폰) 위치로 구역 자리마다 띄우고 내린다. */
 	void UpdateZoneStreaming();
 
-	/** 구역 자리마다 경계를 보이고, 시작된 구역에 플레이어가 들어오면 닫는다. */
+	/** 구역 자리마다 경계를 보인다. 놓인 적이 남았거나 목표가 시작된 구역에 플레이어가 들어오면 닫는다. */
 	void UpdateZoneBoundaries();
 
 	/** 구역을 닫는다. 밖에 나간 적은 못 잡으면 구역이 안 깨져 안으로 옮긴다. */
@@ -138,6 +138,9 @@ private :
 
 	/** 구역 레벨의 살아 있는 적. 플레이 중에 스폰된 적도 든다. */
 	TArray<AActor*> CollectZoneEnemies(const FYSLoadedZone& Zone) const;
+
+	/** 구역 레벨에 놓여 있던 적이 하나라도 살아 있다. 플레이 중에 스폰된 적은 보지 않는다. */
+	bool HasPlacedEnemy(const FYSLoadedZone& Zone) const;
 
 	/** 처치한 적을 지우고, 깨려면 끝내야 할 것을 센 뒤 목표에 지난 상태를 돌려준다. */
 	void ApplyZoneState(int32 SlotIndex, FYSLoadedZone& Zone);

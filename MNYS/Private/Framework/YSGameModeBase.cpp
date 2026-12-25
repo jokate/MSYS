@@ -504,7 +504,9 @@ void AYSGameModeBase::UpdateZoneBoundaries()
 
 		FYSLoadedZone* Loaded = LoadedZones.Find(SlotIndex);
 
-		if ( Loaded != nullptr && Loaded->bActivated && Loaded->bLocked == false && ZoneSlot->IsInside(Pawn->GetActorLocation(), Pawn->GetSimpleCollisionRadius()) )
+		const bool bEntered = Loaded != nullptr && Loaded->bLocked == false && ZoneSlot->IsInside(Pawn->GetActorLocation(), Pawn->GetSimpleCollisionRadius());
+
+		if ( bEntered && ( Loaded->bActivated || HasPlacedEnemy(*Loaded) ) )
 		{
 			LockZone(SlotIndex, *Loaded);
 		}
@@ -582,6 +584,11 @@ TArray<AActor*> AYSGameModeBase::CollectZoneEnemies(const FYSLoadedZone& Zone) c
 	}
 
 	return Enemies;
+}
+
+bool AYSGameModeBase::HasPlacedEnemy(const FYSLoadedZone& Zone) const
+{
+	return CollectZoneEnemies(Zone).ContainsByPredicate([&Zone](const AActor* Enemy) { return Zone.CountedActors.Contains(Enemy->GetFName()); });
 }
 
 void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, FYSLoadedZone& Zone)
