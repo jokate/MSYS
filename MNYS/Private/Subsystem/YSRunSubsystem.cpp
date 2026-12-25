@@ -517,25 +517,53 @@ TSoftObjectPtr<UWorld> UYSRunSubsystem::GetZoneLevel(const UWorld* World, int32 
 	return Plan.SlotZones.IsValidIndex(SlotIndex) ? Plan.SlotZones[SlotIndex] : TSoftObjectPtr<UWorld>();
 }
 
-void UYSRunSubsystem::SetRemainingEnemies(int32 SlotIndex, int32 Count)
+bool FYSZoneState::RecordDefeated(FName ActorName)
 {
-	ZoneStates.FindOrAdd(SlotIndex).RemainingEnemies = Count;
+	bool bAlreadyDefeated = false;
+	DefeatedActors.Add(ActorName, &bAlreadyDefeated);
+
+	return bAlreadyDefeated ? false : FinishGoal();
 }
 
-bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
+bool FYSZoneState::RecordObjective(FName ObjectiveName, const FYSZoneObjectiveState& NewState, bool bRequired)
 {
-	FYSZoneState& State = ZoneStates.FindOrAdd(SlotIndex);
-	bool bAlreadyDefeated = false;
-	State.DefeatedActors.Add(ActorName, &bAlreadyDefeated);
+	FYSZoneObjectiveState& Saved = Objectives.FindOrAdd(ObjectiveName);
+	const bool bJustCompleted = NewState.bCompleted && Saved.bCompleted == false;
+	Saved = NewState;
 
-	if ( bAlreadyDefeated || State.bCleared )
+	return bJustCompleted && bRequired ? FinishGoal() : false;
+}
+
+bool FYSZoneState::FinishGoal()
+{
+	if ( bCleared )
 	{
 		return false;
 	}
 
-	State.RemainingEnemies = FMath::Max(State.RemainingEnemies - 1, 0);
+	RemainingGoals = FMath::Max(RemainingGoals - 1, 0);
+	return RemainingGoals == 0;
+}
 
-	if ( State.RemainingEnemies > 0 )
+void UYSRunSubsystem::SetRemainingGoals(int32 SlotIndex, int32 Count)
+{
+	ZoneStates.FindOrAdd(SlotIndex).RemainingGoals = Count;
+}
+
+bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
+{
+	if ( ZoneStates.FindOrAdd(SlotIndex).RecordDefeated(ActorName) == false )
+	{
+		return false;
+	}
+
+	MarkZoneCleared(SlotIndex);
+	return true;
+}
+
+bool UYSRunSubsystem::RecordObjective(int32 SlotIndex, FName ObjectiveName, const FYSZoneObjectiveState& NewState, bool bRequired)
+{
+	if ( ZoneStates.FindOrAdd(SlotIndex).RecordObjective(ObjectiveName, NewState, bRequired) == false )
 	{
 		return false;
 	}

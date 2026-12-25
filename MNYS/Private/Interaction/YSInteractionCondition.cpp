@@ -21,10 +21,10 @@ bool FYSInteractionCondition_ZoneCleared::IsMet(const AYSPlayerController& Contr
 		return false;
 	}
 
-	// 구역을 띄울 때 남은 적을 센다. 적이 없던 구역은 정화 처리가 오지 않아 남은 수로 본다.
+	// 구역을 띄울 때 남은 적과 목표를 센다. 둘 다 없던 구역은 클리어 처리가 오지 않아 남은 수로 본다.
 	const FYSZoneState* State = Run->FindZoneState((*Outposts)[Outpost->GetOutpostIndex()].SlotIndex);
 
-	return State != nullptr && ( State->bCleared || State->RemainingEnemies == 0 );
+	return State != nullptr && ( State->bCleared || State->RemainingGoals == 0 );
 }
 
 bool FYSInteractionCondition_OutpostNotCompleted::IsMet(const AYSPlayerController& Controller, const AActor* Target) const

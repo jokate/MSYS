@@ -81,7 +81,20 @@ struct FYSStagePlan
 	TArray<FYSOutpostPlacement> Outposts;
 };
 
-/** 구역 하나의 런 중 상태. 처치한 액터는 구역 레벨 안의 액터 이름으로 남긴다. */
+USTRUCT()
+struct FYSZoneObjectiveState
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	bool bCompleted = false;
+
+	// 뜻은 목표가 정한다.
+	UPROPERTY()
+	int32 Progress = 0;
+};
+
+/** 구역 하나의 런 중 상태. 처치한 액터와 목표는 구역 레벨 안의 액터 이름으로 남긴다. */
 USTRUCT()
 struct FYSZoneState
 {
@@ -93,9 +106,22 @@ struct FYSZoneState
 	UPROPERTY()
 	TSet<FName> DefeatedActors;
 
-	// 구역을 띄울 때마다 그 레벨에 남은 적으로 다시 센다.
+	// 키는 목표가 붙은 액터 이름. 처치 기록에 넣으면 구역을 다시 띄울 때 그 액터가 지워진다.
 	UPROPERTY()
-	int32 RemainingEnemies = 0;
+	TMap<FName, FYSZoneObjectiveState> Objectives;
+
+	// 구역을 띄울 때마다 그 레벨에 놓인 적과 안 끝난 필요 목표로 다시 센다.
+	UPROPERTY()
+	int32 RemainingGoals = 0;
+
+	/** 처치를 남긴다. 이것으로 남은 것이 없어졌으면 true. */
+	bool RecordDefeated(FName ActorName);
+
+	/** 목표의 상태를 남긴다. 필요한 목표가 처음 끝나 남은 것이 없어졌으면 true. */
+	bool RecordObjective(FName ObjectiveName, const FYSZoneObjectiveState& NewState, bool bRequired);
+
+private :
+	bool FinishGoal();
 };
 
 /** 편성한 대원 하나가 스테이지를 넘어 이어 가는 상태. */
@@ -168,10 +194,13 @@ public :
 
 	const FYSZoneState* FindZoneState(int32 SlotIndex) const { return ZoneStates.Find(SlotIndex); }
 
-	void SetRemainingEnemies(int32 SlotIndex, int32 Count);
+	void SetRemainingGoals(int32 SlotIndex, int32 Count);
 
-	/** 처치를 남기고 남은 적을 하나 줄인다. 이 처치로 구역이 정화됐으면 true. */
+	/** 놓인 적의 처치를 남긴다. 이 처치로 구역이 클리어됐으면 true. */
 	bool RecordDefeated(int32 SlotIndex, FName ActorName);
+
+	/** 목표의 진행이나 완료를 남긴다. 이것으로 구역이 클리어됐으면 true. */
+	bool RecordObjective(int32 SlotIndex, FName ObjectiveName, const FYSZoneObjectiveState& NewState, bool bRequired);
 
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	void MarkZoneCleared(int32 SlotIndex);

@@ -15,6 +15,7 @@
 #include "StructUtils/InstancedStruct.h"
 #include "YSDeveloperSettings.generated.h"
 
+class UMaterialInterface;
 class UYSCombatProfile;
 
 /**
@@ -173,6 +174,14 @@ public :
 	// 띄우는 거리보다 커야 경계에서 띄우고 내리기를 반복하지 않는다(cm).
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "구역 내리는 거리", ClampMin = "0"))
 	float ZoneUnloadDistance = 4500.f;
+
+	// 비어 있으면 벽이 보이지 않는다. 막는 것은 그대로다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "구역 경계 머티리얼"))
+	TSoftObjectPtr<UMaterialInterface> ZoneBoundaryMaterial;
+
+	// 구역 자리 높이에서 위로(cm). 뛰어서 넘지 못할 만큼 높아야 한다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "구역 경계 높이", ClampMin = "100"))
+	float ZoneBoundaryHeight = 1500.f;
 
 	/** 행 구조가 FYSOutpostDefinition 이 아니면 nullptr. */
 	const UDataTable* GetOutpostTable() const;

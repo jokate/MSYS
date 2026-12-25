@@ -10,28 +10,43 @@
 #include "GameFramework/PlayerController.h"
 #include "NavigationSystem.h"
 #include "Stage/YSSpawnCondition.h"
+#include "Stage/YSZoneObjectiveComponent.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "TimerManager.h"
 #include "YSDeveloperSettings.h"
 
-namespace
+int32 FYSSpawnProgress::ToNumber(TConstArrayView<FYSMonsterSpawnStep> Steps) const
 {
-	int32 CountMonsters(const FYSMonsterSpawnStep& Step)
+	if ( Steps.IsValidIndex(Step) == false )
 	{
-		int32 Count = 0;
-
-		for ( const FYSMonsterSpawnEntry& Entry : Step.Monsters )
-		{
-			if ( Entry.MonsterClass == nullptr )
-			{
-				continue;
-			}
-
-			Count += Entry.Count;
-		}
-
-		return Count;
+		return 0;
 	}
+
+	int32 Passed = Steps[Step].IsEndless() ? 0 : Repeat;
+
+	for ( int32 Index = 0; Index < Step; ++Index )
+	{
+		Passed += Steps[Index].RepeatCount;
+	}
+
+	// 첫 단계에서 멈춘 것도 0 과 구분되게 하나 민다.
+	return bStopped ? -Passed - 1 : Passed;
+}
+
+FYSSpawnProgress FYSSpawnProgress::FromNumber(TConstArrayView<FYSMonsterSpawnStep> Steps, int32 Number)
+{
+	FYSSpawnProgress Progress;
+	Progress.bStopped = Number < 0;
+	Progress.Repeat = Progress.bStopped ? -Number - 1 : Number;
+
+	// 저장한 뒤 단계를 줄였으면 마지막 단계에서 멎는다.
+	while ( Progress.Step < Steps.Num() - 1 && Steps[Progress.Step].IsEndless() == false && Progress.Repeat >= Steps[Progress.Step].RepeatCount )
+	{
+		Progress.Repeat -= Steps[Progress.Step].RepeatCount;
+		++Progress.Step;
+	}
+
+	return Progress;
 }
 
 AYSMonsterSpawner::AYSMonsterSpawner()
@@ -50,6 +65,8 @@ AYSMonsterSpawner::AYSMonsterSpawner()
 	SpawnArea->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SpawnArea->SetSphereRadius(800.f);
 
+	Objective = CreateDefaultSubobject<UYSZoneObjectiveComponent>(TEXT("Objective"));
+
 #if WITH_EDITORONLY_DATA
 	// 월드 파티션 맵에서 셀이 내려가면 진행 중인 단계가 사라진다. 늘 떠 있게 둔다.
 	bIsSpatiallyLoaded = false;
@@ -61,37 +78,7 @@ void AYSMonsterSpawner::StopSpawning()
 	bStopped = true;
 	SpawnQueue.Reset();
 	GetWorldTimerManager().ClearTimer(SpawnTimer);
-}
-
-int32 AYSMonsterSpawner::GetPendingCount() const
-{
-	int32 Pending = SpawnQueue.Num();
-
-	if ( bStopped )
-	{
-		return Pending;
-	}
-
-	for ( int32 Index = FMath::Max(CurrentStep, 0); Index < Steps.Num(); ++Index )
-	{
-		const FYSMonsterSpawnStep& Step = Steps[Index];
-
-		if ( Step.RepeatCount == 0 )
-		{
-			break;
-		}
-
-		int32 LeftRepeats = Step.RepeatCount;
-
-		if ( Index == CurrentStep )
-		{
-			LeftRepeats -= CurrentRepeat + 1;
-		}
-
-		Pending += CountMonsters(Step) * LeftRepeats;
-	}
-
-	return Pending;
+	SaveProgress();
 }
 
 bool AYSMonsterSpawner::IsPlayerInStartArea() const
@@ -115,6 +102,7 @@ void AYSMonsterSpawner::BeginPlay()
 		ActorDefeatedHandle = CombatEvents->OnActorDefeated.AddUObject(this, &ThisClass::HandleActorDefeated);
 	}
 
+	Objective->OnRestored.AddDynamic(this, &ThisClass::HandleObjectiveRestored);
 	GetWorldTimerManager().SetTimer(UpdateTimer, this, &ThisClass::UpdateSpawning, GetDefault<UYSDeveloperSettings>()->SpawnConditionCheckInterval, true);
 }
 
@@ -135,6 +123,25 @@ void AYSMonsterSpawner::UpdateSpawning()
 	// 바로 이어지는 반복도 간격을 지킨다.
 	if ( bFinished || GetWorldTimerManager().IsTimerActive(SpawnTimer) )
 	{
+		return;
+	}
+
+	// 구역이 남은 적을 세기 전에 내면 스폰된 몬스터가 놓인 적으로 세어진다.
+	if ( Objective->IsZoneStatePending() )
+	{
+		return;
+	}
+
+	if ( bResuming && AreConditionsMet(Steps[0]) == false )
+	{
+		return;
+	}
+
+	// 멈춘 스폰도 남기고 간 몬스터를 잡아야 끝나므로 하던 단계를 한 번 다시 낸다.
+	if ( bResuming )
+	{
+		bResuming = false;
+		EnterStep(CurrentStep, CurrentRepeat);
 		return;
 	}
 
@@ -171,8 +178,7 @@ bool AYSMonsterSpawner::HasRepeatLeft() const
 		return false;
 	}
 
-	const int32 RepeatCount = Steps[CurrentStep].RepeatCount;
-	return RepeatCount == 0 || CurrentRepeat + 1 < RepeatCount;
+	return Steps[CurrentStep].IsEndless() || CurrentRepeat + 1 < Steps[CurrentStep].RepeatCount;
 }
 
 bool AYSMonsterSpawner::SelectNextStep(int32& OutStep, int32& OutRepeat) const
@@ -216,6 +222,8 @@ void AYSMonsterSpawner::EnterStep(int32 StepIndex, int32 Repeat)
 	CurrentStep = StepIndex;
 	CurrentRepeat = Repeat;
 	KillsInStep = 0;
+	Objective->Begin();
+	SaveProgress();
 
 	for ( const FYSMonsterSpawnEntry& Entry : Step.Monsters )
 	{
@@ -272,11 +280,12 @@ void AYSMonsterSpawner::SpawnMonster(TSubclassOf<AYSMonster> MonsterClass)
 		return;
 	}
 
-	const float HalfHeight = MonsterClass.GetDefaultObject()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const FTransform SpawnTransform(GetActorRotation(), FindSpawnGround() + FVector(0.f, 0.f, HalfHeight));
+	const UCapsuleComponent* Capsule = MonsterClass.GetDefaultObject()->GetCapsuleComponent();
+	const FVector Ground = Objective->ClampToZone(FindSpawnGround(), Capsule->GetScaledCapsuleRadius());
+	const FTransform SpawnTransform(GetActorRotation(), Ground + FVector(0.f, 0.f, Capsule->GetScaledCapsuleHalfHeight()));
 
 	FActorSpawnParameters Params;
-	// 게임 모드가 레벨로 구역의 처치를 가린다. 스폰 액터와 같은 레벨에 넣는다.
+	// 구역을 내릴 때 몬스터도 함께 내려가게 스폰 액터와 같은 레벨에 넣는다.
 	Params.OverrideLevel = GetLevel();
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	Params.bDeferConstruction = true;
@@ -294,6 +303,12 @@ void AYSMonsterSpawner::SpawnMonster(TSubclassOf<AYSMonster> MonsterClass)
 	Monster->OnDestroyed.AddDynamic(this, &ThisClass::HandleMonsterDestroyed);
 	AliveMonsters.Add(Monster);
 	Monster->FinishSpawning(SpawnTransform);
+
+	if ( Steps[CurrentStep].IsEndless() )
+	{
+		// 종 행의 경험치는 스폰을 마무리할 때 들어간다. 그 뒤에 덮는다.
+		Monster->Experience = 0;
+	}
 }
 
 FVector AYSMonsterSpawner::FindSpawnGround() const
@@ -328,7 +343,48 @@ void AYSMonsterSpawner::FinishSpawner()
 	bFinished = true;
 	GetWorldTimerManager().ClearTimer(UpdateTimer);
 	UE_LOG(LogTemp, Log, TEXT("[Spawner] %s 클리어"), *GetName());
+	Objective->Complete();
 	ReceiveCleared();
+}
+
+void AYSMonsterSpawner::SaveProgress() const
+{
+	if ( Steps.IsValidIndex(CurrentStep) == false )
+	{
+		return;
+	}
+
+	const FYSSpawnProgress Progress { CurrentStep, CurrentRepeat, bStopped };
+	Objective->SetProgress(Progress.ToNumber(Steps));
+}
+
+void AYSMonsterSpawner::HandleObjectiveRestored()
+{
+	if ( Objective->IsCompleted() || Objective->IsZoneCleared() )
+	{
+		bFinished = true;
+		SpawnQueue.Reset();
+		GetWorldTimerManager().ClearTimer(UpdateTimer);
+		GetWorldTimerManager().ClearTimer(SpawnTimer);
+		return;
+	}
+
+	UE_CLOG(Objective->IsRequired() && Steps.ContainsByPredicate([](const FYSMonsterSpawnStep& Step) { return Step.IsEndless(); }), LogTemp, Warning,
+		TEXT("[Spawner] %s 은 계속 나오는 단계가 있어 StopSpawning 을 부를 때까지 구역이 클리어되지 않고 플레이어도 나가지 못한다."), *GetName());
+
+	if ( Objective->GetProgress() == 0 || Steps.IsEmpty() )
+	{
+		return;
+	}
+
+	const FYSSpawnProgress Progress = FYSSpawnProgress::FromNumber(Steps, Objective->GetProgress());
+	CurrentStep = Progress.Step;
+	CurrentRepeat = Progress.Repeat;
+	// 돌려받기 전에 멈췄으면 그 멈춤을 남긴다.
+	bStopped = bStopped || Progress.bStopped;
+	bResuming = true;
+	SaveProgress();
+	UE_LOG(LogTemp, Log, TEXT("[Spawner] %s 이어 하기 (단계 %d 반복 %d, 멈춤 %d)"), *GetName(), CurrentStep, CurrentRepeat, bStopped);
 }
 
 void AYSMonsterSpawner::HandleActorDefeated(AActor* Actor)

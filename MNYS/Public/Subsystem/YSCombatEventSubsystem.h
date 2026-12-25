@@ -17,6 +17,9 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnStageCleared, FName /*StageRow*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnMidBossDefeated, FName /*StageRow*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnUnlocked, FName /*UnlockId*/);
 
+class UYSZoneObjectiveComponent;
+DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnZoneObjectiveChanged, const UYSZoneObjectiveComponent& /*Objective*/);
+
 enum class EYSRunResult : uint8;
 struct FYSRunReceipt;
 DECLARE_MULTICAST_DELEGATE_TwoParams(FYSOnRunEnded, EYSRunResult /*Result*/, const FYSRunReceipt& /*Receipt*/);
@@ -39,7 +42,10 @@ public :
 	// 플레이어 대원이 아닌 전투 액터의 HP 가 0 이 된 직후. 대원의 HP 0 은 다운이라 여기로 오지 않는다.
 	FYSOnActorDefeated OnActorDefeated;
 
-	// 구역의 남은 적이 0 이 되어 정화된 직후. 키는 구역 자리 번호.
+	// 구역 목표가 시작됐거나 진행이 바뀌었거나 끝난 직후.
+	FYSOnZoneObjectiveChanged OnZoneObjectiveChanged;
+
+	// 구역의 놓인 적과 필요한 목표가 모두 끝나 클리어된 직후. 키는 구역 자리 번호.
 	FYSOnZoneCleared OnZoneCleared;
 
 	// 저스트 회피가 성공한 직후. 같은 저스트 창에서는 한 번.

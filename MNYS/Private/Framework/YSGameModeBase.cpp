@@ -13,8 +13,9 @@
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "GameFramework/PlayerController.h"
-#include "Stage/YSMonsterSpawner.h"
+#include "NavigationSystem.h"
 #include "Stage/YSOutpost.h"
+#include "Stage/YSZoneObjectiveComponent.h"
 #include "Stage/YSZoneSlot.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
@@ -154,6 +155,7 @@ void AYSGameModeBase::BeginPlay()
 	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
 	{
 		ActorDefeatedHandle = CombatEvents->OnActorDefeated.AddUObject(this, &AYSGameModeBase::RecordZoneActorDefeated);
+		ZoneObjectiveChangedHandle = CombatEvents->OnZoneObjectiveChanged.AddUObject(this, &AYSGameModeBase::RecordZoneObjective);
 	}
 
 	SpawnRunSquad();
@@ -228,6 +230,7 @@ void AYSGameModeBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
 	{
 		CombatEvents->OnActorDefeated.Remove(ActorDefeatedHandle);
+		CombatEvents->OnZoneObjectiveChanged.Remove(ZoneObjectiveChangedHandle);
 	}
 
 	Super::EndPlay(EndPlayReason);
@@ -239,6 +242,7 @@ void AYSGameModeBase::Tick(float DeltaSeconds)
 
 	SetTimeDilation();
 	UpdateZoneStreaming();
+	UpdateZoneBoundaries();
 }
 
 void AYSGameModeBase::RecordZoneActorDefeated(AActor* Actor)
@@ -250,19 +254,128 @@ void AYSGameModeBase::RecordZoneActorDefeated(AActor* Actor)
 		return;
 	}
 
+	const int32 SlotIndex = FindZoneSlotIndex(Actor);
+
+	// 런이나 스테이지가 끝나 비워진 구역 상태를 다시 만들지 않는다.
+	if ( Run->FindZoneState(SlotIndex) == nullptr )
+	{
+		return;
+	}
+
+	if ( SlotIndex == INDEX_NONE || LoadedZones[SlotIndex].CountedActors.Contains(Actor->GetFName()) == false )
+	{
+		return;
+	}
+
+	if ( Run->RecordDefeated(SlotIndex, Actor->GetFName()) == false )
+	{
+		return;
+	}
+
+	HandleZoneCleared(SlotIndex);
+}
+
+void AYSGameModeBase::RecordZoneObjective(const UYSZoneObjectiveComponent& Objective)
+{
+	UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
+	const int32 SlotIndex = FindZoneSlotIndex(Objective.GetOwner());
+
+	if ( Run == nullptr || SlotIndex == INDEX_NONE )
+	{
+		return;
+	}
+
+	const FName ObjectiveName = Objective.GetObjectiveName();
+
+	if ( LoadedZones[SlotIndex].CountedActors.Contains(ObjectiveName) == false )
+	{
+		// 구역이 세기 전에 끝난 목표는 ApplyZoneState 가 세면서 받는다.
+		UE_CLOG(LoadedZones[SlotIndex].bStateApplied, LogTemp, Warning, TEXT("[Stage] 자리 %d 의 목표 %s 은 구역 레벨에 놓인 액터가 아니라 세지 않았다."), SlotIndex, *ObjectiveName.ToString());
+		return;
+	}
+
+	// 런이나 스테이지가 끝나 비워진 구역 상태를 다시 만들지 않는다.
+	if ( Run->FindZoneState(SlotIndex) == nullptr )
+	{
+		return;
+	}
+
+	if ( Objective.IsBegun() && Objective.IsRequired() )
+	{
+		LoadedZones[SlotIndex].bActivated = true;
+	}
+
+	FYSZoneObjectiveState NewState;
+	NewState.bCompleted = Objective.IsCompleted();
+	NewState.Progress = Objective.GetProgress();
+
+	if ( Run->RecordObjective(SlotIndex, ObjectiveName, NewState, Objective.IsRequired()) == false )
+	{
+		return;
+	}
+
+	HandleZoneCleared(SlotIndex);
+}
+
+bool AYSGameModeBase::IsZoneStatePending(const AActor* Actor) const
+{
+	const int32 SlotIndex = FindZoneSlotIndex(Actor);
+	return SlotIndex != INDEX_NONE && LoadedZones[SlotIndex].bStateApplied == false;
+}
+
+FVector AYSGameModeBase::ClampToZone(const AActor* Actor, const FVector& Ground, float Radius) const
+{
+	const AYSZoneSlot* ZoneSlot = FindZoneSlot(FindZoneSlotIndex(Actor));
+
+	if ( ZoneSlot == nullptr || ZoneSlot->IsInside(Ground, Radius) )
+	{
+		return Ground;
+	}
+
+	const FVector Clamped = ZoneSlot->ClampInside(Ground, Radius);
+	const UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const FVector SearchExtent(Radius, Radius, GetDefault<UYSDeveloperSettings>()->SpawnGroundTraceHeight);
+	FNavLocation NavPoint;
+
+	if ( IsValid(Navigation) && Navigation->ProjectPointToNavigation(Clamped, NavPoint, SearchExtent) )
+	{
+		return NavPoint.Location;
+	}
+
+	return Clamped;
+}
+
+const AYSZoneSlot* AYSGameModeBase::FindZoneSlot(int32 SlotIndex) const
+{
+	for ( const TWeakObjectPtr<AYSZoneSlot>& ZoneSlot : ZoneSlots )
+	{
+		if ( ZoneSlot.IsValid() && ZoneSlot->GetSlotIndex() == SlotIndex )
+		{
+			return ZoneSlot.Get();
+		}
+	}
+
+	return nullptr;
+}
+
+int32 AYSGameModeBase::FindZoneSlotIndex(const AActor* Actor) const
+{
+	if ( IsValid(Actor) == false )
+	{
+		return INDEX_NONE;
+	}
+
 	const ULevel* Level = Actor->GetLevel();
 
 	for ( const TPair<int32, FYSLoadedZone>& Pair : LoadedZones )
 	{
 		if ( Pair.Value.Streaming != nullptr && Pair.Value.Streaming->GetLoadedLevel() == Level )
 		{
-			if ( Run->RecordDefeated(Pair.Key, Actor->GetFName()) )
-			{
-				HandleZoneCleared(Pair.Key);
-			}
-			return;
+			return Pair.Key;
 		}
 	}
+
+	return INDEX_NONE;
 }
 
 void AYSGameModeBase::HandleZoneCleared(int32 SlotIndex) const
@@ -346,21 +459,134 @@ void AYSGameModeBase::UpdateZoneStreaming()
 				Loaded->Streaming->SetIsRequestingUnloadAndRemoval(true);
 			}
 
+			// 자리를 먼저 지워야 내려가는 동안의 처치와 목표 완료가 런에 적히지 않는다.
 			LoadedZones.Remove(SlotIndex);
 			continue;
 		}
 
 		if ( Loaded->bStateApplied == false && Loaded->Streaming != nullptr && Loaded->Streaming->IsLevelVisible() )
 		{
-			ApplyZoneState(SlotIndex, Loaded->Streaming->GetLoadedLevel());
+			ApplyZoneState(SlotIndex, *Loaded);
 			SpawnZoneOutposts(*ZoneSlot, Loaded->Streaming->GetLoadedLevel());
 			Loaded->bStateApplied = true;
 		}
 	}
 }
 
-void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, const ULevel* Level) const
+void AYSGameModeBase::UpdateZoneBoundaries()
 {
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
+
+	if ( Run == nullptr || IsValid(Pawn) == false )
+	{
+		return;
+	}
+
+	for ( const TWeakObjectPtr<AYSZoneSlot>& WeakSlot : ZoneSlots )
+	{
+		AYSZoneSlot* ZoneSlot = WeakSlot.Get();
+
+		if ( ZoneSlot == nullptr )
+		{
+			continue;
+		}
+
+		const int32 SlotIndex = ZoneSlot->GetSlotIndex();
+		const FYSZoneState* State = Run->FindZoneState(SlotIndex);
+
+		if ( Run->GetZoneLevel(GetWorld(), SlotIndex).IsNull() || ( State != nullptr && State->bCleared ) )
+		{
+			ZoneSlot->SetBoundaryState(EYSZoneBoundaryState::Hidden);
+			continue;
+		}
+
+		FYSLoadedZone* Loaded = LoadedZones.Find(SlotIndex);
+
+		if ( Loaded != nullptr && Loaded->bActivated && Loaded->bLocked == false && ZoneSlot->IsInside(Pawn->GetActorLocation(), Pawn->GetSimpleCollisionRadius()) )
+		{
+			LockZone(SlotIndex, *Loaded);
+		}
+
+		if ( Loaded == nullptr || Loaded->bLocked == false )
+		{
+			ZoneSlot->SetBoundaryState(EYSZoneBoundaryState::Open);
+			continue;
+		}
+
+		ZoneSlot->SetBoundaryState(EYSZoneBoundaryState::Locked);
+		KeepInsideZone(*ZoneSlot, *Loaded, Pawn);
+	}
+}
+
+void AYSGameModeBase::LockZone(int32 SlotIndex, FYSLoadedZone& Zone) const
+{
+	Zone.bLocked = true;
+	UE_LOG(LogTemp, Log, TEXT("[Stage] 자리 %d 구역을 닫았다."), SlotIndex);
+
+	for ( AActor* Enemy : CollectZoneEnemies(Zone) )
+	{
+		const FVector HalfHeight(0.f, 0.f, Enemy->GetSimpleCollisionHalfHeight());
+		const FVector Ground = Enemy->GetActorLocation() - HalfHeight;
+		const FVector Inside = ClampToZone(Enemy, Ground, Enemy->GetSimpleCollisionRadius());
+
+		if ( Inside == Ground )
+		{
+			continue;
+		}
+
+		// 자리가 없어 못 옮기면 KeepInsideZone 이 겹치더라도 당긴다.
+		const bool bMoved = Enemy->TeleportTo(Inside + HalfHeight, Enemy->GetActorRotation());
+		UE_LOG(LogTemp, Log, TEXT("[Stage] 구역 밖의 %s 을 안으로 옮겼다. (성공 %d)"), *Enemy->GetName(), bMoved);
+	}
+}
+
+void AYSGameModeBase::KeepInsideZone(const AYSZoneSlot& ZoneSlot, const FYSLoadedZone& Zone, APawn* Player) const
+{
+	TArray<AActor*> Actors = CollectZoneEnemies(Zone);
+	Actors.Add(Player);
+
+	for ( AActor* Actor : Actors )
+	{
+		const FVector Location = Actor->GetActorLocation();
+		const float Radius = Actor->GetSimpleCollisionRadius();
+
+		if ( ZoneSlot.IsInside(Location, Radius) )
+		{
+			continue;
+		}
+
+		Actor->SetActorLocation(ZoneSlot.ClampInside(Location, Radius), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+}
+
+TArray<AActor*> AYSGameModeBase::CollectZoneEnemies(const FYSLoadedZone& Zone) const
+{
+	TArray<AActor*> Enemies;
+	const ULevel* Level = Zone.Streaming ? Zone.Streaming->GetLoadedLevel() : nullptr;
+
+	if ( Level == nullptr )
+	{
+		return Enemies;
+	}
+
+	for ( AActor* Actor : Level->Actors )
+	{
+		const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(Actor);
+
+		if ( IsValid(Actor) && BattleActor != nullptr && BattleActor->IsDead() == false )
+		{
+			Enemies.Add(Actor);
+		}
+	}
+
+	return Enemies;
+}
+
+void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, FYSLoadedZone& Zone)
+{
+	const ULevel* Level = Zone.Streaming ? Zone.Streaming->GetLoadedLevel() : nullptr;
 	UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
 
 	if ( Run == nullptr || Level == nullptr )
@@ -370,9 +596,10 @@ void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, const ULevel* Level) const
 
 	const FYSZoneState* State = Run->FindZoneState(SlotIndex);
 
-	// 지우는 동안 레벨의 액터 배열이 바뀌지 않게 먼저 모은다.
+	// 지우거나 목표를 복원하는 동안 레벨의 액터 배열이 바뀔 수 있어 먼저 모은다.
 	TArray<AActor*> Defeated;
-	int32 RemainingEnemies = 0;
+	TArray<UYSZoneObjectiveComponent*> Objectives;
+	int32 RemainingGoals = 0;
 
 	for ( AActor* Actor : Level->Actors )
 	{
@@ -387,27 +614,27 @@ void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, const ULevel* Level) const
 			continue;
 		}
 
-		const AYSMonsterSpawner* Spawner = Cast<AYSMonsterSpawner>(Actor);
-
-		// 스폰된 몬스터는 레벨에 없어 처치 기록으로 못 지운다. 깬 구역에 적이 다시 나오지 않게 스폰 액터를 지운다.
-		if ( Spawner != nullptr && State != nullptr && State->bCleared )
+		if ( UYSZoneObjectiveComponent* Objective = Actor->FindComponentByClass<UYSZoneObjectiveComponent>() )
 		{
-			Defeated.Add(Actor);
-			continue;
-		}
+			const FYSZoneObjectiveState* Saved = State ? State->Objectives.Find(Actor->GetFName()) : nullptr;
+			const bool bCompleted = Saved != nullptr && Saved->bCompleted;
+			Objectives.Add(Objective);
+			Zone.CountedActors.Add(Actor->GetFName());
 
-		// 아직 안 나온 몬스터를 빼고 세면 첫 단계만 잡아도 구역이 클리어된다.
-		if ( Spawner != nullptr )
-		{
-			RemainingEnemies += Spawner->GetPendingCount();
-			continue;
+			if ( Objective->IsRequired() && bCompleted == false )
+			{
+				++RemainingGoals;
+			}
 		}
 
 		const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(Actor);
 
 		if ( BattleActor != nullptr && BattleActor->IsDead() == false )
 		{
-			++RemainingEnemies;
+			Zone.CountedActors.Add(Actor->GetFName());
+			// 떨어져 사라지면 HP 0 신호가 오지 않는다. 처치로 적지 않으면 구역이 안 깨진다.
+			Actor->OnDestroyed.AddUniqueDynamic(this, &AYSGameModeBase::RecordZoneActorDefeated);
+			++RemainingGoals;
 		}
 	}
 
@@ -416,7 +643,33 @@ void AYSGameModeBase::ApplyZoneState(int32 SlotIndex, const ULevel* Level) const
 		Actor->Destroy();
 	}
 
-	Run->SetRemainingEnemies(SlotIndex, RemainingEnemies);
+	Run->SetRemainingGoals(SlotIndex, RemainingGoals);
+
+	// 복원 알림을 받은 쪽이 목표를 바로 끝낼 수 있어 다 센 뒤에 돌려준다.
+	for ( UYSZoneObjectiveComponent* Objective : Objectives )
+	{
+		RestoreZoneObjective(SlotIndex, Objective);
+	}
+}
+
+void AYSGameModeBase::RestoreZoneObjective(int32 SlotIndex, UYSZoneObjectiveComponent* Objective)
+{
+	// 앞 목표를 돌려주다 런이 끝나면 구역 상태가 비워진다. 목표마다 다시 찾는다.
+	const UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
+	const FYSZoneState* State = Run ? Run->FindZoneState(SlotIndex) : nullptr;
+
+	if ( IsValid(Objective) == false || State == nullptr )
+	{
+		return;
+	}
+
+	Objective->Restore(State->Objectives.FindRef(Objective->GetObjectiveName()), State->bCleared);
+
+	// 구역이 세기 전에 시작하거나 끝난 목표를 여기서 적는다. 이미 적은 목표는 두 번 세지 않는다.
+	if ( Objective->IsBegun() || Objective->IsCompleted() )
+	{
+		RecordZoneObjective(*Objective);
+	}
 }
 
 void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Level)
