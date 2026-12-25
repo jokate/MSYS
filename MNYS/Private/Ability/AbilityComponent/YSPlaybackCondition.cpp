@@ -25,6 +25,12 @@ namespace
 		return IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
 	}
 
+	// 스킬 미리 보기는 발동 전에 어빌리티 원본으로 조건을 읽는다. 원본에는 ASC 가 없어 시전자에게서 얻는다.
+	const UAbilitySystemComponent* GetConditionASC(const FYSPlaybackContext& Context)
+	{
+		return UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Context.Instigator);
+	}
+
 	bool MaskAccepts(int32 Mask, uint8 Value)
 	{
 		return Mask == 0 || ( Mask & ( 1 << Value ) ) != 0;
@@ -58,14 +64,8 @@ bool FYSPlaybackCondition_ContextTag::Evaluate(const TSharedPtr<FYSPlaybackConte
 
 bool FYSPlaybackCondition_HasGameplayEffect::Evaluate(const TSharedPtr<FYSPlaybackContext>& Context) const
 {
-	UYSGameplayAbility* Ability = Context->OwnerAbility;
-	
-	if (IsValid(Ability) == false)
-	{
-		return false;
-	}
-	
-	UAbilitySystemComponent* ASC =  Ability->GetAbilitySystemComponentFromActorInfo();
+	const UAbilitySystemComponent* ASC = GetConditionASC(*Context);
+
 	if ( IsValid(ASC) == false )
 	{
 		return false;
@@ -277,14 +277,8 @@ bool FYSPlaybackCondition_HasHit::Evaluate(const TSharedPtr<FYSPlaybackContext>&
 
 bool FYSPlaybackCondition_HasResource::Evaluate(const TSharedPtr<FYSPlaybackContext>& Context) const
 {
-	UYSGameplayAbility* Ability = Context->OwnerAbility;
-	
-	if (IsValid(Ability) == false)
-	{
-		return false;
-	}
-	
-	UAbilitySystemComponent* ASC =  Ability->GetAbilitySystemComponentFromActorInfo();
+	const UAbilitySystemComponent* ASC = GetConditionASC(*Context);
+
 	if ( IsValid(ASC) == false )
 	{
 		return false;
