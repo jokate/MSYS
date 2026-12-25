@@ -268,6 +268,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Input Related", meta = (DisplayName = "켤 때 지금 공격 끊기"))
 	bool bCutAnimatingAbility = true;
 
+	// 켜져 있어도 이 입력 상태에서 다시 누르면 끊고 처음부터 켠다. 쿨다운 · 충전은 새로 켤 때와 똑같이 쓴다. 비우면 끝난 뒤에만 다시 켜진다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Input Related", meta = (DisplayName = "다시 켤 수 있는 State", GetOptions = "MNYS.YSDeveloperSettings.GetInputStateOptions"))
+	FName RestartInputState;
+
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Movement", meta = (DisplayName = "어빌리티 중 이동 차단"))
 	bool bBlockMovementDuringAbility = false;
 

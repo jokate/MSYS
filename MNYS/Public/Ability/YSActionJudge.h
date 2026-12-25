@@ -11,6 +11,7 @@
 class UGameplayAbility;
 class UYSAbilityPlaybackBase;
 class UYSAbilitySystemComponent;
+struct FGameplayAbilitySpec;
 struct FGameplayAbilitySpecHandle;
 class UYSGameplayAbility;
 
@@ -49,6 +50,9 @@ private :
 
 	/** ② 에서 이 스펙을 켤 수 있는가. 판정과 미리 보기가 같이 쓴다. 켤 수 있으면 시작 조건을 본 인스턴스. */
 	const UGameplayAbility* FindStartable(const FGameplayAbilitySpecHandle& AbilitySpecHandle, const FGameplayTag& Intent, bool bAirborne) const;
+
+	/** 켜져 있는 이 어빌리티를 지금 입력 상태에서 처음부터 다시 켜도 되는가. */
+	bool CanRestart(const FGameplayAbilitySpec& AbilitySpec) const;
 
 	/** 이 의도에 묶인 어빌리티가 쿨다운인가. 쿨다운이면 넓은 의도로 넘기지 않는다. */
 	bool IsBoundOnCooldown(const FGameplayTag& Intent) const;

@@ -8,6 +8,8 @@
 #include "Ability/GameplayEffectComponents/YSInputStateGEComponent.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
 #include "General/YSGameplayTag.h"
+#include "Input/StateMachine/YSInputStateMachineComponent.h"
+#include "Input/StateMachine/YSInputStates.h"
 
 DEFINE_LOG_CATEGORY(LogYSJudge);
 
@@ -139,7 +141,12 @@ const UGameplayAbility* UYSActionJudge::FindStartable(const FGameplayAbilitySpec
 	UYSAbilitySystemComponent* ASC = GetOwnerASC();
 	const FGameplayAbilitySpec* AbilitySpec = ASC->FindAbilitySpecFromHandle(AbilitySpecHandle);
 
-	if ( AbilitySpec == nullptr || AbilitySpec->Ability == nullptr || AbilitySpec->IsActive() )
+	if ( AbilitySpec == nullptr || AbilitySpec->Ability == nullptr )
+	{
+		return nullptr;
+	}
+
+	if ( AbilitySpec->IsActive() && CanRestart(*AbilitySpec) == false )
 	{
 		return nullptr;
 	}
@@ -163,6 +170,31 @@ const UGameplayAbility* UYSActionJudge::FindStartable(const FGameplayAbilitySpec
 	}
 
 	return Source;
+}
+
+bool UYSActionJudge::CanRestart(const FGameplayAbilitySpec& AbilitySpec) const
+{
+	const UYSGameplayAbility* Ability = Cast<UYSGameplayAbility>(AbilitySpec.GetPrimaryInstance());
+
+	if ( IsValid(Ability) == false || Ability->RestartInputState.IsNone() )
+	{
+		return false;
+	}
+
+	// 켜기 전에 끊는 것은 지금 몽타주를 도는 어빌리티뿐이다. 다른 어빌리티가 몽타주를 돌면 이쪽은 켜진 채로 남는다.
+	if ( Ability->bCutAnimatingAbility == false || GetOwnerASC()->GetAnimatingAbility() != Ability )
+	{
+		return false;
+	}
+
+	const UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(GetOwnerASC()->GetOwner());
+
+	if ( IsValid(InputStateMachine) == false || IsValid(InputStateMachine->CurrentInputState) == false )
+	{
+		return false;
+	}
+
+	return InputStateMachine->CurrentInputState->GetStateName() == Ability->RestartInputState;
 }
 
 bool UYSActionJudge::IsBoundOnCooldown(const FGameplayTag& Intent) const
