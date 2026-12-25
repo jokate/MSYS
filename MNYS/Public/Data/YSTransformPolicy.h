@@ -56,7 +56,7 @@ struct MNYS_API FYSLocationPolicy_RelativeOffset : public FYSLocationPolicyBase
 
 protected :
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Offset", meta = (DisplayName = "상대 오프셋"))
-	FVector RelativeOffset;
+	FVector RelativeOffset = FVector::ZeroVector;
 };
 
 USTRUCT(DisplayName = "랜덤 위치")
@@ -68,7 +68,7 @@ struct MNYS_API FYSLocationPolicy_RandomOffset : public FYSLocationPolicyBase
 	
 protected : 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Random", meta = (DisplayName = "랜덤 범위"))
-	FVector RandomOffsetRange;
+	FVector RandomOffsetRange = FVector::ZeroVector;
 };
 
 USTRUCT(DisplayName = "타겟팅 위치")
@@ -150,7 +150,7 @@ struct MNYS_API FYSRotationPolicy_RelativeOffset : public FYSRotationPolicyBase
 	
 protected : 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Offset", meta = (DisplayName = "상대 오프셋"))
-	FRotator RelativeOffset;
+	FRotator RelativeOffset = FRotator::ZeroRotator;
 };
 
 USTRUCT(DisplayName = "타겟팅 회전")

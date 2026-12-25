@@ -185,7 +185,7 @@ struct FYSTagHistory
 	FGameplayTag InputTag;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float InputTime;
+	float InputTime = 0.f;
 };
 
 
