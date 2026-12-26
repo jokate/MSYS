@@ -214,14 +214,28 @@ public :
 	TArray<EYSConductorPermit> AllowedPermits;
 };
 
+/** 스테이지 하나에 역할이 같은 구역을 몇 개, 어떤 레벨로 놓을지. */
 USTRUCT()
-struct FYSZoneSlotCandidates
+struct FYSZoneGroup
 {
 	GENERATED_BODY()
 
-	// 비우면 이 자리는 런마다 비어 있다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "역할"))
+	EYSZoneRole Role = EYSZoneRole::Normal;
+
+	// 다 쓰기 전에는 같은 레벨을 다시 뽑지 않는다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "후보 구역 레벨"))
 	TArray<TSoftObjectPtr<UWorld>> ZoneLevels;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "최소", ClampMin = "0"))
+	int32 MinCount = 1;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "최대", ClampMin = "0"))
+	int32 MaxCount = 1;
+
+	// 플레이어 시작 지점에서 구역 가운데까지(cm).
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "시작점에서 최소 거리", ClampMin = "0"))
+	float MinStartDistance = 6000.f;
 };
 
 /** 거점 종류 표의 행. 행 이름이 거점 종류다. */
@@ -261,7 +275,7 @@ struct FYSOutpostQuota
 	float Weight = 1.f;
 };
 
-/** 스테이지 정의 표의 행. 자리 배열의 순번이 스테이지 맵에 놓인 구역 자리 액터의 자리 번호다. */
+/** 스테이지 정의 표의 행. 구역의 수와 종류와 위치는 스테이지 맵이 처음 열릴 때 뽑는다. */
 USTRUCT()
 struct FYSStageDefinition : public FTableRowBase
 {
@@ -270,16 +284,20 @@ struct FYSStageDefinition : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "스테이지 맵"))
 	TSoftObjectPtr<UWorld> StageMap;
 
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "자리별 후보 구역"))
-	TArray<FYSZoneSlotCandidates> Slots;
+	// 보스방이 없으면 클리어되지 않는다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "구역 묶음"))
+	TArray<FYSZoneGroup> ZoneGroups;
 
-	// 이 자리의 구역을 깨면 스테이지 클리어. -1 이면 클리어되지 않는다.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "보스방 자리", ClampMin = "-1"))
-	int32 BossSlotIndex = INDEX_NONE;
+	// 구역 가운데가 놓이는 범위(월드 cm).
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "구역 범위 최소"))
+	FVector2D ZoneAreaMin = FVector2D::ZeroVector;
 
-	// 이 자리의 구역을 깨면 중보스 처치. -1 이면 중보스가 없다.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "중보스 자리", ClampMin = "-1"))
-	int32 MidBossSlotIndex = INDEX_NONE;
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "구역 범위 최대"))
+	FVector2D ZoneAreaMax = FVector2D::ZeroVector;
+
+	// 가운데끼리 재는 수평 거리(cm). 자리 상자의 대각선보다 짧으면 구역이 겹친다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "구역 간 최소 거리", ClampMin = "5700"))
+	float ZoneMinDistance = 14000.f;
 
 	// 이 스테이지 보스를 깨면 런 영수증에 더한다. 귀환하거나 런을 깨야 남는다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "귀환 재화", ClampMin = "0"))

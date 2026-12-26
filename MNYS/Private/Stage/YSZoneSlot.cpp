@@ -6,6 +6,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 #include "YSDeveloperSettings.h"
@@ -16,6 +17,8 @@ namespace
 	constexpr float WallThickness = 100.f;
 	// 엔진 기본 큐브의 한 변(cm).
 	constexpr float CubeSize = 100.f;
+	// 자리 가운데와 네 모서리의 바닥 높이가 이보다 다르면 놓지 않는다(cm).
+	constexpr float GroundTolerance = 20.f;
 }
 
 AYSZoneSlot::AYSZoneSlot()
@@ -82,6 +85,43 @@ void AYSZoneSlot::BeginPlay()
 		Walls[Index]->SetWorldTransform(FTransform(Transform.GetRotation(), Transform.TransformPositionNoScale(Center), Size / CubeSize));
 		Walls[Index]->SetMaterial(0, WallMaterial);
 	}
+}
+
+bool AYSZoneSlot::FitToGround(const UWorld& World, FVector& Location)
+{
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const FVector Extent = GetDefault<AYSZoneSlot>()->Bounds->GetUnscaledBoxExtent() + FVector(WallThickness, WallThickness, 0.f);
+	const FVector TraceOffset(0.f, 0.f, Settings->OutpostGroundTraceHeight);
+	const FCollisionObjectQueryParams Terrain(ECC_WorldStatic);
+	TOptional<float> Ground;
+
+	for ( const FVector2D& Corner : { FVector2D(0.f, 0.f), FVector2D(1.f, 1.f), FVector2D(1.f, -1.f), FVector2D(-1.f, 1.f), FVector2D(-1.f, -1.f) } )
+	{
+		const FVector Point = Location + FVector(Corner.X * Extent.X, Corner.Y * Extent.Y, 0.f);
+		FHitResult Hit;
+
+		if ( World.LineTraceSingleByObjectType(Hit, Point + TraceOffset, Point - TraceOffset, Terrain) == false )
+		{
+			return false;
+		}
+
+		if ( Ground.IsSet() && FMath::Abs(Hit.ImpactPoint.Z - Ground.GetValue()) > GroundTolerance )
+		{
+			return false;
+		}
+
+		Ground = Ground.Get(Hit.ImpactPoint.Z);
+	}
+
+	const FVector Center(Location.X, Location.Y, Ground.GetValue() + GroundTolerance + Extent.Z);
+
+	if ( World.OverlapAnyTestByObjectType(Center, FQuat::Identity, Terrain, FCollisionShape::MakeBox(Extent)) )
+	{
+		return false;
+	}
+
+	Location.Z = Ground.GetValue() + Settings->ZoneGroundOffset;
+	return true;
 }
 
 void AYSZoneSlot::SetBoundaryState(EYSZoneBoundaryState NewState)

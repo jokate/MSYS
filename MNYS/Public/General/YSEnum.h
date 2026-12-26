@@ -301,6 +301,15 @@ enum class EYSConductorProfile : uint8
 	Rush		UMETA(DisplayName = "쇄도"),
 };
 
+// 구역을 깼을 때 무엇이 되는지. 뒤에 있을수록 먼저 놓는다.
+UENUM()
+enum class EYSZoneRole : uint8
+{
+	Normal	UMETA(DisplayName = "일반"),
+	MidBoss	UMETA(DisplayName = "중보스"),
+	Boss	UMETA(DisplayName = "보스방"),
+};
+
 // 노드가 낸 판정의 성질. 플레이백 노드에 적고 판정이 시작될 때의 노드로 정한다.
 UENUM(meta = (Bitflags, UseEnumValuesAsMaskValuesInEditor = "true"))
 enum class EYSHitTrait : uint8

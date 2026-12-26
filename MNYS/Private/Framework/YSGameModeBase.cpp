@@ -5,7 +5,6 @@
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
-#include "EngineUtils.h"
 #include "GenericTeamAgentInterface.h"
 #include "YSBattleActor.h"
 #include "YSDeveloperSettings.h"
@@ -139,18 +138,7 @@ void AYSGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 
-	TArray<const AYSZoneSlot*> FoundSlots;
-
-	for ( TActorIterator<AYSZoneSlot> It(GetWorld()); It; ++It )
-	{
-		ZoneSlots.Add(*It);
-		FoundSlots.Add(*It);
-	}
-
-	if ( UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr )
-	{
-		Run->RollOutposts(GetWorld(), FoundSlots);
-	}
+	SpawnZoneSlots();
 
 	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
 	{
@@ -159,6 +147,59 @@ void AYSGameModeBase::BeginPlay()
 	}
 
 	SpawnRunSquad();
+}
+
+void AYSGameModeBase::SpawnZoneSlots()
+{
+	UWorld* World = GetWorld();
+	UYSRunSubsystem* Run = UGameInstance::GetSubsystem<UYSRunSubsystem>(GetGameInstance());
+
+	if ( Run == nullptr || Run->IsCurrentStage(World) == false )
+	{
+		return;
+	}
+
+	AController* PC = World->GetFirstPlayerController();
+	const AActor* Start = nullptr;
+	FVector StartLocation = FVector::ZeroVector;
+
+	if ( IsValid(PC) )
+	{
+		Start = FindPlayerStart(PC);
+	}
+
+	if ( IsValid(Start) )
+	{
+		StartLocation = Start->GetActorLocation();
+	}
+
+	if ( Run->RollZones(World, StartLocation) == false )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Stage] 보스방을 놓지 못해 깰 수 없는 스테이지라 출격 실패로 런을 끝낸다."));
+		Run->EndRun(EYSRunResult::SortieFailed);
+		return;
+	}
+
+	TArray<const AYSZoneSlot*> SpawnedSlots;
+	const TConstArrayView<FYSZonePlacement> Zones = Run->GetZones(World);
+
+	for ( int32 Index = 0; Index < Zones.Num(); ++Index )
+	{
+		const FTransform SpawnTransform(Zones[Index].Location);
+		AYSZoneSlot* ZoneSlot = World->SpawnActorDeferred<AYSZoneSlot>(AYSZoneSlot::StaticClass(), SpawnTransform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+
+		if ( ZoneSlot == nullptr )
+		{
+			continue;
+		}
+
+		ZoneSlot->InitSlot(Index);
+		ZoneSlot->FinishSpawning(SpawnTransform);
+		ZoneSlots.Add(ZoneSlot);
+		SpawnedSlots.Add(ZoneSlot);
+	}
+
+	Run->RollOutposts(World, SpawnedSlots);
 }
 
 UClass* AYSGameModeBase::GetDefaultPawnClassForController_Implementation(AController* InController)

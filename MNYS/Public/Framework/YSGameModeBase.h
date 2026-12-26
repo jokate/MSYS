@@ -112,6 +112,9 @@ public :
 	FVector ClampToZone(const AActor* Actor, const FVector& Ground, float Radius) const;
 
 private :
+	/** 런 배치대로 구역 자리를 스폰하고 거점을 뽑는다. */
+	void SpawnZoneSlots();
+
 	/** 런 편성을 캐릭터 표 행으로 풀어 플레이어 시작 지점에 스쿼드를 채운다. */
 	void SpawnRunSquad();
 

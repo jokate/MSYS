@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "General/YSEnum.h"
 #include "General/YSStruct.h"
 #include "YSRunSubsystem.generated.h"
 
@@ -30,6 +31,21 @@ enum class EYSRunResult : uint8
 };
 
 USTRUCT()
+struct FYSZonePlacement
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TSoftObjectPtr<UWorld> ZoneLevel;
+
+	UPROPERTY()
+	FVector Location = FVector::ZeroVector;
+
+	UPROPERTY()
+	EYSZoneRole Role = EYSZoneRole::Normal;
+};
+
+USTRUCT()
 struct FYSOutpostPlacement
 {
 	GENERATED_BODY()
@@ -48,7 +64,7 @@ struct FYSOutpostPlacement
 	bool bCompleted = false;
 };
 
-/** 런 시작 때 정한 스테이지 하나의 배치. 이후 다시 뽑지 않는다. */
+/** 스테이지 하나의 배치. 한 번 뽑으면 다시 뽑지 않는다. */
 USTRUCT()
 struct FYSStagePlan
 {
@@ -60,20 +76,14 @@ struct FYSStagePlan
 	UPROPERTY()
 	TSoftObjectPtr<UWorld> StageMap;
 
-	// 자리 번호 순. 비어 있으면 그 자리에 구역이 없다.
+	// 순번이 자리 번호다. 지형과 겹치는지 봐야 해서 스테이지 맵이 처음 열릴 때 한 번 뽑는다.
 	UPROPERTY()
-	TArray<TSoftObjectPtr<UWorld>> SlotZones;
-
-	UPROPERTY()
-	int32 BossSlotIndex = INDEX_NONE;
-
-	UPROPERTY()
-	int32 MidBossSlotIndex = INDEX_NONE;
+	TArray<FYSZonePlacement> Zones;
 
 	UPROPERTY()
 	int32 ReturnCurrency = 0;
 
-	// 스테이지 맵이 처음 열릴 때 한 번 뽑는다. 자리 상자가 그 맵에 있어서 런 시작 때는 뽑지 못한다.
+	// 구역을 놓은 뒤 한 번 뽑는다.
 	UPROPERTY()
 	bool bOutpostsRolled = false;
 
@@ -150,7 +160,7 @@ public :
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** 편성(캐릭터 표 행 이름)을 받고, 스테이지 정의 표의 행 순서대로 스테이지를 잡아 자리마다 구역을 뽑고 첫 스테이지로 간다. 편성이 비거나 런 중이면 시작하지 않는다. */
+	/** 편성(캐릭터 표 행 이름)을 받고, 스테이지 정의 표의 행 순서대로 스테이지를 잡고 첫 스테이지로 간다. 편성이 비거나 런 중이면 시작하지 않는다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	bool StartRun(const TArray<FName>& InRoster);
 
@@ -189,6 +199,15 @@ public :
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	bool AdvanceStage();
 
+	/** 지금 스테이지의 구역을 아직 안 뽑았으면 뽑아 저장한다. 보스방을 놓지 못했으면 false. */
+	bool RollZones(const UWorld* World, const FVector& Start);
+
+	/** World 가 지금 스테이지 맵이 아니면 비어 있다. */
+	TConstArrayView<FYSZonePlacement> GetZones(const UWorld* World) const;
+
+	/** 보스방부터 놓는다. FitToGround 는 그 위치에 놓을 수 있으면 높이를 맞추고 true 를 낸다. 놓을 곳을 못 찾은 구역은 빠진다. */
+	static TArray<FYSZonePlacement> RollZonePlacements(const FYSStageDefinition& Definition, const FVector& Start, int32 Tries, FRandomStream& Stream, TFunctionRef<bool(FVector&)> FitToGround);
+
 	/** 지금 스테이지에서 이 자리에 띄울 구역. 런이 없거나 World 가 지금 스테이지 맵이 아니면 비어 있다. */
 	TSoftObjectPtr<UWorld> GetZoneLevel(const UWorld* World, int32 SlotIndex) const;
 
@@ -205,7 +224,7 @@ public :
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
 	void MarkZoneCleared(int32 SlotIndex);
 
-	/** 지금 스테이지의 거점을 아직 안 뽑았으면 자리 상자 안에서 뽑는다. 보스방 자리와 구역이 빈 자리에는 깔지 않는다. */
+	/** 지금 스테이지의 거점을 아직 안 뽑았으면 자리 상자 안에서 뽑는다. 보스방에는 깔지 않는다. */
 	void RollOutposts(const UWorld* World, const TArray<const AYSZoneSlot*>& Slots);
 
 	/** World 가 지금 스테이지 맵이 아니면 nullptr. */

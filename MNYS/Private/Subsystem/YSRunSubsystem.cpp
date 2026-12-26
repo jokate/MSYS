@@ -5,6 +5,7 @@
 
 #include "YSDeveloperSettings.h"
 #include "Algo/Count.h"
+#include "Algo/RandomShuffle.h"
 #include "Data/YSDataStruct.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
@@ -19,6 +20,16 @@
 #include "Subsystem/YSRunSaveData.h"
 #include "Subsystem/YSSquadSubsystem.h"
 #include "TimerManager.h"
+
+namespace
+{
+	/** 구역 묶음에도 놓은 구역에도 쓴다. */
+	template <typename ZoneType>
+	bool HasBoss(const TArray<ZoneType>& Zones)
+	{
+		return Zones.ContainsByPredicate([](const ZoneType& Zone) { return Zone.Role == EYSZoneRole::Boss; });
+	}
+}
 
 void UYSRunSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -165,18 +176,9 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 		FYSStagePlan& Plan = StagePlans.AddDefaulted_GetRef();
 		Plan.StageRow = Row;
 		Plan.StageMap = Definition->StageMap;
-		Plan.BossSlotIndex = Definition->BossSlotIndex;
-		Plan.MidBossSlotIndex = Definition->MidBossSlotIndex;
 		Plan.ReturnCurrency = Definition->ReturnCurrency;
 
-		UE_CLOG(Definition->Slots.IsValidIndex(Definition->BossSlotIndex) == false, LogTemp, Warning,
-			TEXT("[Run] 스테이지 %s 의 보스방 자리 %d 가 자리 목록에 없어 이 스테이지는 클리어되지 않는다."), *Row.ToString(), Definition->BossSlotIndex);
-
-		for ( const FYSZoneSlotCandidates& Slot : Definition->Slots )
-		{
-			const int32 Count = Slot.ZoneLevels.Num();
-			Plan.SlotZones.Add(Count > 0 ? Slot.ZoneLevels[FMath::RandRange(0, Count - 1)] : TSoftObjectPtr<UWorld>());
-		}
+		UE_CLOG(HasBoss(Definition->ZoneGroups) == false, LogTemp, Warning, TEXT("[Run] 스테이지 %s 에 보스방 묶음이 없어 이 스테이지는 클리어되지 않는다."), *Row.ToString());
 	}
 
 	if ( StagePlans.IsEmpty() )
@@ -294,12 +296,19 @@ void UYSRunSubsystem::HandleZoneCleared(int32 SlotIndex)
 		return;
 	}
 
-	if ( SlotIndex == Plan.MidBossSlotIndex )
+	if ( Plan.Zones.IsValidIndex(SlotIndex) == false )
+	{
+		return;
+	}
+
+	const EYSZoneRole Role = Plan.Zones[SlotIndex].Role;
+
+	if ( Role == EYSZoneRole::MidBoss )
 	{
 		CombatEvents->OnMidBossDefeated.Broadcast(Plan.StageRow);
 	}
 
-	if ( SlotIndex == Plan.BossSlotIndex )
+	if ( Role == EYSZoneRole::Boss )
 	{
 		CombatEvents->OnStageCleared.Broadcast(Plan.StageRow);
 	}
@@ -514,7 +523,123 @@ TSoftObjectPtr<UWorld> UYSRunSubsystem::GetZoneLevel(const UWorld* World, int32 
 	}
 
 	const FYSStagePlan& Plan = StagePlans[CurrentStageIndex];
-	return Plan.SlotZones.IsValidIndex(SlotIndex) ? Plan.SlotZones[SlotIndex] : TSoftObjectPtr<UWorld>();
+	return Plan.Zones.IsValidIndex(SlotIndex) ? Plan.Zones[SlotIndex].ZoneLevel : TSoftObjectPtr<UWorld>();
+}
+
+TConstArrayView<FYSZonePlacement> UYSRunSubsystem::GetZones(const UWorld* World) const
+{
+	if ( IsCurrentStage(World) == false )
+	{
+		return TConstArrayView<FYSZonePlacement>();
+	}
+
+	return StagePlans[CurrentStageIndex].Zones;
+}
+
+bool UYSRunSubsystem::RollZones(const UWorld* World, const FVector& Start)
+{
+	if ( IsCurrentStage(World) == false || StagePlans[CurrentStageIndex].Zones.IsEmpty() == false )
+	{
+		return true;
+	}
+
+	FYSStagePlan& Plan = StagePlans[CurrentStageIndex];
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const UDataTable* Table = Settings->GetStageTable();
+
+	if ( Table == nullptr )
+	{
+		return false;
+	}
+
+	const FYSStageDefinition* Definition = Table->FindRow<FYSStageDefinition>(Plan.StageRow, TEXT("Zones"), false);
+
+	if ( Definition == nullptr )
+	{
+		return false;
+	}
+
+	FRandomStream Stream(FMath::Rand());
+	Plan.Zones = RollZonePlacements(*Definition, Start, Settings->ZonePlacementTries, Stream, [World](FVector& Location)
+	{
+		return AYSZoneSlot::FitToGround(*World, Location);
+	});
+
+	UE_LOG(LogTemp, Log, TEXT("[Run] 스테이지 %s 구역 %d개 — %s"), *Plan.StageRow.ToString(), Plan.Zones.Num(),
+		*FString::JoinBy(Plan.Zones, TEXT(", "), [](const FYSZonePlacement& Zone) { return FString::Printf(TEXT("%s(%.0f %.0f %.0f)"), *Zone.ZoneLevel.GetAssetName(), Zone.Location.X, Zone.Location.Y, Zone.Location.Z); }));
+
+	if ( HasBoss(Definition->ZoneGroups) && HasBoss(Plan.Zones) == false )
+	{
+		return false;
+	}
+
+	SaveRun();
+	return true;
+}
+
+TArray<FYSZonePlacement> UYSRunSubsystem::RollZonePlacements(const FYSStageDefinition& Definition, const FVector& Start, int32 Tries, FRandomStream& Stream, TFunctionRef<bool(FVector&)> FitToGround)
+{
+	TArray<FYSZoneGroup> Groups = Definition.ZoneGroups;
+	Groups.StableSort([](const FYSZoneGroup& A, const FYSZoneGroup& B) { return A.Role > B.Role; });
+
+	const float MinDistanceSquared = FMath::Square(Definition.ZoneMinDistance);
+	TArray<FYSZonePlacement> Placed;
+
+	for ( FYSZoneGroup& Group : Groups )
+	{
+		Group.ZoneLevels.RemoveAll([](const TSoftObjectPtr<UWorld>& Level) { return Level.IsNull(); });
+
+		if ( Group.ZoneLevels.IsEmpty() )
+		{
+			continue;
+		}
+
+		const int32 Count = Stream.RandRange(Group.MinCount, FMath::Max(Group.MinCount, Group.MaxCount));
+		TArray<TSoftObjectPtr<UWorld>> Bag;
+
+		for ( int32 Index = 0; Index < Count; ++Index )
+		{
+			if ( Bag.IsEmpty() )
+			{
+				Bag = Group.ZoneLevels;
+				Algo::RandomShuffle(Bag, Stream);
+			}
+
+			FYSZonePlacement Zone;
+			Zone.ZoneLevel = Bag.Pop();
+			Zone.Role = Group.Role;
+			bool bPlaced = false;
+
+			for ( int32 Try = 0; Try < Tries && bPlaced == false; ++Try )
+			{
+				Zone.Location.X = Stream.FRandRange(Definition.ZoneAreaMin.X, Definition.ZoneAreaMax.X);
+				Zone.Location.Y = Stream.FRandRange(Definition.ZoneAreaMin.Y, Definition.ZoneAreaMax.Y);
+				Zone.Location.Z = Start.Z;
+
+				const bool bTooClose = Placed.ContainsByPredicate([&Zone, MinDistanceSquared](const FYSZonePlacement& Other)
+				{
+					return FVector::DistSquared2D(Zone.Location, Other.Location) < MinDistanceSquared;
+				});
+
+				if ( bTooClose || FVector::Dist2D(Zone.Location, Start) < Group.MinStartDistance )
+				{
+					continue;
+				}
+
+				bPlaced = FitToGround(Zone.Location);
+			}
+
+			if ( bPlaced == false )
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Run] 구역 %s 을 놓을 곳을 못 찾아 뺐다."), *Zone.ZoneLevel.GetAssetName());
+				continue;
+			}
+
+			Placed.Add(Zone);
+		}
+	}
+
+	return Placed;
 }
 
 bool FYSZoneState::RecordDefeated(FName ActorName)
@@ -608,7 +733,7 @@ void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZo
 
 		const int32 SlotIndex = ZoneSlot->GetSlotIndex();
 
-		if ( SlotIndex == Plan.BossSlotIndex || Plan.SlotZones.IsValidIndex(SlotIndex) == false || Plan.SlotZones[SlotIndex].IsNull() )
+		if ( Plan.Zones.IsValidIndex(SlotIndex) == false || Plan.Zones[SlotIndex].Role == EYSZoneRole::Boss )
 		{
 			continue;
 		}
@@ -618,7 +743,7 @@ void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZo
 
 	if ( OpenSlots.IsEmpty() )
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Run] 스테이지 %s 에 거점을 깔 자리가 없다. 보스방 자리와 구역이 빈 자리는 뺀다."), *Plan.StageRow.ToString());
+		UE_LOG(LogTemp, Warning, TEXT("[Run] 스테이지 %s 에 거점을 깔 자리가 없다. 보스방은 뺀다."), *Plan.StageRow.ToString());
 		return;
 	}
 

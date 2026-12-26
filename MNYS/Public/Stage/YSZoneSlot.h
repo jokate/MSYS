@@ -19,8 +19,8 @@ enum class EYSZoneBoundaryState : uint8
 	Locked
 };
 
-/** 스테이지 맵에 놓는 구역 자리. 띄우고 내리고 닫는 판단은 게임 모드가 하고, 이 액터는 자리 번호와 크기와 경계 벽만 갖는다. */
-UCLASS()
+/** 구역 자리. 런이 뽑은 배치대로 게임 모드가 스폰한다. 띄우고 내리고 닫는 판단은 게임 모드가 하고, 이 액터는 자리 번호와 크기와 경계 벽만 갖는다. */
+UCLASS(NotPlaceable)
 class MNYS_API AYSZoneSlot : public AActor
 {
 	GENERATED_BODY()
@@ -28,7 +28,13 @@ class MNYS_API AYSZoneSlot : public AActor
 public :
 	AYSZoneSlot();
 
+	/** 스폰을 마치기 전에 부른다. */
+	void InitSlot(int32 InSlotIndex) { SlotIndex = InSlotIndex; }
+
 	int32 GetSlotIndex() const { return SlotIndex; }
+
+	/** 자리 상자가 평평한 바닥에 다 올라가고 지형과 겹치지 않으면 Location 의 높이를 바닥에 맞추고 true. */
+	static bool FitToGround(const UWorld& World, FVector& Location);
 
 	/** 상자 밖까지의 거리(cm). 안에 있으면 0. */
 	float GetDistanceTo(const FVector& Location) const;
@@ -48,9 +54,9 @@ protected :
 	virtual void BeginPlay() override;
 
 private :
-	// 스테이지 정의 표의 자리 배열 순번과 맞춘다.
-	UPROPERTY(EditInstanceOnly, Category = "YS | Stage", meta = (DisplayName = "자리 번호", ClampMin = "0"))
-	int32 SlotIndex = 0;
+	// 런 배치의 순번.
+	UPROPERTY(VisibleInstanceOnly, Category = "YS | Stage", meta = (DisplayName = "자리 번호"))
+	int32 SlotIndex = INDEX_NONE;
 
 	// 구역 레벨이 이 상자 안에 들어와야 구역끼리 겹치지 않는다.
 	UPROPERTY(VisibleAnywhere, Category = "YS | Stage", meta = (DisplayName = "자리 범위"))
