@@ -36,6 +36,9 @@ public:
 	// From 에 대한 기억을 나이 · 마지막 위치 그대로 To 의 것으로 옮기고, 타겟으로 쥐었으면 To 로 바꿔 쥔다.
 	static void HandOverTarget(const AActor* From, AActor* To);
 
+	/** Monster 가 Target 을 방금 보고 놓친 것으로 기억하게 한다. 감각의 MaxAge 가 지나거나 실제로 보면 평소대로 돌아간다. */
+	static void NoticeTarget(const AActor* Monster, AActor* Target);
+
 	// 살아 있는 적 중 하나라도 Target 을 기억하나. 놓친 뒤에는 감각의 MaxAge 만큼 더 기억한다. 부를 때마다 AI 컨트롤러를 모두 돌므로 틱에서 부르지 않는다.
 	static bool IsAnyoneEngagedWith(const AActor* Target);
 

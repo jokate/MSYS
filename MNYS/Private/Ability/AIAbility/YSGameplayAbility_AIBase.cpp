@@ -8,86 +8,64 @@
 #include "Ability/AIAbility/YSAIAbilityScoreFunction.h"
 #include "AI/Component/YSAIPerceptionComponent.h"
 #include "Data/YSAbilityDataAsset.h"
+#include "Data/YSConductorTuning.h"
 #include "EnvironmentQuery/EnvQuery.h"
 #include "General/YSGameplayTag.h"
 #include "General/YSStruct.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
-bool FYSAIAbilityScore::IsCandidate(float InScore) const
+bool FYSAIAbilityScore::Passes(float InScore) const
 {
-	return IsValid(Ability) && bIsActive == false && bCanActivate && InScore > Ability->UtilityScoreThreshold;
-}
-
-float FYSAIAbilityScore::GetRequestScore(EYSConductorPermit Permit) const
-{
-	if ( IsValid(Ability) == false )
-	{
-		return 0.f;
-	}
-
-	float Product = 1.f;
-
-	for ( const TPair<const UYSAIAbilityScoreFunctionBase*, float>& Entry : Factors )
-	{
-		const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Cast<UYSAIAbilityScoreFunction_ConductorPermit>(Entry.Key);
-
-		if ( PermitFunction != nullptr )
-		{
-			Product *= PermitFunction->Permit == Permit ? 1.f : Entry.Value;
-			continue;
-		}
-
-		if ( Entry.Key->GetEffectiveUse() == EYSScoreFactorUse::ExecuteOnly )
-		{
-			continue;
-		}
-
-		Product *= Entry.Value;
-	}
-
-	return Ability->BaseUtilityScore * Product;
+	return IsValid(Ability) && bIsActive == false && InScore > Ability->UtilityScoreThreshold;
 }
 
 namespace
 {
-	void CollectRequestPermits(FYSAIAbilitySelection& Selection)
+	void SelectIntended(FYSAIAbilitySelection& Selection, const AActor* Owner, const AActor* Target)
 	{
-		TArray<EYSConductorPermit, TInlineAllocator<4>> Permits;
-
-		for ( const FYSAIAbilityScore& Entry : Selection.Scores )
+		if ( IsValid(Owner) == false || IsValid(Target) == false )
 		{
-			for ( const TPair<const UYSAIAbilityScoreFunctionBase*, float>& Factor : Entry.Factors )
-			{
-				if ( const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Cast<UYSAIAbilityScoreFunction_ConductorPermit>(Factor.Key) )
-				{
-					Permits.AddUnique(PermitFunction->Permit);
-				}
-			}
+			return;
 		}
 
-		for ( const EYSConductorPermit Permit : Permits )
+		const FVector ToTarget = Target->GetActorLocation() - Owner->GetActorLocation();
+		const float Height = FMath::Abs(ToTarget.Z);
+		const float ContactDistance = Owner->GetSimpleCollisionRadius() + Target->GetSimpleCollisionRadius();
+		Selection.TargetDistance = ToTarget.Size2D();
+
+		const float ReadyLead = UYSConductorTuning::Get()->ReadyLead;
+		float BestWalk = BIG_NUMBER;
+
+		for ( int32 Index = 0; Index < Selection.Scores.Num(); ++Index )
 		{
-			const FYSAIAbilityScore* Best = nullptr;
-			float BestScore = 0.f;
+			const FYSAIAbilityScore& Entry = Selection.Scores[Index];
 
-			// 동률이면 데이터 애셋 앞쪽이 남는다. 실행 최고점과 같은 규칙이다.
-			for ( const FYSAIAbilityScore& Entry : Selection.Scores )
-			{
-				const float RequestScore = Entry.GetRequestScore(Permit);
-
-				if ( Entry.IsCandidate(RequestScore) && (Best == nullptr || RequestScore > BestScore) )
-				{
-					Best = &Entry;
-					BestScore = RequestScore;
-				}
-			}
-
-			if ( Best == nullptr || UYSAIAbilityScoreFunction_ConductorPermit::IsRequiredBy(Best->Ability, Permit) == false )
+			if ( Entry.IsIntentCandidate(ReadyLead) == false )
 			{
 				continue;
 			}
 
-			Selection.RequestPermits.Add(Permit);
+			const FYSAIExecuteRange Range = Entry.Ability->GetExecuteRange().AtHeight(Height);
+
+			// 캡슐끼리 막혀 못 들어가는 거리에서만 닿는 높이면 걸어가도 쓸 수 없다.
+			if ( Range.Max <= ContactDistance || Range.IsTooNear(Selection.TargetDistance) )
+			{
+				continue;
+			}
+
+			const float Walk = Range.GetWalkDistance(Selection.TargetDistance);
+			const FYSAIAbilityScore* Intended = Selection.GetIntended();
+			const bool bSameTime = Intended != nullptr && Entry.ReadyIn == Intended->ReadyIn;
+			const bool bSooner = Intended != nullptr && Entry.ReadyIn < Intended->ReadyIn;
+			const bool bCloser = bSameTime && Walk < BestWalk;
+			const bool bSameButBetter = bSameTime && Walk == BestWalk && Entry.IntentScore > Intended->IntentScore;
+
+			if ( Intended == nullptr || bSooner || bCloser || bSameButBetter )
+			{
+				Selection.IntendedIndex = Index;
+				Selection.IntendedRange = Range;
+				BestWalk = Walk;
+			}
 		}
 	}
 }
@@ -152,31 +130,46 @@ FYSAIAbilitySelection UYSGameplayAbility_AIBase::SelectAbility(UYSAbilitySystemC
 		}
 	}
 
-	CollectRequestPermits(Selection);
+	SelectIntended(Selection, ActorInfo->OwnerActor.Get(), TargetingCollections->GetBestTargetActor());
 	return Selection;
 }
 
 bool UYSGameplayAbility_AIBase::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
 {
+	return IsSuppressed(ActorInfo) == false && Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);
+}
+
+bool UYSGameplayAbility_AIBase::IsSuppressed(const FGameplayAbilityActorInfo* ActorInfo) const
+{
 	const UAbilitySystemComponent* ASC = ActorInfo != nullptr ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
 
 	// 리액션 몽타주가 공격 몽타주를 끊으면 AI 가 같은 프레임에 공격을 다시 걸어 리액션을 덮는다.
 	if ( IsValid(ASC) && ASC->HasMatchingGameplayTag(YSTags::AISuppress_HitReact) )
 	{
-		return false;
+		return true;
 	}
 
-	// StateTree 밖(이벤트 트리거 · 지휘자)에서 켜는 경로도 죽은 뒤엔 막는다. UYSGameplayAbility_Hit 와 같은 기준이다.
-	if ( const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(ActorInfo != nullptr ? ActorInfo->OwnerActor.Get() : nullptr) )
+	// StateTree 밖(이벤트 트리거)에서 켜는 경로도 죽은 뒤엔 막는다. UYSGameplayAbility_Hit 와 같은 기준이다.
+	const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(ActorInfo != nullptr ? ActorInfo->OwnerActor.Get() : nullptr);
+	return BattleActor != nullptr && BattleActor->IsDead();
+}
+
+float UYSGameplayAbility_AIBase::GetCooldownLeft(const FGameplayAbilitySpecHandle& Handle, const FGameplayAbilityActorInfo* ActorInfo) const
+{
+	const UYSAbilitySystemComponent* ASC = ActorInfo != nullptr ? Cast<UYSAbilitySystemComponent>(ActorInfo->AbilitySystemComponent.Get()) : nullptr;
+
+	if ( IsValid(ASC) == false || IsSuppressed(ActorInfo) || CheckCooldown(Handle, ActorInfo) )
 	{
-		if ( BattleActor->IsDead() )
-		{
-			return false;
-		}
+		return BIG_NUMBER;
 	}
 
-	return Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);
+	if ( CheckCost(Handle, ActorInfo) == false || DoesAbilitySatisfyTagRequirements(*ASC) == false )
+	{
+		return BIG_NUMBER;
+	}
+
+	return ASC->GetNextRechargeEndTime(GetClass()) - ASC->GetWorld()->GetTimeSeconds();
 }
 
 FYSAIAbilityScore UYSGameplayAbility_AIBase::EvaluateScore(const FGameplayAbilitySpec& Spec,
@@ -187,6 +180,9 @@ FYSAIAbilityScore UYSGameplayAbility_AIBase::EvaluateScore(const FGameplayAbilit
 	Result.Handle = Spec.Handle;
 	Result.bIsActive = Spec.IsActive();
 	Result.bCanActivate = CanActivateAbility(Spec.Handle, ActorInfo);
+	Result.ReadyIn = Result.bCanActivate ? 0.f : GetCooldownLeft(Spec.Handle, ActorInfo);
+
+	float IntentFactor = 1.f;
 
 	for ( const UYSAIAbilityScoreFunctionBase* Function : UtilityScore )
 	{
@@ -198,8 +194,12 @@ FYSAIAbilityScore UYSGameplayAbility_AIBase::EvaluateScore(const FGameplayAbilit
 		const float Value = Function->GetScoreFactor(ActorInfo, TargetingCollections);
 		Result.Factors.Emplace(Function, Value);
 
-		// 신청만 항목도 값은 구해 둔다. 신청 점수가 Factors 에서 다시 곱한다.
-		if ( Function->GetEffectiveUse() == EYSScoreFactorUse::RequestOnly )
+		if ( Function->IsSolvedByMoving() == false )
+		{
+			IntentFactor *= Value;
+		}
+
+		if ( Function->Use == EYSScoreFactorUse::RequestOnly )
 		{
 			continue;
 		}
@@ -208,7 +208,76 @@ FYSAIAbilityScore UYSGameplayAbility_AIBase::EvaluateScore(const FGameplayAbilit
 	}
 
 	Result.Score = BaseUtilityScore * Result.Factor;
+	Result.IntentScore = BaseUtilityScore * IntentFactor;
 	return Result;
+}
+
+const FYSAIExecuteRange& UYSGameplayAbility_AIBase::GetExecuteRange() const
+{
+	if ( ExecuteRange.IsSet() == false )
+	{
+		ExecuteRange = SampleExecuteRange();
+	}
+
+	return ExecuteRange.GetValue();
+}
+
+FYSAIExecuteRange UYSGameplayAbility_AIBase::SampleExecuteRange() const
+{
+	TArray<const UYSAIAbilityScoreFunction_Distance*, TInlineAllocator<2>> Distances;
+	float SampleEnd = 0.f;
+
+	for ( const UYSAIAbilityScoreFunctionBase* Function : UtilityScore )
+	{
+		const UYSAIAbilityScoreFunction_Distance* Distance = Cast<UYSAIAbilityScoreFunction_Distance>(Function);
+
+		if ( IsValid(Distance) == false || Distance->Use == EYSScoreFactorUse::RequestOnly )
+		{
+			continue;
+		}
+
+		Distances.Add(Distance);
+		SampleEnd = FMath::Max(SampleEnd, Distance->InputRange.Max);
+	}
+
+	if ( Distances.IsEmpty() )
+	{
+		return FYSAIExecuteRange();
+	}
+
+	const auto Passes = [this, &Distances](float Raw)
+	{
+		float Score = BaseUtilityScore;
+
+		for ( const UYSAIAbilityScoreFunction_Distance* Distance : Distances )
+		{
+			Score *= Distance->ScoreRawInput(Raw);
+		}
+
+		return Score > UtilityScoreThreshold;
+	};
+
+	// 범위가 아주 넓으면 간격도 넓힌다. 10cm 로 두면 float 가 더 늘지 않아 끝나지 않는다.
+	const float SampleStep = FMath::Max(10.f, SampleEnd / 1000.f);
+	FYSAIExecuteRange Range{ BIG_NUMBER, 0.f };
+
+	for ( float Raw = 0.f; Raw < SampleEnd; Raw += SampleStep )
+	{
+		if ( Passes(Raw) )
+		{
+			Range.Min = FMath::Min(Range.Min, Raw);
+			Range.Max = Raw;
+		}
+	}
+
+	// 입력은 범위 끝에서 잘린다. 끝에서 통과하면 그 너머도 모두 통과한다.
+	if ( Passes(SampleEnd) )
+	{
+		Range.Min = FMath::Min(Range.Min, SampleEnd);
+		Range.Max = BIG_NUMBER;
+	}
+
+	return Range;
 }
 
 void UYSGameplayAbility_AIBase::SetupPlayBack(const FGameplayEventData* TriggerEventData)
@@ -235,4 +304,16 @@ UEnvQuery* UYSGameplayAbility_AIBase::GetQueryToReposition() const
 	}
 
 	return QueryToReposition.LoadSynchronous();
+}
+
+bool UYSGameplayAbility_AIBase::IsAttack() const
+{
+	const FYSSkillInfo* SkillInfo = GetSkillInfo();
+
+	if ( SkillInfo == nullptr )
+	{
+		return true;
+	}
+
+	return SkillInfo->SkillType == EYSSkillType::Basic || SkillInfo->SkillType == EYSSkillType::Special;
 }

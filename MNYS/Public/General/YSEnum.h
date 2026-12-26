@@ -54,7 +54,8 @@ enum class EYSSkillType : uint8
 	Basic		UMETA(DisplayName = "기본"),
 	Special		UMETA(DisplayName = "특수"),
 	JustAvoid	UMETA(DisplayName = "회피"),
-	Movement	UMETA(DisplayName = "이동")
+	Movement	UMETA(DisplayName = "이동"),
+	Buff		UMETA(DisplayName = "버프"),
 };
 
 UENUM(BlueprintType)
@@ -98,13 +99,22 @@ enum class EYSIAUSType : uint8
 	Gaussian UMETA(DisplayName = "가우시안")
 };
 
-// 점수 항목을 실행 점수와 허락 신청 점수 중 어디에 곱하나.
+// 점수 항목을 언제 보나. 거리와 내 정면 각도는 노릴 때 늘 빠진다. 「실행만」은 「둘 다」와 같고, 저장한 애셋이 있어 남긴다.
 UENUM(BlueprintType)
 enum class EYSScoreFactorUse : uint8
 {
 	Both		UMETA(DisplayName = "둘 다"),
-	RequestOnly	UMETA(DisplayName = "신청만"),
+	RequestOnly	UMETA(DisplayName = "노릴 때만"),
 	ExecuteOnly	UMETA(DisplayName = "실행만"),
+};
+
+// 쓸 수 있는 스킬이 없을 때 어떻게 움직이나. 평가자가 내고 상태 트리가 갈래를 고른다.
+UENUM(BlueprintType)
+enum class EYSAIMoveIntent : uint8
+{
+	Wait		UMETA(DisplayName = "대기 (간보기)"),
+	Approach	UMETA(DisplayName = "접근"),
+	Hold		UMETA(DisplayName = "제자리에서 바라봄"),
 };
 
 UENUM(BlueprintType)
@@ -271,34 +281,6 @@ enum class EYSCueActorSelector : uint8
 {
 	CueTarget	UMETA(DisplayName = "큐 대상"),
 	Instigator	UMETA(DisplayName = "시전자 (저스트 회피면 판정 적)"),
-};
-// 지휘자가 적에게 내주는 공격 자리. 종류마다 동시 수가 정해져 있고, 값 하나가 풀 표의 행 하나다.
-// 적이 신청하면 지휘자가 발급하고, 배정됨 → 치는 중 → 회복 뒤 반납한다. 무엇을 언제 칠지는 적이 고른다.
-UENUM(BlueprintType)
-enum class EYSConductorPermit : uint8
-{
-	Beat	UMETA(DisplayName = "공격 박자"),
-	Jab		UMETA(DisplayName = "견제 공격"),
-	Ranged	UMETA(DisplayName = "원거리"),
-	Special	UMETA(DisplayName = "특수"),
-};
-
-// 플레이어를 둘러싼 거리 띠. 반경은 지휘자 튜닝 애셋이 정한다.
-UENUM(BlueprintType)
-enum class EYSConductorRing : uint8
-{
-	Inner	UMETA(DisplayName = "내곽"),
-	Middle	UMETA(DisplayName = "중곽"),
-	Outer	UMETA(DisplayName = "외곽"),
-};
-
-// 허락 풀 정원 한 벌. 지휘자가 틱마다 고른다.
-UENUM(BlueprintType)
-enum class EYSConductorProfile : uint8
-{
-	OneOnOne	UMETA(DisplayName = "1대1"),
-	Surround	UMETA(DisplayName = "포위"),
-	Rush		UMETA(DisplayName = "쇄도"),
 };
 
 // 구역을 깼을 때 무엇이 되는지. 뒤에 있을수록 먼저 놓는다.

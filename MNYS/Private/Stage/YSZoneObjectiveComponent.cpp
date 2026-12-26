@@ -53,6 +53,12 @@ bool UYSZoneObjectiveComponent::IsZoneStatePending() const
 	return IsValid(GameMode) && GameMode->IsZoneStatePending(GetOwner());
 }
 
+bool UYSZoneObjectiveComponent::IsPlayerInZone() const
+{
+	const AYSGameModeBase* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AYSGameModeBase>() : nullptr;
+	return IsValid(GameMode) && GameMode->IsPlayerInZone(GetOwner());
+}
+
 FVector UYSZoneObjectiveComponent::ClampToZone(const FVector& Ground, float Radius) const
 {
 	const AYSGameModeBase* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AYSGameModeBase>() : nullptr;

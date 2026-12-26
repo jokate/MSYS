@@ -93,6 +93,11 @@ bool AYSMonsterSpawner::IsPlayerInStartArea() const
 	return FVector::Dist(PC->GetPawn()->GetActorLocation(), StartArea->GetComponentLocation()) <= StartArea->GetScaledSphereRadius();
 }
 
+bool AYSMonsterSpawner::IsPlayerInZone() const
+{
+	return Objective->IsPlayerInZone();
+}
+
 void AYSMonsterSpawner::BeginPlay()
 {
 	Super::BeginPlay();
@@ -281,8 +286,8 @@ void AYSMonsterSpawner::SpawnMonster(TSubclassOf<AYSMonster> MonsterClass)
 	}
 
 	const UCapsuleComponent* Capsule = MonsterClass.GetDefaultObject()->GetCapsuleComponent();
-	const FVector Ground = Objective->ClampToZone(FindSpawnGround(), Capsule->GetScaledCapsuleRadius());
-	const FTransform SpawnTransform(GetActorRotation(), Ground + FVector(0.f, 0.f, Capsule->GetScaledCapsuleHalfHeight()));
+	const FVector Ground = FindOpenSpawnGround(Capsule->GetScaledCapsuleRadius());
+	const FTransform SpawnTransform(FindSpawnRotation(Ground), Ground + FVector(0.f, 0.f, Capsule->GetScaledCapsuleHalfHeight()));
 
 	FActorSpawnParameters Params;
 	// 구역을 내릴 때 몬스터도 함께 내려가게 스폰 액터와 같은 레벨에 넣는다.
@@ -298,8 +303,7 @@ void AYSMonsterSpawner::SpawnMonster(TSubclassOf<AYSMonster> MonsterClass)
 		return;
 	}
 
-	// 몬스터 BP 는 레벨에 놓였을 때만 AI 가 붙는다. 스폰 마무리 전에 바꿔야 놓인 몬스터와 같은 순서로 빙의한다.
-	Monster->AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	Monster->PrepareAppear();
 	Monster->OnDestroyed.AddDynamic(this, &ThisClass::HandleMonsterDestroyed);
 	AliveMonsters.Add(Monster);
 	Monster->FinishSpawning(SpawnTransform);
@@ -309,6 +313,56 @@ void AYSMonsterSpawner::SpawnMonster(TSubclassOf<AYSMonster> MonsterClass)
 		// 종 행의 경험치는 스폰을 마무리할 때 들어간다. 그 뒤에 덮는다.
 		Monster->Experience = 0;
 	}
+}
+
+FVector AYSMonsterSpawner::FindOpenSpawnGround(float Radius) const
+{
+	const int32 Tries = GetDefault<UYSDeveloperSettings>()->SpawnPlacementTries;
+	FVector Ground = Objective->ClampToZone(FindSpawnGround(), Radius);
+
+	for ( int32 Try = 1; Try < Tries && IsSpawnGroundOpen(Ground, Radius) == false; ++Try )
+	{
+		Ground = Objective->ClampToZone(FindSpawnGround(), Radius);
+	}
+
+	return Ground;
+}
+
+FRotator AYSMonsterSpawner::FindSpawnRotation(const FVector& Ground) const
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const APawn* Player = IsValid(PC) ? PC->GetPawn() : nullptr;
+
+	if ( IsValid(Player) == false )
+	{
+		return GetActorRotation();
+	}
+
+	return FRotator(0.f, (Player->GetActorLocation() - Ground).Rotation().Yaw, 0.f);
+}
+
+bool AYSMonsterSpawner::IsSpawnGroundOpen(const FVector& Ground, float Radius) const
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const APawn* Player = IsValid(PC) ? PC->GetPawn() : nullptr;
+
+	if ( IsValid(Player) && FVector::Dist2D(Player->GetActorLocation(), Ground) < GetDefault<UYSDeveloperSettings>()->SpawnMinPlayerDistance )
+	{
+		return false;
+	}
+
+	// 나타나는 중인 몬스터는 콜리전이 꺼져 있어 엔진의 자리 보정에 걸리지 않는다.
+	for ( const AActor* Actor : AliveMonsters )
+	{
+		const AYSMonster* Monster = Cast<AYSMonster>(Actor);
+
+		if ( IsValid(Monster) && FVector::Dist2D(Monster->GetActorLocation(), Ground) < Radius + Monster->GetCapsuleComponent()->GetScaledCapsuleRadius() )
+		{
+			return false;
+		}
+	}
+
+	return true;
 }
 
 FVector AYSMonsterSpawner::FindSpawnGround() const

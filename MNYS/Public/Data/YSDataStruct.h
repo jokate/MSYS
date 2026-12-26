@@ -205,13 +205,9 @@ public :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | AI", meta = (DisplayName = "판단 흐름", Schema = "/Script/GameplayStateTreeModule.StateTreeAIComponentSchema"))
 	FStateTreeReference FlowStateTree;
 
-	// 허락을 쥐지 않은 동안 기다리는 링.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | AI", meta = (DisplayName = "선호 링"))
-	EYSConductorRing PreferredRing = EYSConductorRing::Middle;
-
-	// 이 종이 지휘자에 신청할 수 있는 허락. 비우면 거르지 않는다.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | AI", meta = (DisplayName = "허용 허락"))
-	TArray<EYSConductorPermit> AllowedPermits;
+	// 쓸 스킬을 기다리는 동안 타깃과 벌리는 거리.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | AI", meta = (DisplayName = "대기 거리 (cm)"))
+	FFloatInterval WaitDistance = FFloatInterval(450.f, 750.f);
 };
 
 /** 스테이지 하나에 역할이 같은 구역을 몇 개, 어떤 레벨로 놓을지. */
@@ -250,10 +246,6 @@ struct FYSOutpostDefinition : public FTableRowBase
 	// 이 거점을 처리하면 위협도에 더한다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "위협도 증가량", ClampMin = "0"))
 	int32 ThreatIncrease = 1;
-
-	// 포위가 아니면 이 거점이 떠 있고 처리 전인 동안 전투 지휘자가 이 프로필을 쓴다.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "압박 프로필"))
-	EYSConductorProfile PressureProfile = EYSConductorProfile::Surround;
 };
 
 /** 스테이지 하나에 거점 종류 하나를 몇 개 깔지. */

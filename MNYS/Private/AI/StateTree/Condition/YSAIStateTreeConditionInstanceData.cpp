@@ -9,7 +9,6 @@
 #include "StateTreeExecutionContext.h"
 #include "AI/YSAIController.h"
 #include "AI/Component/YSAIPerceptionComponent.h"
-#include "Subsystem/YSConductorSubsystem.h"
 #include "Subsystem/YSWorldTagSubsystem.h"
 
 
@@ -79,26 +78,6 @@ bool FYSHasTagCondition::TestCondition(FStateTreeExecutionContext& Context) cons
 	}
 	
 	return bRetVal ^ InstanceData->bInvert;
-}
-
-bool FYSConductorPermitCondition::TestCondition(FStateTreeExecutionContext& Context) const
-{
-	UInstanceDataType* InstanceData = Context.GetInstanceDataPtr<UInstanceDataType>(*this);
-
-	if ( InstanceData == nullptr )
-	{
-		return false;
-	}
-
-	AYSAIController* Controller = GetAIControllerFromContext(Context);
-	const UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Context.GetWorld());
-
-	if ( IsValid(Controller) == false || IsValid(Conductor) == false )
-	{
-		return false;
-	}
-
-	return Conductor->HasPermit(Controller->GetPawn(), InstanceData->Permit) ^ InstanceData->bInvert;
 }
 
 bool FYSWaitPointKeptCondition::TestCondition(FStateTreeExecutionContext& Context) const

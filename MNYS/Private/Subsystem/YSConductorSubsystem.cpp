@@ -6,8 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "YSAbilitySystemComponent.h"
-#include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
-#include "Character/Components/YSCombatTargetComponent.h"
+#include "Ability/AIAbility/YSGameplayAbility_AIBase.h"
 #include "Data/YSAbilityDataAsset.h"
 #include "Data/YSConductorTuning.h"
 #include "GameFramework/PlayerController.h"
@@ -16,61 +15,30 @@
 #include "General/YSStruct.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSConductorMetricsSubsystem.h"
-#include "Subsystem/Conductor/YSConductorPermitPool.h"
 
 namespace
 {
-	void UpdateAttention(TArray<FYSConductorMember>& Members, const FYSConductorFrame& Frame)
+	const TCHAR* MetricsHeader = TEXT("시각(초),적,공격,앞 공격과 간격(초),결과\n");
+
+	const TCHAR* ToAttackResult(const FYSConductorAttack& Attack, bool bRemoved)
 	{
-		const UYSConductorTuning* Tuning = Frame.Tuning;
-
-		if ( Tuning == nullptr )
-		{
-			return;
-		}
-
-		for ( FYSConductorMember& Member : Members )
-		{
-			const APawn* Pawn = Member.Pawn.Get();
-			const float Hit = 1.f - (Frame.Now - Member.LastHitTime) / Tuning->AttentionFallTime;
-
-			float Goal = FMath::Clamp(Hit, 0.f, 1.f);
-
-			if ( Frame.CurrentTarget == Pawn || Frame.LockedTarget == Pawn )
-			{
-				Goal = 1.f;
-			}
-
-			if ( Goal > Member.Attention )
-			{
-				Member.Attention = FMath::Min(Goal, Member.Attention + Frame.DeltaTime / Tuning->AttentionRiseTime);
-				continue;
-			}
-
-			Member.Attention = FMath::Max(Goal, Member.Attention - Frame.DeltaTime / Tuning->AttentionFallTime);
-		}
-	}
-
-	const TCHAR* MetricsHeader = TEXT("시각(초),종류,적,합 간격(초),박자 결과,피격 원인\n");
-
-	const TCHAR* ToBeatResult(const FYSConductorPermitHolder& Holder)
-	{
-		if ( Holder.Phase == EYSPermitPhase::Assigned )
-		{
-			return TEXT("회수");
-		}
-
-		if ( Holder.bHitPlayer )
+		if ( Attack.bHitPlayer )
 		{
 			return TEXT("맞음");
 		}
 
-		if ( Holder.bJustAvoided )
+		if ( Attack.bJustAvoided )
 		{
 			return TEXT("저스트");
 		}
 
-		return Holder.bDodged ? TEXT("회피") : TEXT("빗나감");
+		// 공격 도중 죽었거나 판이 끝났다.
+		if ( bRemoved )
+		{
+			return TEXT("중단");
+		}
+
+		return Attack.bDodged ? TEXT("회피") : TEXT("빗나감");
 	}
 }
 
@@ -97,17 +65,6 @@ void UYSConductorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 	// 소프트 참조로 읽은 애셋은 쥐고 있지 않으면 GC 로 사라진다.
 	Tuning = UYSConductorTuning::Get();
-
-	BeatPool = NewObject<UYSConductorBeatPool>(this);
-	Pools.Add(BeatPool);
-	Pools.Add(NewObject<UYSConductorJabPool>(this));
-
-	for ( const EYSConductorPermit CapPermit : { EYSConductorPermit::Ranged, EYSConductorPermit::Special } )
-	{
-		UYSConductorCapPool* CapPool = NewObject<UYSConductorCapPool>(this);
-		CapPool->Init(CapPermit);
-		Pools.Add(CapPool);
-	}
 }
 
 void UYSConductorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
@@ -132,7 +89,6 @@ void UYSConductorSubsystem::Deinitialize()
 	}
 
 	UnbindPlayerPawn();
-	UnbindTargetComponent();
 
 	if ( UYSCombatEventSubsystem* Hub = UYSCombatEventSubsystem::Get(GetWorld()) )
 	{
@@ -158,15 +114,23 @@ void UYSConductorSubsystem::Tick(float DeltaTime)
 		return;
 	}
 
-	const float StepTime = AccumulatedTime;
+	TRACE_CPUPROFILER_EVENT_SCOPE(YSConductor_Step);
 	AccumulatedTime = 0.f;
 
-	if ( Members.Num() == 0 )
+	for ( int32 Index = Members.Num() - 1; Index >= 0; --Index )
+	{
+		if ( Members[Index].Pawn.IsValid() == false )
+		{
+			RemoveMemberAt(Index);
+		}
+	}
+
+	if ( Members.IsEmpty() )
 	{
 		return;
 	}
 
-	Step(StepTime);
+	RefreshPlayer();
 }
 
 void UYSConductorSubsystem::Register(APawn* Pawn)
@@ -190,7 +154,6 @@ void UYSConductorSubsystem::Register(APawn* Pawn)
 	Member.ASC = ASC;
 	Member.ActivatedHandle = ASC->AbilityActivatedCallbacks.AddUObject(this, &ThisClass::HandleAbilityActivated, WeakPawn);
 	Member.EndedHandle = ASC->OnAbilityEnded.AddUObject(this, &ThisClass::HandleAbilityEnded, WeakPawn);
-	Member.HpHandle = ASC->GetGameplayAttributeValueChangeDelegate(UYSCharacterAttributeSetBase::GetHpAttribute()).AddUObject(this, &ThisClass::HandleMemberHpChanged, WeakPawn);
 	Member.HitHandle = ASC->GenericGameplayEventCallbacks.FindOrAdd(YSTags::Event_OnHit).AddUObject(this, &ThisClass::HandleMemberHit, WeakPawn);
 }
 
@@ -214,7 +177,6 @@ void UYSConductorSubsystem::RemoveMemberAt(int32 Index)
 	{
 		ASC->AbilityActivatedCallbacks.Remove(Member.ActivatedHandle);
 		ASC->OnAbilityEnded.Remove(Member.EndedHandle);
-		ASC->GetGameplayAttributeValueChangeDelegate(UYSCharacterAttributeSetBase::GetHpAttribute()).Remove(Member.HpHandle);
 
 		if ( FGameplayEventMulticastDelegate* HitDelegate = ASC->GenericGameplayEventCallbacks.Find(YSTags::Event_OnHit) )
 		{
@@ -222,67 +184,8 @@ void UYSConductorSubsystem::RemoveMemberAt(int32 Index)
 		}
 	}
 
-	const APawn* Pawn = Member.Pawn.Get();
-
-	for ( UYSConductorPermitPool* Pool : Pools )
-	{
-		TArray<FYSConductorPermitHolder> Ended;
-
-		if ( IsValid(Pawn) )
-		{
-			Pool->RemoveOwner(Pawn, Now(), Ended);
-		}
-		else
-		{
-			Pool->RemoveVanishedOwners(Now(), Ended);
-		}
-
-		RecordEnded(Pool->GetPermit(), Ended, Now());
-	}
-
+	FinishAttack(Member, true);
 	Members.RemoveAt(Index);
-}
-
-bool UYSConductorSubsystem::HasPermit(const AActor* Actor, EYSConductorPermit Permit) const
-{
-	const UYSConductorPermitPool* Pool = FindPool(Permit);
-	return Pool != nullptr && Pool->Grants(Actor);
-}
-
-void UYSConductorSubsystem::SetRequests(const APawn* Pawn, const TArray<EYSConductorPermit>& Permits)
-{
-	FYSConductorMember* Member = FindMember(Pawn);
-
-	if ( Member == nullptr )
-	{
-		return;
-	}
-
-	// 같은 종류를 다시 보내도 처음 시각을 지켜야 먼저 온 순서가 남는다.
-	Member->Requests = Member->Requests.FilterByPredicate([&Permits](const TPair<EYSConductorPermit, float>& Request)
-	{
-		return Permits.Contains(Request.Key);
-	});
-
-	for ( const EYSConductorPermit Permit : Permits )
-	{
-		if ( Member->Requests.Contains(Permit) == false )
-		{
-			Member->Requests.Add(Permit, Now());
-		}
-	}
-}
-
-const FYSConductorPermitHolder* UYSConductorSubsystem::FindHolder(const AActor* Actor, EYSConductorPermit Permit) const
-{
-	const UYSConductorPermitPool* Pool = FindPool(Permit);
-	return Pool != nullptr ? Pool->Find(Actor) : nullptr;
-}
-
-int32 UYSConductorSubsystem::CountOccupied(EYSConductorPermit Permit) const
-{
-	const UYSConductorPermitPool* Pool = FindPool(Permit);
-	return Pool != nullptr ? Pool->CountOccupied() : 0;
 }
 
 const UYSConductorTuning& UYSConductorSubsystem::GetTuning() const
@@ -290,154 +193,18 @@ const UYSConductorTuning& UYSConductorSubsystem::GetTuning() const
 	return IsValid(Tuning) ? *Tuning : *GetDefault<UYSConductorTuning>();
 }
 
-void UYSConductorSubsystem::Step(float DeltaTime)
-{
-	TRACE_CPUPROFILER_EVENT_SCOPE(YSConductor_Step);
-
-	for ( int32 Index = Members.Num() - 1; Index >= 0; --Index )
-	{
-		if ( Members[Index].Pawn.IsValid() == false )
-		{
-			RemoveMemberAt(Index);
-		}
-	}
-
-	RefreshPlayer();
-
-	Profile = ChooseProfile();
-
-	const FYSConductorFrame Frame = MakeFrame(DeltaTime);
-
-	UpdateAttention(Members, Frame);
-
-	for ( UYSConductorPermitPool* Pool : Pools )
-	{
-		TArray<FYSConductorPermitHolder> Ended;
-		Pool->Update(Members, CollectHolders(Pool, false), Frame, Ended);
-		RecordEnded(Pool->GetPermit(), Ended, Frame.Now);
-	}
-}
-
 void UYSConductorSubsystem::RefreshPlayer()
 {
-	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
-
-	if ( Controller != BoundController.Get() || BoundTargetComponent.IsValid() == false )
-	{
-		UnbindTargetComponent();
-		BoundController = Controller;
-
-		if ( UYSCombatTargetComponent* TargetComponent = UYSCombatTargetComponent::Get(Controller) )
-		{
-			BoundTargetComponent = TargetComponent;
-			TargetComponent->OnTargetChanged.AddUniqueDynamic(this, &ThisClass::HandleTargetChanged);
-			TargetComponent->OnLockOnChanged.AddUniqueDynamic(this, &ThisClass::HandleLockOnChanged);
-			CurrentTarget = TargetComponent->GetCurrentTarget();
-			LockedTarget = TargetComponent->GetLockedTarget();
-		}
-	}
-
+	const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
 	APawn* Pawn = IsValid(Controller) ? Controller->GetPawn() : nullptr;
 
-	if ( Pawn != PlayerPawn.Get() )
-	{
-		UnbindPlayerPawn();
-		BindPlayerPawn(Pawn);
-	}
-}
-
-FYSConductorFrame UYSConductorSubsystem::MakeFrame(float DeltaTime) const
-{
-	FYSConductorFrame Frame;
-	Frame.Tuning = &GetTuning();
-	Frame.CurrentTarget = CurrentTarget.Get();
-	Frame.LockedTarget = LockedTarget.Get();
-	Frame.Now = Now();
-	Frame.DeltaTime = DeltaTime;
-	Frame.LastBeatAttackStartTime = BeatPool->GetLastAttackStartTime();
-	Frame.Profile = Profile;
-	return Frame;
-}
-
-EYSConductorProfile UYSConductorSubsystem::ChooseProfile() const
-{
-	if ( Members.Num() == 1 )
-	{
-		return EYSConductorProfile::OneOnOne;
-	}
-
-	for ( int32 Index = ProfileOverrides.Num() - 1; Index >= 0; --Index )
-	{
-		if ( ProfileOverrides[Index].Key.IsValid() )
-		{
-			return ProfileOverrides[Index].Value;
-		}
-	}
-
-	return EYSConductorProfile::Surround;
-}
-
-void UYSConductorSubsystem::SetProfileOverride(const UObject* Source, EYSConductorProfile InProfile)
-{
-	if ( IsValid(Source) == false )
+	if ( Pawn == PlayerPawn.Get() )
 	{
 		return;
 	}
 
-	ClearProfileOverride(Source);
-	ProfileOverrides.Emplace(Source, InProfile);
-}
-
-void UYSConductorSubsystem::ClearProfileOverride(const UObject* Source)
-{
-	ProfileOverrides.RemoveAll([Source](const TPair<TWeakObjectPtr<const UObject>, EYSConductorProfile>& Override)
-	{
-		return Override.Key.IsValid() == false || Override.Key.Get() == Source;
-	});
-}
-
-bool UYSConductorSubsystem::FindPermitRing(const AActor* Actor, EYSConductorRing& OutRing) const
-{
-	for ( const UYSConductorPermitPool* Pool : Pools )
-	{
-		if ( Pool->Grants(Actor) && GetTuning().FindPermitRing(Pool->GetPermit(), OutRing) )
-		{
-			return true;
-		}
-	}
-
-	return false;
-}
-
-TSet<const APawn*> UYSConductorSubsystem::CollectHolders(const UYSConductorPermitPool* Except, bool bAttackingOnly) const
-{
-	TSet<const APawn*> Result;
-
-	for ( const UYSConductorPermitPool* Pool : Pools )
-	{
-		if ( Pool == Except )
-		{
-			continue;
-		}
-
-		for ( const FYSConductorPermitHolder& Holder : Pool->GetHolders() )
-		{
-			const bool bCounts = bAttackingOnly ? Holder.Phase == EYSPermitPhase::Attacking : Holder.GrantsPermit();
-
-			if ( bCounts )
-			{
-				Result.Add(Holder.Owner.Get());
-			}
-		}
-	}
-
-	return Result;
-}
-
-UYSConductorPermitPool* UYSConductorSubsystem::FindPool(EYSConductorPermit Permit) const
-{
-	const TObjectPtr<UYSConductorPermitPool>* Pool = Pools.FindByPredicate([Permit](const UYSConductorPermitPool* Each) { return Each->GetPermit() == Permit; });
-	return Pool != nullptr ? Pool->Get() : nullptr;
+	UnbindPlayerPawn();
+	BindPlayerPawn(Pawn);
 }
 
 FYSConductorMember* UYSConductorSubsystem::FindMember(const AActor* Actor)
@@ -478,25 +245,19 @@ float UYSConductorSubsystem::Now() const
 	return IsValid(World) ? World->GetTimeSeconds() : 0.f;
 }
 
-void UYSConductorSubsystem::RecordEnded(EYSConductorPermit Permit, const TArray<FYSConductorPermitHolder>& Ended, float Time) const
+void UYSConductorSubsystem::FinishAttack(FYSConductorMember& Member, bool bRemoved)
 {
-	UYSConductorMetricsSubsystem* MetricsLog = UYSConductorMetricsSubsystem::Get(this);
-
-	if ( IsValid(MetricsLog) == false || Permit != EYSConductorPermit::Beat )
+	if ( Member.Attack.IsSet() == false )
 	{
 		return;
 	}
 
-	for ( const FYSConductorPermitHolder& Holder : Ended )
-	{
-		const FString Interval = Holder.BeatInterval >= 0.f ? FString::Printf(TEXT("%.2f"), Holder.BeatInterval) : FString();
-
-		MetricsLog->AddRow(MetricsHeader, FString::Printf(TEXT("%.2f,박자,%s,%s,%s,\n"),
-			Time, *GetNameSafe(Holder.Owner.Get()), *Interval, ToBeatResult(Holder)));
-	}
+	const FYSConductorAttack Attack = Member.Attack.GetValue();
+	Member.Attack.Reset();
+	AddMetricsRow(Member, Attack, ToAttackResult(Attack, bRemoved));
 }
 
-void UYSConductorSubsystem::RecordPlayerHit(const APawn* Attacker, const TCHAR* Cause, float Time) const
+void UYSConductorSubsystem::AddMetricsRow(const FYSConductorMember& Member, const FYSConductorAttack& Attack, const TCHAR* Result) const
 {
 	UYSConductorMetricsSubsystem* MetricsLog = UYSConductorMetricsSubsystem::Get(this);
 
@@ -505,7 +266,9 @@ void UYSConductorSubsystem::RecordPlayerHit(const APawn* Attacker, const TCHAR* 
 		return;
 	}
 
-	MetricsLog->AddRow(MetricsHeader, FString::Printf(TEXT("%.2f,피격,%s,,,%s\n"), Time, *GetNameSafe(Attacker), Cause));
+	const FString Interval = Attack.Interval >= 0.f ? FString::Printf(TEXT("%.2f"), Attack.Interval) : FString();
+	MetricsLog->AddRow(MetricsHeader, FString::Printf(TEXT("%.2f,%s,%s,%s,%s\n"),
+		Now(), *GetNameSafe(Member.Pawn.Get()), *Attack.AbilityName, *Interval, Result));
 }
 
 void UYSConductorSubsystem::BindPlayerPawn(APawn* Pawn)
@@ -535,66 +298,66 @@ void UYSConductorSubsystem::UnbindPlayerPawn()
 	PlayerPawn.Reset();
 }
 
-void UYSConductorSubsystem::UnbindTargetComponent()
-{
-	if ( UYSCombatTargetComponent* TargetComponent = BoundTargetComponent.Get() )
-	{
-		TargetComponent->OnTargetChanged.RemoveDynamic(this, &ThisClass::HandleTargetChanged);
-		TargetComponent->OnLockOnChanged.RemoveDynamic(this, &ThisClass::HandleLockOnChanged);
-	}
-
-	BoundTargetComponent.Reset();
-}
-
 void UYSConductorSubsystem::HandleAbilityActivated(UGameplayAbility* Ability, TWeakObjectPtr<APawn> Pawn)
 {
-	for ( UYSConductorPermitPool* Pool : Pools )
-	{
-		Pool->TryStartAttack(Pawn.Get(), Ability, Now());
-	}
-}
-
-void UYSConductorSubsystem::HandleAbilityEnded(const FAbilityEndedData& Data, TWeakObjectPtr<APawn> Pawn)
-{
-	for ( UYSConductorPermitPool* Pool : Pools )
-	{
-		TArray<FYSConductorPermitHolder> Ended;
-		Pool->TryFinishAttack(Pawn.Get(), Data.AbilitySpecHandle, Now(), Ended);
-		RecordEnded(Pool->GetPermit(), Ended, Now());
-	}
-}
-
-void UYSConductorSubsystem::HandleMemberHpChanged(const FOnAttributeChangeData& Data, TWeakObjectPtr<APawn> Pawn)
-{
 	FYSConductorMember* Member = FindMember(Pawn.Get());
+	const UYSGameplayAbility_AIBase* AIAbility = Cast<UYSGameplayAbility_AIBase>(Ability);
 
-	if ( Member == nullptr || Data.NewValue >= Data.OldValue )
+	if ( Member == nullptr || IsValid(AIAbility) == false || AIAbility->IsAttack() == false )
 	{
 		return;
 	}
 
-	Member->LastHitTime = Now();
+	// 앞 공격이 끝나기 전에 다음 것이 켜지면 앞 행을 먼저 적는다.
+	FinishAttack(*Member, false);
+
+	FYSConductorAttack Attack;
+	Attack.Handle = Ability->GetCurrentAbilitySpecHandle();
+	Attack.AbilityName = GetNameSafe(Ability->GetClass());
+	Attack.Interval = LastAttackStartTime >= 0.f ? Now() - LastAttackStartTime : -1.f;
+	Member->Attack = Attack;
+	LastAttackStartTime = Now();
+}
+
+void UYSConductorSubsystem::HandleAbilityEnded(const FAbilityEndedData& Data, TWeakObjectPtr<APawn> Pawn)
+{
+	FYSConductorMember* Member = FindMember(Pawn.Get());
+
+	if ( Member == nullptr || Member->Attack.IsSet() == false || Member->Attack->Handle != Data.AbilitySpecHandle )
+	{
+		return;
+	}
+
+	FinishAttack(*Member, false);
 }
 
 void UYSConductorSubsystem::HandleMemberHit(const FGameplayEventData* Payload, TWeakObjectPtr<APawn> Pawn)
 {
+	FYSConductorMember* Member = FindMember(Pawn.Get());
+
 	if ( Payload == nullptr || IsValid(Payload->Target) == false || Payload->Target != PlayerPawn.Get() )
 	{
 		return;
 	}
 
-	FYSConductorPermitHolder* Beat = BeatPool->FindMutable(Pawn.Get());
-
-	if ( Beat != nullptr && Beat->Phase == EYSPermitPhase::Attacking )
+	if ( Member == nullptr )
 	{
-		Beat->bHitPlayer = true;
-		RecordPlayerHit(Pawn.Get(), TEXT("박자 공격"), Now());
 		return;
 	}
 
-	const UYSConductorPermitPool* JabPool = FindPool(EYSConductorPermit::Jab);
-	const bool bJab = JabPool != nullptr && JabPool->IsAttacking(Pawn.Get());
-	RecordPlayerHit(Pawn.Get(), bJab ? TEXT("견제 공격") : TEXT("그 밖"), Now());
+	if ( Member->Attack.IsSet() == false )
+	{
+		// 어빌리티가 끝난 뒤 닿은 투사체와 장판.
+		AddMetricsRow(*Member, FYSConductorAttack(), TEXT("늦게 맞음"));
+		return;
+	}
+
+	Member->Attack->bHitPlayer = true;
+
+	// 맞은 횟수와 시각은 맞을 때마다 남긴다. 공격 한 번의 결과 행은 끝날 때 따로 적는다.
+	FYSConductorAttack Hit;
+	Hit.AbilityName = Member->Attack->AbilityName;
+	AddMetricsRow(*Member, Hit, TEXT("피격"));
 }
 
 void UYSConductorSubsystem::HandleActorDefeated(AActor* Defeated)
@@ -609,14 +372,14 @@ void UYSConductorSubsystem::HandlePlayerEffectApplied(UAbilitySystemComponent* S
 		return;
 	}
 
-	FYSConductorPermitHolder* Beat = BeatPool->FindMutable(Spec.GetContext().GetInstigator());
+	FYSConductorMember* Member = FindMember(Spec.GetContext().GetInstigator());
 
-	if ( Beat == nullptr || Beat->Phase != EYSPermitPhase::Attacking )
+	if ( Member == nullptr || Member->Attack.IsSet() == false )
 	{
 		return;
 	}
 
-	Beat->bJustAvoided = true;
+	Member->Attack->bJustAvoided = true;
 }
 
 void UYSConductorSubsystem::HandlePlayerAbilityActivated(UGameplayAbility* Ability)
@@ -626,21 +389,11 @@ void UYSConductorSubsystem::HandlePlayerAbilityActivated(UGameplayAbility* Abili
 		return;
 	}
 
-	for ( FYSConductorPermitHolder& Holder : BeatPool->GetHoldersMutable() )
+	for ( FYSConductorMember& Member : Members )
 	{
-		if ( Holder.Phase == EYSPermitPhase::Attacking )
+		if ( Member.Attack.IsSet() )
 		{
-			Holder.bDodged = true;
+			Member.Attack->bDodged = true;
 		}
 	}
-}
-
-void UYSConductorSubsystem::HandleTargetChanged(AActor* OldTarget, AActor* NewTarget, EYSTargetChangeReason Reason)
-{
-	CurrentTarget = NewTarget;
-}
-
-void UYSConductorSubsystem::HandleLockOnChanged(AActor* InLockedTarget)
-{
-	LockedTarget = InLockedTarget;
 }

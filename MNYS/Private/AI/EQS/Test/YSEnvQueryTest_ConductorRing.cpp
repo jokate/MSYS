@@ -5,11 +5,8 @@
 
 #include "AI/EQS/Context/YSEQC_Target.h"
 #include "Character/YSMonster.h"
-#include "Data/YSConductorTuning.h"
-#include "Data/YSDataStruct.h"
 #include "EnvironmentQuery/Items/EnvQueryItemType_VectorBase.h"
 #include "GameFramework/Controller.h"
-#include "Subsystem/YSConductorSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YSEnvQueryTest_ConductorRing"
 
@@ -24,20 +21,6 @@ namespace
 
 		const AController* Controller = Cast<AController>(Owner);
 		return IsValid(Controller) ? Controller->GetPawn() : nullptr;
-	}
-
-	EYSConductorRing FindWaitRing(const UYSConductorSubsystem* Conductor, const APawn* Pawn)
-	{
-		EYSConductorRing Ring = EYSConductorRing::Middle;
-
-		if ( IsValid(Conductor) && Conductor->FindPermitRing(Pawn, Ring) )
-		{
-			return Ring;
-		}
-
-		const AYSMonster* Monster = Cast<AYSMonster>(Pawn);
-		const FYSMonsterSpecies* Species = IsValid(Monster) ? Monster->FindSpecies() : nullptr;
-		return Species != nullptr ? Species->PreferredRing : EYSConductorRing::Middle;
 	}
 }
 
@@ -71,9 +54,7 @@ void UYSEnvQueryTest_ConductorRing::RunTest(FEnvQueryInstance& QueryInstance) co
 		return;
 	}
 
-	const UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Pawn);
-	const UYSConductorTuning& Tuning = IsValid(Conductor) ? Conductor->GetTuning() : *GetDefault<UYSConductorTuning>();
-	const FFloatInterval Radius = Tuning.GetRingRadius(FindWaitRing(Conductor, Pawn));
+	const FFloatInterval Radius = AYSMonster::GetWaitDistance(Pawn);
 
 	for ( FEnvQueryInstance::ItemIterator It(this, QueryInstance); It; ++It )
 	{

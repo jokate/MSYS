@@ -76,34 +76,6 @@ public :
 
 
 USTRUCT()
-struct FYSConductorPermitConditionInstancedData
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere)
-	bool bInvert = false;
-
-	UPROPERTY(EditAnywhere)
-	EYSConductorPermit Permit = EYSConductorPermit::Beat;
-};
-
-/** 회복 중인 허락은 없는 것으로 본다. */
-USTRUCT(DisplayName = "전투 지휘자 허락 있음")
-struct MNYS_API FYSConductorPermitCondition : public FYSAIStateTreeConditionBase
-{
-	GENERATED_BODY()
-
-public :
-	using UInstanceDataType = FYSConductorPermitConditionInstancedData;
-
-	virtual const UStruct* GetInstanceDataType() const override { return UInstanceDataType::StaticStruct(); }
-	virtual bool TestCondition(FStateTreeExecutionContext& Context) const override;
-
-};
-
-
-
-USTRUCT()
 struct FYSWaitPointKeptConditionInstancedData
 {
 	GENERATED_BODY()

@@ -103,36 +103,20 @@ void AYSAIController::StopLogic() const
 	StateTreeComponent->StopLogic(TEXT("Stopped"));
 }
 
-void AYSAIController::RememberWaitPoint(const FVector& Point)
-{
-	const AActor* Target = GetFocusActor();
-
-	if ( IsValid(Target) == false )
-	{
-		WaitPointMemory.bValid = false;
-		return;
-	}
-
-	if ( WaitPointMemory.bValid && Point.Equals(WaitPointMemory.Point) )
-	{
-		return;
-	}
-
-	WaitPointMemory.Point = Point;
-	WaitPointMemory.Anchor = Target->GetActorLocation();
-	WaitPointMemory.bValid = true;
-}
-
 bool AYSAIController::FindKeptWaitPoint(float MateSpacing, FVector& OutPoint) const
 {
-	const AActor* Target = GetFocusActor();
+	const AActor* Target = UYSAIPerceptionComponent::GetBestTarget(this);
 
-	if ( WaitPointMemory.bValid == false || IsValid(Target) == false )
+	if ( WaitPoint.IsSet() == false || IsValid(Target) == false )
 	{
 		return false;
 	}
 
-	if ( FVector::Dist2D(Target->GetActorLocation(), WaitPointMemory.Anchor) > WaitPointKeepDistance )
+	const FVector Point = WaitPoint.GetValue();
+	const FFloatInterval Ring = AYSMonster::GetWaitDistance(this);
+	const float Distance = FVector::Dist2D(Target->GetActorLocation(), Point);
+
+	if ( Distance < Ring.Min - WaitPointInnerMargin || Distance > Ring.Max + WaitPointKeepDistance )
 	{
 		return false;
 	}
@@ -140,9 +124,9 @@ bool AYSAIController::FindKeptWaitPoint(float MateSpacing, FVector& OutPoint) co
 	TArray<FVector> MatePoints;
 	UYSEQC_ConductorMates::CollectMatePoints(this, MatePoints);
 
-	const bool bBlocked = MatePoints.ContainsByPredicate([this, MateSpacing](const FVector& MatePoint)
+	const bool bBlocked = MatePoints.ContainsByPredicate([&Point, MateSpacing](const FVector& MatePoint)
 	{
-		return FVector::Dist2D(MatePoint, WaitPointMemory.Point) < MateSpacing;
+		return FVector::Dist2D(MatePoint, Point) < MateSpacing;
 	});
 
 	if ( bBlocked )
@@ -150,7 +134,6 @@ bool AYSAIController::FindKeptWaitPoint(float MateSpacing, FVector& OutPoint) co
 		return false;
 	}
 
-	OutPoint = WaitPointMemory.Point;
+	OutPoint = Point;
 	return true;
 }
-

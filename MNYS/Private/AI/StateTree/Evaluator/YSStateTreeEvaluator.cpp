@@ -5,10 +5,11 @@
 
 #include "StateTreeExecutionContext.h"
 #include "AI/YSAIController.h"
+#include "AI/Component/YSAIAbilitySystemComponent.h"
 #include "AI/Component/YSAIPerceptionComponent.h"
 #include "General/YSStruct.h"
-#include "YSAbilitySystemComponent.h"
 #include "Ability/AIAbility/YSGameplayAbility_AIBase.h"
+#include "Data/YSConductorTuning.h"
 #include "Subsystem/YSConductorSubsystem.h"
 
 void FYSStateTreeEvaluatorTarget::Tick(FStateTreeExecutionContext& Context, float DeltaTime) const
@@ -47,11 +48,23 @@ void FYSStateTreeEvaluatorAbilityActivation::Tick(FStateTreeExecutionContext& Co
 	InstanceData = FInstanceDataType();
 
 	const AYSAIController* AIController = Cast<AYSAIController>(Context.GetOwner());
-	UYSAbilitySystemComponent* YSASC = UYSAbilitySystemComponent::Get(IsValid(AIController) ? AIController->GetPawn() : nullptr);
+	UYSAIAbilitySystemComponent* AIASC = Cast<UYSAIAbilitySystemComponent>(UYSAbilitySystemComponent::Get(IsValid(AIController) ? AIController->GetPawn() : nullptr));
 
-	const FYSAIAbilitySelection Selection = UYSGameplayAbility_AIBase::SelectAbility(YSASC);
-	InstanceData.RequestPermits = Selection.RequestPermits;
+	if ( IsValid(AIASC) == false )
+	{
+		return;
+	}
+
+	const FYSAIAbilitySelection& Selection = AIASC->GetAbilitySelection();
 	InstanceData.bIsAbilityActive = Selection.Scores.ContainsByPredicate([](const FYSAIAbilityScore& Score) { return Score.bIsActive; });
+
+	// 쓸 수 있는 스킬이 없을 때 쓰는 값이라 아래 Best 검사보다 먼저 낸다.
+	if ( Selection.GetIntended() != nullptr )
+	{
+		const FYSAIExecuteRange& Range = Selection.IntendedRange;
+		InstanceData.MoveIntent = Range.GetWalkDistance(Selection.TargetDistance) > 0.f ? EYSAIMoveIntent::Approach : EYSAIMoveIntent::Hold;
+		InstanceData.ApproachRadius = Range.GetApproachRadius(UYSConductorTuning::Get()->ApproachMargin);
+	}
 
 	const FYSAIAbilityScore* Best = Selection.GetBest();
 

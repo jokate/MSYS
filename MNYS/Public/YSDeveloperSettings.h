@@ -217,6 +217,28 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 바닥 찾기 높이", ClampMin = "0"))
 	float SpawnGroundTraceHeight = 2000.f;
 
+	// 플레이어나 먼저 나온 몬스터와 겹치면 이만큼 자리를 다시 뽑는다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 자리 다시 뽑기 횟수", ClampMin = "1"))
+	int32 SpawnPlacementTries = 8;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 자리와 플레이어 최소 거리 (cm)", ClampMin = "0"))
+	float SpawnMinPlayerDistance = 300.f;
+
+	// 비우면 바닥 표시 없이 전조 시간만 기다린다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 전조"))
+	TSubclassOf<class AYSTelegraphActor> SpawnTelegraphClass;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 전조 시간 (초)", ClampMin = "0"))
+	float SpawnTelegraphTime = 0.8f;
+
+	// 몬스터 캡슐 반지름에 곱한다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 전조 크기 배율", ClampMin = "0"))
+	float SpawnTelegraphScale = 2.f;
+
+	// 이 시간이 끝나야 콜리전이 켜지고 움직인다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "스폰 디졸브 시간 (초)", ClampMin = "0"))
+	float SpawnDissolveTime = 0.6f;
+
 	// 비어 있으면 정화 판정만 하고 큐는 내지 않는다.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Stage", meta = (DisplayName = "「상황 종료」 큐", Categories = "GameplayCue"))
 	FGameplayTag ZoneClearedCue;

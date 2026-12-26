@@ -8,6 +8,7 @@
 #include "General/YSEnum.h"
 #include "YSMonster.generated.h"
 
+class AYSTelegraphActor;
 class UYSPhaseChangeComponent;
 class UYSGroggyComponent;
 class UYSGroggyProfile;
@@ -23,6 +24,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	// 그로기 게이지는 경직 등급 2 적에게만 둔다.
 	virtual void PostInitializeComponents() override;
@@ -33,6 +35,9 @@ public:
 	virtual float GetDefeatHpRatio() const override { return DefeatHpRatio; }
 
 	virtual void HandleDeath() override;
+
+	/** 전조와 디졸브를 거쳐 나타나게 한다. 스폰을 마무리하기 전에 부른다. 부르지 않으면 바로 나온다. */
+	void PrepareAppear();
 
 public : 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | PhaseChange")
@@ -63,7 +68,22 @@ public :
 
 	const FYSMonsterSpecies* FindSpecies() const;
 
+	/** 질의 주인(폰이나 컨트롤러)의 종이 스킬을 기다리는 거리. 종 행이 없으면 행 기본값. */
+	static FFloatInterval GetWaitDistance(const UObject* Querier);
+
 private :
 	void ApplySpeciesStats(const FYSMonsterSpecies& Species);
 	void LogStats() const;
+
+	/** 숨은 채 바닥에 전조를 띄운다. */
+	void BeginAppear();
+	/** 모습을 드러낸다. 아직 맞지도 움직이지도 않는다. */
+	void BeginDissolve();
+	/** 콜리전을 켜고 AI 를 붙인 뒤 플레이어를 알려 준다. */
+	void FinishAppear();
+	void RunAppearStep(float Delay, void (AYSMonster::*Step)());
+
+	bool bAppearing = false;
+	FTimerHandle AppearTimer;
+	TWeakObjectPtr<AYSTelegraphActor> AppearTelegraph;
 };

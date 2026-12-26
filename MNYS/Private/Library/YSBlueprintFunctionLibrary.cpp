@@ -25,6 +25,7 @@
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Character/Components/YSCameraManageComponent.h"
+#include "AI/Component/YSAIPerceptionComponent.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "Framework/YSGameModeBase.h"
@@ -654,7 +655,14 @@ AActor* UYSBlueprintFunctionLibrary::FindAttackFacingTarget(const UYSGameplayAbi
 	// 분신은 컨트롤러가 없고, 주인도 벤치로 교대되면 컨트롤러를 잃는다.
 	const bool bProxy = ResolveDamageInstigator(Avatar) != Avatar;
 	const UYSCombatTargetComponent* CombatTarget = bProxy ? UYSCombatTargetComponent::GetLocalPlayer(Avatar) : UYSCombatTargetComponent::Get(Avatar);
-	return IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
+
+	if ( IsValid(CombatTarget) )
+	{
+		return CombatTarget->GetCurrentTarget();
+	}
+
+	// 몬스터의 현재 타겟은 퍼셉션이 들고 있다.
+	return UYSAIPerceptionComponent::GetBestTarget(Avatar);
 }
 
 bool UYSBlueprintFunctionLibrary::GetAttackFacingRotation(const UYSGameplayAbility* Ability, FRotator& OutRotation)

@@ -49,6 +49,9 @@ public :
 	UFUNCTION(BlueprintPure, Category = "YS | Stage")
 	bool IsZoneStatePending() const;
 
+	/** 플레이어가 이 목표가 놓인 구역의 상자 안에 있다. 구역 밖이면 늘 거짓이다. */
+	bool IsPlayerInZone() const;
+
 	/** 구역 상자와 내비메시 안으로 당긴 바닥 위치. 구역 레벨의 액터가 아니거나 이미 안이면 그대로다. */
 	FVector ClampToZone(const FVector& Ground, float Radius) const;
 

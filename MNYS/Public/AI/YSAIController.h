@@ -9,17 +9,6 @@
 class UYSAIPerceptionComponent;
 class UStateTreeAIComponent;
 
-USTRUCT()
-struct MNYS_API FYSWaitPointMemory
-{
-	GENERATED_BODY()
-
-	FVector Point = FVector::ZeroVector;
-	// 점을 고를 때 타깃 위치. 타깃이 여기서 멀어지면 다시 고른다.
-	FVector Anchor = FVector::ZeroVector;
-	bool bValid = false;
-};
-
 UCLASS()
 class MNYS_API AYSAIController : public AAIController
 {
@@ -40,14 +29,9 @@ public:
 	void StartLogic() const;
 	void StopLogic() const;
 
-	/** 판단 흐름이 대기 점에 닿았는지. 대기 점이 없는 흐름은 바꾸지 않으므로 늘 도착으로 본다. */
-	void SetArrived(bool bInArrived) { bArrived = bInArrived; }
-	bool IsArrived() const { return bArrived; }
+	void RememberWaitPoint(const FVector& Point) { WaitPoint = Point; }
 
-	/** 지난 점을 다시 알린 것이면 타깃 위치를 새로 적지 않는다. 적으면 타깃이 조금씩 멀어질 때 영영 다시 고르지 않는다. */
-	void RememberWaitPoint(const FVector& Point);
-
-	/** 지난 대기 점을 다시 써도 되면 OutPoint 에 담아 true. 타깃이 유지 거리 넘게 움직였거나 동료 점이 MateSpacing 안이면 false. */
+	/** 지난 대기 점을 다시 써도 되면 OutPoint 에 담아 true. 점이 지금 타깃 기준 링에서 유지 거리 넘게 벗어났거나 동료 점이 MateSpacing 안이면 false. */
 	bool FindKeptWaitPoint(float MateSpacing, FVector& OutPoint) const;
 
 private:
@@ -60,10 +44,14 @@ public :
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | State Tree")
 	TObjectPtr<UStateTreeAIComponent> StateTreeComponent;
 
+	// 대기 링 밖으로 이만큼까지는 점을 바꾸지 않는다.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | WaitPoint", meta = (DisplayName = "대기 점 유지 거리", ClampMin = "0", Units = "cm"))
 	float WaitPointKeepDistance = 300.f;
 
+	// 플레이어가 대기 링 안쪽으로 이만큼 더 다가오면 점을 버린다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | WaitPoint", meta = (DisplayName = "대기 점 안쪽 여유", ClampMin = "0", Units = "cm"))
+	float WaitPointInnerMargin = 75.f;
+
 private :
-	FYSWaitPointMemory WaitPointMemory;
-	bool bArrived = true;
+	TOptional<FVector> WaitPoint;
 };

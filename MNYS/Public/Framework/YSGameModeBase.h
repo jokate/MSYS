@@ -108,6 +108,9 @@ public :
 	/** 이 액터의 구역 레벨에 런 상태를 아직 입히지 않았다. 구역 레벨의 액터가 아니면 false. */
 	bool IsZoneStatePending(const AActor* Actor) const;
 
+	/** 플레이어가 Actor 가 놓인 구역의 상자 안에 있다. 구역을 닫는 판정과 같은 여유를 쓴다. */
+	bool IsPlayerInZone(const AActor* Actor) const;
+
 	/** 이 액터가 놓인 구역의 상자와 내비메시 안으로 당긴 바닥 위치. 구역 레벨의 액터가 아니거나 이미 안이면 그대로다. */
 	FVector ClampToZone(const AActor* Actor, const FVector& Ground, float Radius) const;
 

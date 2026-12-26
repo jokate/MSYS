@@ -3,19 +3,36 @@
 #include "Character/YSMonster.h"
 
 #include "YSAbilitySystemComponent.h"
+#include "AI/Component/YSAIAbilitySystemComponent.h"
+#include "AI/Component/YSAIPerceptionComponent.h"
 #include "AI/YSAIController.h"
+#include "AttackableActor/YSTelegraphActor.h"
 #include "AI/Component/YSPhaseChangeComponent.h"
 #include "Ability/GameplayEffect/YSGE_MonsterStatInit.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/AttributeSet/YSGroggyAttributeSet.h"
+#include "Character/Components/YSCharacterMovementComponent.h"
 #include "Combat/YSGroggyComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/MeshComponent.h"
 #include "Data/YSDataStruct.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "General/YSDefine.h"
+#include "General/YSEnum.h"
 #include "Subsystem/YSRunSubsystem.h"
+#include "TimerManager.h"
 #include "YSDeveloperSettings.h"
 
-AYSMonster::AYSMonster(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+namespace
+{
+	// 디졸브 머티리얼이 읽는 Custom Primitive Data 칸. 머티리얼과 번호를 맞춘다.
+	constexpr int32 DissolveStartTimeIndex = 0;
+	constexpr int32 DissolveDurationIndex = 1;
+}
+
+AYSMonster::AYSMonster(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UYSAIAbilitySystemComponent>(TEXT("ASC")))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	
@@ -56,6 +73,106 @@ void AYSMonster::BeginPlay()
 
 	LogStats();
 	AbilitySystemComponent->GiveInitAbility();
+
+	if ( bAppearing )
+	{
+		BeginAppear();
+	}
+}
+
+void AYSMonster::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearTimer(AppearTimer);
+
+	// 전조는 퍼시스턴트 레벨에 생겨 구역이 내려가도 남는다.
+	if ( AppearTelegraph.IsValid() )
+	{
+		AppearTelegraph->Destroy();
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
+void AYSMonster::PrepareAppear()
+{
+	bAppearing = true;
+	AutoPossessAI = EAutoPossessAI::Disabled;
+}
+
+void AYSMonster::BeginAppear()
+{
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+
+	// 수명이 0 이면 전조가 사라지지 않는다.
+	if ( Settings->SpawnTelegraphTime > 0.f )
+	{
+		const FVector Ground = GetActorLocation() - FVector(0.f, 0.f, Capsule->GetScaledCapsuleHalfHeight());
+		const FVector Extent(Capsule->GetScaledCapsuleRadius() * Settings->SpawnTelegraphScale);
+		AppearTelegraph = AYSTelegraphActor::CreateTelegraph(this, Settings->SpawnTelegraphClass, FTransform(Ground), EYSTraceShape::Sphere, Extent, Settings->SpawnTelegraphTime);
+	}
+
+	RunAppearStep(Settings->SpawnTelegraphTime, &AYSMonster::BeginDissolve);
+}
+
+void AYSMonster::BeginDissolve()
+{
+	if ( IsDead() || IsActorBeingDestroyed() )
+	{
+		return;
+	}
+
+	const float Duration = GetDefault<UYSDeveloperSettings>()->SpawnDissolveTime;
+
+	// 무기와 자식 액터의 메시도 함께 디졸브한다.
+	TArray<UMeshComponent*> Meshes;
+	GetComponents(Meshes, true);
+
+	for ( UMeshComponent* MeshComponent : Meshes )
+	{
+		MeshComponent->SetCustomPrimitiveDataFloat(DissolveStartTimeIndex, GetWorld()->GetTimeSeconds());
+		MeshComponent->SetCustomPrimitiveDataFloat(DissolveDurationIndex, Duration);
+	}
+
+	SetActorHiddenInGame(false);
+	RunAppearStep(Duration, &AYSMonster::FinishAppear);
+}
+
+void AYSMonster::FinishAppear()
+{
+	bAppearing = false;
+
+	if ( IsDead() || IsActorBeingDestroyed() )
+	{
+		return;
+	}
+
+	// 플레이어가 자리에 서 있으면 겹침이 풀릴 때 막힘이 돌아온다. 바로 막으면 캡슐끼리 튄다.
+	UYSCharacterMovementComponent* Movement = GetYSCharacterMovement();
+	Movement->BeginPawnPassThrough(this);
+	SetActorEnableCollision(true);
+	Movement->EndPawnPassThrough(this);
+
+	SpawnDefaultController();
+
+	// 시야 밖에서 나와도 싸우러 온다.
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	UYSAIPerceptionComponent::NoticeTarget(this, IsValid(PC) ? PC->GetPawn() : nullptr);
+}
+
+void AYSMonster::RunAppearStep(float Delay, void (AYSMonster::*Step)())
+{
+	// 타이머는 시간이 0 이면 돌지 않는다.
+	if ( Delay <= 0.f )
+	{
+		(this->*Step)();
+		return;
+	}
+
+	GetWorldTimerManager().SetTimer(AppearTimer, this, Step, Delay, false);
 }
 
 void AYSMonster::PostInitializeComponents()
@@ -96,6 +213,14 @@ const FYSMonsterSpecies* AYSMonster::FindSpecies() const
 	}
 
 	return SpeciesRow.GetRow<FYSMonsterSpecies>(TEXT("MonsterSpecies"));
+}
+
+FFloatInterval AYSMonster::GetWaitDistance(const UObject* Querier)
+{
+	const AController* Controller = Cast<AController>(Querier);
+	const AYSMonster* Monster = Cast<AYSMonster>(IsValid(Controller) ? Controller->GetPawn() : Querier);
+	const FYSMonsterSpecies* Species = IsValid(Monster) ? Monster->FindSpecies() : nullptr;
+	return Species != nullptr ? Species->WaitDistance : FYSMonsterSpecies().WaitDistance;
 }
 
 void AYSMonster::ApplySpeciesStats(const FYSMonsterSpecies& Species)

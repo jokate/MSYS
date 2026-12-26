@@ -28,6 +28,16 @@ public :
 	virtual bool IsMet(const AYSMonsterSpawner& Spawner) const override;
 };
 
+/** 플레이어가 이 스폰 액터가 놓인 구역의 상자 안에 있다. 구역 레벨 밖에 놓은 스폰 액터에서는 늘 거짓이다. */
+USTRUCT(meta = (DisplayName = "플레이어가 구역 안"))
+struct MNYS_API FYSSpawnCondition_PlayerInZone : public FYSSpawnCondition
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool IsMet(const AYSMonsterSpawner& Spawner) const override;
+};
+
 /** 앞 단계나 앞 반복이 시작된 뒤 이만큼 잡았다. 남은 몬스터가 없으면 수를 못 채웠어도 참이다. 넘친 처치는 다음 반복으로 이어지지 않아, 채워 넣는 반복에는 남은 수 이하를 쓴다. */
 USTRUCT(meta = (DisplayName = "처치 수"))
 struct MNYS_API FYSSpawnCondition_KillCount : public FYSSpawnCondition

@@ -6,9 +6,7 @@
 #include "YSBattleActor.h"
 #include "Abilities/GameplayAbilityTypes.h"
 #include "AI/Component/YSAIPerceptionComponent.h"
-#include "Ability/AIAbility/YSGameplayAbility_AIBase.h"
 #include "General/YSStruct.h"
-#include "Subsystem/YSConductorSubsystem.h"
 
 namespace
 {
@@ -27,6 +25,11 @@ float UYSAIAbilityScoreFunctionBase::GetScoreFactor(const FGameplayAbilityActorI
 		return 0.f;
 	}
 
+	return ScoreRawInput(RawInput);
+}
+
+float UYSAIAbilityScoreFunctionBase::ScoreRawInput(float RawInput) const
+{
 	const float RangeSize = FMath::Max(InputRange.Size(), KINDA_SMALL_NUMBER);
 	const float NormalizedInput = FMath::Clamp((RawInput - InputRange.Min) / RangeSize, 0.f, 1.f);
 	return ProcessIAUSFunction(NormalizedInput);
@@ -121,36 +124,6 @@ bool UYSAIAbilityScoreFunction_Hp::GetInputValue(const FGameplayAbilityActorInfo
 
 	OutRawInput = TargetBattleActor->GetHpRatio();
 	return true;
-}
-
-bool UYSAIAbilityScoreFunction_ConductorPermit::IsRequiredBy(const UGameplayAbility* Ability, EYSConductorPermit InPermit)
-{
-	const UYSGameplayAbility_AIBase* AIAbility = Cast<UYSGameplayAbility_AIBase>(Ability);
-
-	if ( IsValid(AIAbility) == false )
-	{
-		return false;
-	}
-
-	return AIAbility->UtilityScore.ContainsByPredicate([InPermit](const UYSAIAbilityScoreFunctionBase* Function)
-	{
-		const UYSAIAbilityScoreFunction_ConductorPermit* PermitFunction = Cast<UYSAIAbilityScoreFunction_ConductorPermit>(Function);
-		return IsValid(PermitFunction) && PermitFunction->Permit == InPermit;
-	});
-}
-
-bool UYSAIAbilityScoreFunction_ConductorPermit::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,
-	const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const
-{
-	const AActor* Avatar = ActorInfo != nullptr ? ActorInfo->AvatarActor.Get() : nullptr;
-	const UYSConductorSubsystem* Conductor = UYSConductorSubsystem::Get(Avatar);
-
-	if ( IsValid(Conductor) == false || Conductor->HasPermit(Avatar, Permit) == false )
-	{
-		return false;
-	}
-
-	return Super::GetInputValue(ActorInfo, TargetingActorCollections, OutRawInput);
 }
 
 UYSAIAbilityScoreFunction_Angle::UYSAIAbilityScoreFunction_Angle()

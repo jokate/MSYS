@@ -80,6 +80,7 @@ public :
 
 	int32 GetAliveCount() const { return AliveMonsters.Num(); }
 	bool IsPlayerInStartArea() const;
+	bool IsPlayerInZone() const;
 
 protected :
 	virtual void BeginPlay() override;
@@ -97,6 +98,12 @@ private :
 	void SpawnQueued();
 	void SpawnMonster(TSubclassOf<AYSMonster> MonsterClass);
 	FVector FindSpawnGround() const;
+
+	/** 플레이어와 먼저 나온 몬스터에게서 떨어진 자리. 정한 횟수 안에 못 찾으면 마지막 자리를 쓴다. */
+	FVector FindOpenSpawnGround(float Radius) const;
+	/** 플레이어를 바라보는 방향. */
+	FRotator FindSpawnRotation(const FVector& Ground) const;
+	bool IsSpawnGroundOpen(const FVector& Ground, float Radius) const;
 	void FinishSpawner();
 	void SaveProgress() const;
 

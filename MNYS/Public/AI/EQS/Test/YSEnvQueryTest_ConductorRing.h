@@ -6,7 +6,7 @@
 #include "EnvironmentQuery/EnvQueryTest.h"
 #include "YSEnvQueryTest_ConductorRing.generated.h"
 
-/** 점이 질의 주인의 링 안이면 1, 링에서 벗어난 거리만큼 줄어 Falloff 에서 0. 링은 쥔 허락의 링, 없으면 종 행의 선호 링이다. */
+/** 점이 질의 주인의 링 안이면 1, 링에서 벗어난 거리만큼 줄어 Falloff 에서 0. 링은 종 행의 대기 거리다. */
 UCLASS(DisplayName = "전투 지휘자 링")
 class MNYS_API UYSEnvQueryTest_ConductorRing : public UEnvQueryTest
 {

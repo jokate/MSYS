@@ -5,7 +5,7 @@
 
 #if WITH_GAMEPLAY_DEBUGGER_MENU
 #include "AbilitySystemGlobals.h"
-#include "YSAbilitySystemComponent.h"
+#include "AI/Component/YSAIAbilitySystemComponent.h"
 #include "Ability/AIAbility/YSAIAbilityScoreFunction.h"
 #include "Ability/AIAbility/YSGameplayAbility_AIBase.h"
 
@@ -20,8 +20,14 @@ void FGameplayDebuggerCategory_IAUS::CollectData(APlayerController* OwnerPC, AAc
 {
 	DataPack = FRepData();
 
-    UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(DebugActor));
-    const FYSAIAbilitySelection Selection = UYSGameplayAbility_AIBase::SelectAbility(YSASC);
+    UYSAIAbilitySystemComponent* AIASC = Cast<UYSAIAbilitySystemComponent>(UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(DebugActor));
+
+    if ( IsValid(AIASC) == false )
+    {
+        return;
+    }
+
+    const FYSAIAbilitySelection& Selection = AIASC->GetAbilitySelection();
 
     for (const FYSAIAbilityScore& Score : Selection.Scores)
     {
@@ -42,11 +48,12 @@ void FGameplayDebuggerCategory_IAUS::CollectData(APlayerController* OwnerPC, AAc
             FactorEntry.FunctionName = Factor.Key->GetClass()->GetName();
 #endif
             FactorEntry.Factor = Factor.Value;
-            FactorEntry.Use = Factor.Key->GetEffectiveUse();
+            FactorEntry.Use = Factor.Key->Use;
         }
     }
 
     DataPack.BestAbilityIndex = Selection.BestIndex;
+    DataPack.IntendedAbilityIndex = Selection.IntendedIndex;
 }
 
 void FGameplayDebuggerCategory_IAUS::DrawData(APlayerController* OwnerPC, FGameplayDebuggerCanvasContext& CanvasContext)
@@ -65,14 +72,15 @@ void FGameplayDebuggerCategory_IAUS::DrawData(APlayerController* OwnerPC, FGamep
         const TCHAR* NameColor = bIsBest ? TEXT("{green}") : TEXT("{white}");
         const TCHAR* ScoreColor = (Entry.UtilityScore > Entry.Threshold) ? TEXT("{yellow}") : TEXT("{grey}");
 
-        CanvasContext.Printf(TEXT("%s%s{white}  Score: %s%.1f{white}  (Factor %.3f)  Threshold: %.1f  %s%s%s"),
+        CanvasContext.Printf(TEXT("%s%s{white}  Score: %s%.1f{white}  (Factor %.3f)  Threshold: %.1f  %s%s%s%s"),
             NameColor, *Entry.AbilityName,
             ScoreColor, Entry.UtilityScore,
             Entry.ScoreFactor,
             Entry.Threshold,
             Entry.bCanActivate ? TEXT("{green}[Activatable]") : TEXT("{red}[Blocked]"),
             Entry.bIsActive ? TEXT(" {cyan}[Active]") : TEXT(""),
-            bIsBest ? TEXT(" {green}[BEST]") : TEXT(""));
+            bIsBest ? TEXT(" {green}[BEST]") : TEXT(""),
+            Index == DataPack.IntendedAbilityIndex ? TEXT(" {cyan}[노림]") : TEXT(""));
 
         for (const FRepData::FScoreFactorDebug& FactorEntry : Entry.Factors)
         {
@@ -99,6 +107,7 @@ TSharedRef<FGameplayDebuggerCategory> FGameplayDebuggerCategory_IAUS::MakeInstan
 void FGameplayDebuggerCategory_IAUS::FRepData::Serialize(FArchive& Ar)
 {
     Ar << BestAbilityIndex;
+    Ar << IntendedAbilityIndex;
 
     int32 NumAbilities = Abilities.Num();
     Ar << NumAbilities;

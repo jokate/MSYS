@@ -364,6 +364,20 @@ bool AYSGameModeBase::IsZoneStatePending(const AActor* Actor) const
 	return SlotIndex != INDEX_NONE && LoadedZones[SlotIndex].bStateApplied == false;
 }
 
+bool AYSGameModeBase::IsPlayerInZone(const AActor* Actor) const
+{
+	const AYSZoneSlot* ZoneSlot = FindZoneSlot(FindZoneSlotIndex(Actor));
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const APawn* Pawn = IsValid(PC) ? PC->GetPawn() : nullptr;
+
+	if ( ZoneSlot == nullptr || IsValid(Pawn) == false )
+	{
+		return false;
+	}
+
+	return ZoneSlot->IsInside(Pawn->GetActorLocation(), Pawn->GetSimpleCollisionRadius());
+}
+
 FVector AYSGameModeBase::ClampToZone(const AActor* Actor, const FVector& Ground, float Radius) const
 {
 	const AYSZoneSlot* ZoneSlot = FindZoneSlot(FindZoneSlotIndex(Actor));

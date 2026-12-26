@@ -140,6 +140,34 @@ void UYSAIPerceptionComponent::HandOverTarget(const AActor* From, AActor* To)
 	}
 }
 
+void UYSAIPerceptionComponent::NoticeTarget(const AActor* Monster, AActor* Target)
+{
+	UYSAIPerceptionComponent* Perception = Find(Monster);
+	const IYSBattleActor* TargetActor = Cast<IYSBattleActor>(Target);
+
+	if ( IsValid(Perception) == false || TargetActor == nullptr || TargetActor->IsDead() )
+	{
+		return;
+	}
+
+	const FAISenseID SightSense = UAISense::GetSenseID<UAISense_Sight>();
+
+	// 기억 칸은 성공한 자극이 들어와야 생긴다.
+	Perception->RegisterStimulus(Target, FAIStimulus(*GetDefault<UAISense_Sight>(), 1.f, Target->GetActorLocation(), Monster->GetActorLocation()));
+	Perception->ProcessStimuli();
+
+	for ( FActorPerceptionContainer::TIterator It = Perception->GetPerceptualDataIterator(); It; ++It )
+	{
+		if ( It->Value.Target == Target && It->Value.LastSensedStimuli.IsValidIndex(SightSense) )
+		{
+			// 시야가 켠 자극이 아니라서 끄는 쪽이 없다. 바로 놓친 것으로 두어 나이를 먹게 한다.
+			It->Value.LastSensedStimuli[SightSense].MarkNoLongerSensed();
+			It->Value.LastSensedStimuli[SightSense].SetStimulusAge(0.f);
+			return;
+		}
+	}
+}
+
 void UYSAIPerceptionComponent::HandOverMemory(const AActor& From, AActor& To)
 {
 	const FActorPerceptionInfo* FromInfo = GetActorInfo(From);

@@ -39,6 +39,7 @@ protected :
 
 		TArray<FAbilityScoreDebug> Abilities;
 		int32 BestAbilityIndex = INDEX_NONE;
+		int32 IntendedAbilityIndex = INDEX_NONE;
 
 		void Serialize(FArchive& Ar);
 	};
