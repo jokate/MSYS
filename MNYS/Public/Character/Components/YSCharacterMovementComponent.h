@@ -72,11 +72,16 @@ public:
 	YS_GETTER(FVector, LocalSpaceLastInputDirection);
 	void RecordInputDirection(const FVector& WorldDirection);
 
-	/** 몸 yaw 를 목표로 돌린다 (모든 회전이 여기로 온다). 출처 규칙과 막힘은 플레이어의 전투 타겟 컴포넌트에 묻고, 규칙이 없으면 즉시 돈다.
+	/** 몸 yaw 를 목표로 돌린다 (모든 회전이 여기로 온다). 출처 규칙과 막힘은 플레이어의 전투 타겟 컴포넌트에 묻는다. 규칙이 없으면 즉시 돌고, 마감이 있을 때만 AttackTurnDuration 에 걸쳐 돈다.
 	    FinishWithin 이 0 이상이면 그 시간(초) 안에 다 돈다. 모자라면 한 번에 돈다. */
 	void RequestFaceYaw(float TargetYaw, EYSFaceYawSource Source, float FinishWithin = -1.f);
 
 	bool IsTurning() const { return bInterpTurning || ActiveTurnMontage.IsValid(); }
+
+	/** 공격 몽타주가 멈출 때 부른다. 출처별 회전 규칙이 없는 몸(몬스터)이 공격 시작 회전을 하던 중이면 그 자리에서 멈춘다. */
+	void StopAttackTurn();
+
+	void SetAttackTurnDuration(float InDuration) { AttackTurnDuration = InDuration; }
 
 protected :
 	virtual void PhysicsRotation(float DeltaTime) override;
@@ -88,6 +93,8 @@ private :
 
 	void StartTurn(const UYSCombatProfile& Profile, const FYSTurnSourceRule& Rule, float TargetYaw, EYSFaceYawSource Source, float FinishWithin);
 	bool TryPlayTurnMontage(const UYSCombatProfile& Profile, const FYSTurnBand& Band, float DeltaYaw, float TargetYaw);
+	/** 지금 방향에서 목표까지 보간을 건다. 마감까지 남은 시간이 모자라면 한 번에 돈다. */
+	void BeginInterpTurn(float TargetYaw, float Duration, float FinishWithin, UCurveFloat* Curve);
 	void TickTurn(float DeltaTime);
 	void CancelTurn();
 	void SetFaceYaw(float Yaw);
@@ -138,6 +145,10 @@ protected :
 	// 낙하하는 동안 거는 입력 상태. 이동이 만드는 상태라 이 컴포넌트가 걸고 뗀다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Input", meta = (DisplayName = "낙하 입력 상태", GetOptions = "MNYS.YSDeveloperSettings.GetInputStateOptions"))
 	FName FallingInputState = TEXT("Falling");
+
+	// 출처별 회전 규칙이 없는 몸(몬스터)이 공격을 시작할 때 이 시간에 걸쳐 타깃 쪽으로 돈다. 판정이 먼저 열리면 그 전에 끝낸다. 0 이면 한 번에 돈다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Turn", meta = (DisplayName = "공격 시작 회전 시간 (초)", ClampMin = "0"))
+	float AttackTurnDuration = 0.f;
 
 private :
 	int32 MovementBlockSemaphore = 0;

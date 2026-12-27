@@ -227,6 +227,13 @@ void UYSPlaybackTask_PlayMontage::FaceTargetForAttack(const UYSGameplayAbility* 
 void UYSPlaybackTask_PlayMontage::OnStop()
 {
 	ReleaseMotionWarp();
+
+	const UYSGameplayAbility* Ability = GetOwningAbility();
+
+	if ( UYSCharacterMovementComponent* Movement = UYSCharacterMovementComponent::Get(IsValid(Ability) ? Ability->GetAvatarActorFromActorInfo() : nullptr) )
+	{
+		Movement->StopAttackTurn();
+	}
 }
 
 FText UYSPlaybackTask_PlayMontage::GetOutputDisplayName(int32 OutputIndex) const

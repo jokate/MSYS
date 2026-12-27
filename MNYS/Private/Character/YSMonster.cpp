@@ -29,6 +29,9 @@ namespace
 	// 디졸브 머티리얼이 읽는 Custom Primitive Data 칸. 머티리얼과 번호를 맞춘다.
 	constexpr int32 DissolveStartTimeIndex = 0;
 	constexpr int32 DissolveDurationIndex = 1;
+
+	// 종마다 다르게 하려면 BP 의 이동 컴포넌트에서 바꾼다.
+	constexpr float DefaultAttackTurnDuration = 0.2f;
 }
 
 AYSMonster::AYSMonster(const FObjectInitializer& ObjectInitializer)
@@ -39,6 +42,8 @@ AYSMonster::AYSMonster(const FObjectInitializer& ObjectInitializer)
 	PhaseChangeComponent = CreateDefaultSubobject<UYSPhaseChangeComponent>(TEXT("PhaseChangeComponent"));
 
 	CorpseLifeTime = 5.f;
+
+	GetYSCharacterMovement()->SetAttackTurnDuration(DefaultAttackTurnDuration);
 }
 
 void AYSMonster::HandleDeath()

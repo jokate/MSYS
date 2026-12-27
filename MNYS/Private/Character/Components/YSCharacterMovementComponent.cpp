@@ -301,7 +301,9 @@ void UYSCharacterMovementComponent::RequestFaceYaw(float TargetYaw, EYSFaceYawSo
 	if ( Rule == nullptr )
 	{
 		CancelTurn();
-		SetFaceYaw(TargetYaw);
+		TurnSource = Source;
+		bTurnRespectsBlock = false;
+		BeginInterpTurn(TargetYaw, FinishWithin >= 0.f ? AttackTurnDuration : 0.f, FinishWithin, nullptr);
 		return;
 	}
 
@@ -324,7 +326,7 @@ void UYSCharacterMovementComponent::KeepInterruptedTurn(EYSFaceYawSource Source)
 
 const UYSCombatTargetComponent* UYSCharacterMovementComponent::ResolveCombatTarget() const
 {
-	// 플레이어만 전투 타겟 컴포넌트를 갖는다. 몬스터는 nullptr 이고 즉시 회전한다.
+	// 플레이어만 전투 타겟 컴포넌트를 갖는다. 몬스터는 nullptr 이고 출처별 회전 규칙이 없다.
 	const AYSPlayerController* PC = CharacterOwner ? Cast<AYSPlayerController>(CharacterOwner->GetController()) : nullptr;
 	return IsValid(PC) ? PC->CombatTargetComponent.Get() : nullptr;
 }
@@ -359,8 +361,7 @@ void UYSCharacterMovementComponent::StartTurn(const UYSCombatProfile& Profile, c
 	bTurnRespectsBlock = Rule.bRespectBlockedTags;
 
 	// 마감이 있으면 턴 몽타주를 틀지 않는다. 공격 몽타주 위에 얹으면 공격이 끊긴다.
-	const bool bHasDeadline = FinishWithin >= 0.f;
-	const bool bMontageAllowed = bHasDeadline == false && Rule.bAllowTurnMontage && ( Profile.bTurnMontageWhileMoving || IsMovingForTurn() == false );
+	const bool bMontageAllowed = FinishWithin < 0.f && Rule.bAllowTurnMontage && ( Profile.bTurnMontageWhileMoving || IsMovingForTurn() == false );
 
 	if ( bMontageAllowed && TryPlayTurnMontage(Profile, *Band, DeltaYaw, TargetYaw) )
 	{
@@ -374,6 +375,13 @@ void UYSCharacterMovementComponent::StartTurn(const UYSCombatProfile& Profile, c
 		Duration = FMath::Min(Duration, Rule.MaxDuration);
 	}
 
+	BeginInterpTurn(TargetYaw, Duration, FinishWithin, Band->Curve);
+}
+
+void UYSCharacterMovementComponent::BeginInterpTurn(float TargetYaw, float Duration, float FinishWithin, UCurveFloat* Curve)
+{
+	const bool bHasDeadline = FinishWithin >= 0.f;
+
 	if ( bHasDeadline )
 	{
 		Duration = FMath::Min(Duration, FinishWithin - TurnHitLeadTime);
@@ -386,11 +394,12 @@ void UYSCharacterMovementComponent::StartTurn(const UYSCombatProfile& Profile, c
 	}
 
 	bInterpTurning = true;
-	TurnStartYaw = CurrentYaw;
-	TurnDeltaYaw = DeltaYaw;
+	TurnTargetYaw = TargetYaw;
+	TurnStartYaw = UpdatedComponent->GetComponentRotation().Yaw;
+	TurnDeltaYaw = FRotator::NormalizeAxis(TargetYaw - TurnStartYaw);
 	TurnElapsed = 0.f;
 	TurnDuration = Duration;
-	TurnCurve = Band->Curve;
+	TurnCurve = Curve;
 }
 
 bool UYSCharacterMovementComponent::TryPlayTurnMontage(const UYSCombatProfile& Profile, const FYSTurnBand& Band, float DeltaYaw, float TargetYaw)
@@ -459,6 +468,14 @@ void UYSCharacterMovementComponent::TickTurn(float DeltaTime)
 	{
 		bInterpTurning = false;
 		TurnCurve = nullptr;
+	}
+}
+
+void UYSCharacterMovementComponent::StopAttackTurn()
+{
+	if ( bInterpTurning && TurnSource == EYSFaceYawSource::AttackStart && IsValid(ResolveCombatTarget()) == false )
+	{
+		CancelTurn();
 	}
 }
 

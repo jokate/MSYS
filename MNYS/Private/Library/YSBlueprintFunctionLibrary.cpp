@@ -636,6 +636,26 @@ bool UYSBlueprintFunctionLibrary::FindFirstHitTime(const UAnimMontage* Montage, 
 	return OutSeconds < TNumericLimits<float>::Max();
 }
 
+AActor* UYSBlueprintFunctionLibrary::FindCurrentTarget(AActor* Avatar)
+{
+	if ( IsValid(Avatar) == false )
+	{
+		return nullptr;
+	}
+
+	// 분신은 컨트롤러가 없고, 주인도 벤치로 교대되면 컨트롤러를 잃는다.
+	const bool bProxy = ResolveDamageInstigator(Avatar) != Avatar;
+	const UYSCombatTargetComponent* CombatTarget = bProxy ? UYSCombatTargetComponent::GetLocalPlayer(Avatar) : UYSCombatTargetComponent::Get(Avatar);
+
+	if ( IsValid(CombatTarget) )
+	{
+		return CombatTarget->GetCurrentTarget();
+	}
+
+	// 몬스터의 현재 타겟은 퍼셉션이 들고 있다.
+	return UYSAIPerceptionComponent::GetBestTarget(Avatar);
+}
+
 AActor* UYSBlueprintFunctionLibrary::FindAttackFacingTarget(const UYSGameplayAbility* Ability)
 {
 	AActor* Avatar = IsValid(Ability) ? Ability->GetAvatarActorFromActorInfo() : nullptr;
@@ -652,17 +672,7 @@ AActor* UYSBlueprintFunctionLibrary::FindAttackFacingTarget(const UYSGameplayAbi
 		return Context->FacingTarget;
 	}
 
-	// 분신은 컨트롤러가 없고, 주인도 벤치로 교대되면 컨트롤러를 잃는다.
-	const bool bProxy = ResolveDamageInstigator(Avatar) != Avatar;
-	const UYSCombatTargetComponent* CombatTarget = bProxy ? UYSCombatTargetComponent::GetLocalPlayer(Avatar) : UYSCombatTargetComponent::Get(Avatar);
-
-	if ( IsValid(CombatTarget) )
-	{
-		return CombatTarget->GetCurrentTarget();
-	}
-
-	// 몬스터의 현재 타겟은 퍼셉션이 들고 있다.
-	return UYSAIPerceptionComponent::GetBestTarget(Avatar);
+	return FindCurrentTarget(Avatar);
 }
 
 bool UYSBlueprintFunctionLibrary::GetAttackFacingRotation(const UYSGameplayAbility* Ability, FRotator& OutRotation)

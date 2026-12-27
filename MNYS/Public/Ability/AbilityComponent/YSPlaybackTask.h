@@ -160,7 +160,7 @@ private :
 
 	void LogMontageEnd(const TCHAR* Kind) const;
 
-	/** 공격 판정이 있는 몽타주면 시작할 때 몸을 볼 대상 쪽으로 한 번에 돌린다. 워프 구간이 없는 몽타주도 돈다. */
+	/** 공격 판정이 있는 몽타주면 시작할 때 몸을 볼 대상 쪽으로 돌린다. 걸리는 시간은 이동 컴포넌트가 정한다. 워프 구간이 없는 몽타주도 돈다. */
 	void FaceTargetForAttack(const UYSGameplayAbility* Ability) const;
 
 public :
