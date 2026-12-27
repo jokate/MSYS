@@ -109,6 +109,10 @@ public :
 	// 0인 경우 개수 제한 X / 0보다 크면 히트카운트 존재.
 	UPROPERTY(EditAnywhere, Category="YS | Sweep", meta=(DisplayName="히트 카운트"))
 	int32 LimitHitCount = 0;
+
+	// 플레이백 노드의 판정 속성에 더한다. 한 노드가 낸 판정 여럿 가운데 이 판정만 다르게 둘 때 쓴다.
+	UPROPERTY(EditAnywhere, Category="YS | Sweep", meta=(DisplayName="판정 속성", Bitmask, BitmaskEnum="/Script/MNYS.EYSHitTrait"))
+	int32 HitTraits = 0;
 	
 	UPROPERTY(EditAnywhere, Category="YS | Sweep | Debug", meta=(DisplayName="디버그 드로우"))
 	bool bDebugDraw = false;

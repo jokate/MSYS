@@ -25,7 +25,8 @@ UYSTraceObject* UYSTraceObject::Create(UObject* InOuter, AActor* InOwnerActor, A
 	TraceObject->TraceConfig = InConfig;
 	TraceObject->EffectScale = InEffectScale;
 	TraceObject->HitContext = InHitContext;
-	TraceObject->HitTraits = InHitContext.IsValid() ? InHitContext->GetHitTraits() : EYSHitTrait::None;
+	const EYSHitTrait NodeTraits = InHitContext.IsValid() ? InHitContext->GetHitTraits() : EYSHitTrait::None;
+	TraceObject->HitTraits = NodeTraits | static_cast<EYSHitTrait>(InConfig.HitTraits);
 	TraceObject->RemainHitProcessCount = InConfig.LimitHitCount;
 	return TraceObject;
 }
