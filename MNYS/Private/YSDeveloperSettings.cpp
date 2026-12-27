@@ -70,6 +70,7 @@ namespace
 			}
 
 			FYSStaggerRule& Immovable = Result.Add(EYSStaggerGrade::Immovable);
+			Immovable.bReceivesReaction = false;
 			Immovable.bLaunchable = false;
 			Immovable.bUseLightGradeDamageRow = false;
 			Immovable.bHasGroggy = true;

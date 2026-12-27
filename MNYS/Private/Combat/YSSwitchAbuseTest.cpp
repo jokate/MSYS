@@ -34,11 +34,14 @@ bool FYSStaggerRuleNoStaggerTest::RunTest(const FString& Parameters)
 	FYSStaggerRule Light;
 	FYSStaggerRule Firm;
 	Firm.RequiredHitTraits = static_cast<int32>(EYSHitTrait::Heavy);
+	FYSStaggerRule Immovable;
+	Immovable.bReceivesReaction = false;
 
 	TestTrue(TEXT("잡몹은 모든 판정에 경직한다"), Light.AdmitsReaction(EYSHitTrait::None));
 	TestTrue(TEXT("정예는 강공격에 경직한다"), Firm.AdmitsReaction(EYSHitTrait::Heavy));
 	TestFalse(TEXT("잡몹도 경직 없는 판정에는 경직하지 않는다"), Light.AdmitsReaction(EYSHitTrait::NoStagger));
 	TestFalse(TEXT("강공격이어도 경직 없음이 이긴다"), Firm.AdmitsReaction(EYSHitTrait::Heavy | EYSHitTrait::NoStagger));
+	TestFalse(TEXT("부동은 강공격에도 경직하지 않는다"), Immovable.AdmitsReaction(EYSHitTrait::Heavy));
 	return true;
 }
 

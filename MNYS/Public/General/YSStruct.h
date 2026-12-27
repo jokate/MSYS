@@ -404,6 +404,10 @@ struct FYSStaggerRule
 {
 	GENERATED_BODY()
 
+	// 끄면 어떤 판정에도 피격 리액션을 보내지 않는다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Stagger", meta = (DisplayName = "피격 리액션을 받는다"))
+	bool bReceivesReaction = true;
+
 	// 비우면 모든 판정에 피격 리액션을 보낸다. 고르면 그 속성이 하나라도 있는 판정에만 보낸다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Stagger", meta = (DisplayName = "경직에 필요한 판정 속성", Bitmask, BitmaskEnum = "/Script/MNYS.EYSHitTrait"))
 	int32 RequiredHitTraits = 0;
@@ -426,7 +430,7 @@ struct FYSStaggerRule
 
 	bool AdmitsReaction(EYSHitTrait HitTraits) const
 	{
-		if ( EnumHasAnyFlags(HitTraits, EYSHitTrait::NoStagger) )
+		if ( bReceivesReaction == false || EnumHasAnyFlags(HitTraits, EYSHitTrait::NoStagger) )
 		{
 			return false;
 		}
