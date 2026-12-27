@@ -3,10 +3,14 @@
 
 #include "Ability/AIAbility/YSAIAbilityScoreFunction.h"
 
+#include "AbilitySystemComponent.h"
+#include "GameplayEffect.h"
 #include "YSBattleActor.h"
 #include "Abilities/GameplayAbilityTypes.h"
 #include "AI/Component/YSAIPerceptionComponent.h"
+#include "GameFramework/Pawn.h"
 #include "General/YSStruct.h"
+#include "Subsystem/YSConductorSubsystem.h"
 
 namespace
 {
@@ -217,5 +221,37 @@ bool UYSAIAbilityScoreFunction_OtherFight::GetInputValue(const FGameplayAbilityA
 	}
 
 	OutRawInput = Seconds >= OtherFightTime ? InputRange.Max : InputRange.Min;
+	return true;
+}
+
+bool UYSAIAbilityScoreFunction_AllyWithoutEffect::GetInputValue(const FGameplayAbilityActorInfo* ActorInfo,
+	const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const
+{
+	const AActor* Avatar = ActorInfo != nullptr ? ActorInfo->AvatarActor.Get() : nullptr;
+	const UYSConductorSubsystem* Conductor = IsValid(Avatar) ? UWorld::GetSubsystem<UYSConductorSubsystem>(Avatar->GetWorld()) : nullptr;
+
+	if ( IsValid(Conductor) == false || GameplayEffect == nullptr )
+	{
+		return false;
+	}
+
+	FGameplayEffectQuery Query;
+	Query.EffectDefinition = GameplayEffect;
+
+	const bool bHasAlly = Conductor->GetMembers().ContainsByPredicate([this, Avatar, &Query](const FYSConductorMember& Member)
+	{
+		const APawn* Pawn = Member.Pawn.Get();
+		const UAbilitySystemComponent* ASC = Member.ASC.Get();
+
+		if ( IsValid(Pawn) == false || Pawn == Avatar || IsValid(ASC) == false )
+		{
+			return false;
+		}
+
+		return FVector::DistSquared(Pawn->GetActorLocation(), Avatar->GetActorLocation()) <= FMath::Square(Radius)
+			&& ASC->GetActiveEffects(Query).IsEmpty();
+	});
+
+	OutRawInput = bHasAlly ? InputRange.Max : InputRange.Min;
 	return true;
 }

@@ -10,6 +10,7 @@
 
 struct FYSTargetingActorCollections;
 struct FGameplayAbilityActorInfo;
+class UGameplayEffect;
 /** 어빌리티 유틸리티 스코어의 팩터 하나. GetInputValue() 로 "측정"만 하고 점수 매핑은 InputRange 정규화 + ResponseCurve 가 맡는다. false 면 팩터 0 = 거부권(veto)으로 어빌리티 전체가 탈락. */
 UCLASS(Abstract, EditInlineNew, DefaultToInstanced, CollapseCategories)
 class MNYS_API UYSAIAbilityScoreFunctionBase : public UObject
@@ -161,4 +162,21 @@ public :
 	// 0 이면 끔.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "방치 시간 (초)", ClampMin = "0"))
 	float OtherFightTime = 4.f;
+};
+
+/** 반경 안에 지정한 GE 가 안 걸린 아군이 있으면 1, 없으면 0. */
+UCLASS(DisplayName = "강화할 아군")
+class MNYS_API UYSAIAbilityScoreFunction_AllyWithoutEffect : public UYSAIAbilityScoreFunctionBase
+{
+	GENERATED_BODY()
+
+protected :
+	virtual bool GetInputValue(const FGameplayAbilityActorInfo* ActorInfo, const FYSTargetingActorCollections* TargetingActorCollections, float& OutRawInput) const override;
+
+public :
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "게임 플레이 이펙트"))
+	TSubclassOf<UGameplayEffect> GameplayEffect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | AI", meta = (DisplayName = "반경 (cm)", ClampMin = "0"))
+	float Radius = 1200.f;
 };

@@ -282,6 +282,14 @@ bool UYSAbilityEventAction_GameplayEffectToQuery::Execute_Implementation(UYSGame
 					continue;
 				}
 
+				const IYSBattleActor* BattleActor = Cast<IYSBattleActor>(Target);
+
+				// 시체는 몇 초 남아 있어 대상 수를 차지한다.
+				if ( BattleActor != nullptr && BattleActor->IsDead() )
+				{
+					continue;
+				}
+
 				UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
 
 				if ( IsValid(TargetASC) == false || Spec.IsValid() == false )
