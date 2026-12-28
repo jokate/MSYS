@@ -1,4 +1,4 @@
-﻿#include "Parts/YSPartSubsystem.h"
+﻿#include "Parts/YSInventorySubsystem.h"
 
 #include "Algo/Count.h"
 #include "Engine/GameInstance.h"
@@ -7,12 +7,15 @@
 #include "YSDeveloperSettings.h"
 #include "Engine/DataTable.h"
 
-void UYSPartSubsystem::ResetForRun(int32 MemberCount)
+void UYSInventorySubsystem::ResetForRun(int32 MemberCount)
 {
 	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
 
-	Inventory.Reset();
-	Inventory.SetNum(FMath::Max(Settings->PartInventoryCapacity, 1));
+	PartSlots.Reset();
+	PartSlots.SetNum(FMath::Max(Settings->PartInventoryCapacity, 1));
+
+	Materials.Reset();
+	RunRecipes.Reset();
 
 	Loadouts.Reset();
 	Loadouts.SetNum(FMath::Max(MemberCount, 0));
@@ -22,36 +25,43 @@ void UYSPartSubsystem::ResetForRun(int32 MemberCount)
 		Loadout.Slots.SetNum(Settings->PartSlotLayout.Num());
 	}
 
-	OnPartsChanged.Broadcast();
+	OnInventoryChanged.Broadcast();
 }
 
-FYSPartSaveState UYSPartSubsystem::CaptureState() const
+FYSInventorySaveState UYSInventorySubsystem::CaptureState() const
 {
-	FYSPartSaveState State;
-	State.Inventory = Inventory;
+	FYSInventorySaveState State;
+	State.PartSlots = PartSlots;
 	State.Loadouts = Loadouts;
+	State.RunRecipes = RunRecipes;
+
+	for ( const TPair<FName, int32>& Pair : Materials )
+	{
+		State.Materials.Add({ Pair.Key, Pair.Value });
+	}
+
 	return State;
 }
 
-void UYSPartSubsystem::RestoreState(const FYSPartSaveState& State, int32 MemberCount)
+void UYSInventorySubsystem::RestoreState(const FYSInventorySaveState& State, int32 MemberCount)
 {
 	// 저장한 뒤 칸 배치나 인벤토리 칸 수를 바꿨을 수 있다. 지금 모양으로 비우고 맞는 자리만 옮긴다.
 	ResetForRun(MemberCount);
 
 	TArray<FName> Homeless;
 
-	for ( int32 Index = 0; Index < State.Inventory.Num(); ++Index )
+	for ( int32 Index = 0; Index < State.PartSlots.Num(); ++Index )
 	{
-		const FYSPartItem& Saved = State.Inventory[Index];
+		const FYSPartItem& Saved = State.PartSlots[Index];
 
 		if ( Saved.IsEmpty() || FindDefinition(Saved.PartRow) == nullptr )
 		{
 			continue;
 		}
 
-		if ( Inventory.IsValidIndex(Index) )
+		if ( PartSlots.IsValidIndex(Index) )
 		{
-			Inventory[Index] = Saved;
+			PartSlots[Index] = Saved;
 		}
 		else
 		{
@@ -85,16 +95,27 @@ void UYSPartSubsystem::RestoreState(const FYSPartSaveState& State, int32 MemberC
 	}
 
 	// 자리를 잃은 파츠는 인벤토리 빈 칸으로 보낸다. 빈 칸도 없으면 버리고 로그를 남긴다.
-	// 이어 하는 중이라 저장 알림(OnPartsEdited)은 내지 않는다.
+	// 이어 하는 중이라 저장 알림(OnInventoryEdited)은 내지 않는다.
 	for ( const FName& Row : Homeless )
 	{
 		UE_CLOG(PlaceInInventory(Row) == false, LogTemp, Warning, TEXT("[Part] 이어 하기 — %s 이 들어갈 칸이 없어 버렸다."), *Row.ToString());
 	}
 
-	OnPartsChanged.Broadcast();
+	// 저장한 뒤 재료 표 · 레시피 표에서 빠진 행은 버린다.
+	for ( const FYSMaterialAmount& Saved : State.Materials )
+	{
+		if ( Saved.Amount > 0 && FindMaterial(Saved.Material) )
+		{
+			Materials.FindOrAdd(Saved.Material) += Saved.Amount;
+		}
+	}
+
+	RunRecipes = State.RunRecipes.FilterByPredicate([this](const FName& Row) { return FindRecipe(Row) != nullptr; });
+
+	OnInventoryChanged.Broadcast();
 }
 
-bool UYSPartSubsystem::AddToInventory(FName PartRow)
+bool UYSInventorySubsystem::AddToInventory(FName PartRow)
 {
 	if ( PlaceInInventory(PartRow) == false )
 	{
@@ -105,7 +126,7 @@ bool UYSPartSubsystem::AddToInventory(FName PartRow)
 	return true;
 }
 
-bool UYSPartSubsystem::PlaceInInventory(FName PartRow)
+bool UYSInventorySubsystem::PlaceInInventory(FName PartRow)
 {
 	if ( FindDefinition(PartRow) == nullptr )
 	{
@@ -113,7 +134,7 @@ bool UYSPartSubsystem::PlaceInInventory(FName PartRow)
 		return false;
 	}
 
-	FYSPartItem* Empty = Inventory.FindByPredicate([](const FYSPartItem& Item) { return Item.IsEmpty(); });
+	FYSPartItem* Empty = PartSlots.FindByPredicate([](const FYSPartItem& Item) { return Item.IsEmpty(); });
 
 	if ( Empty == nullptr )
 	{
@@ -124,13 +145,13 @@ bool UYSPartSubsystem::PlaceInInventory(FName PartRow)
 	return true;
 }
 
-void UYSPartSubsystem::NotifyEdited()
+void UYSInventorySubsystem::NotifyEdited()
 {
-	OnPartsChanged.Broadcast();
-	OnPartsEdited.Broadcast();
+	OnInventoryChanged.Broadcast();
+	OnInventoryEdited.Broadcast();
 }
 
-bool UYSPartSubsystem::MovePart(const FYSPartLocation& From, const FYSPartLocation& To)
+bool UYSInventorySubsystem::MovePart(const FYSPartLocation& From, const FYSPartLocation& To)
 {
 	if ( CanMove(From, To) == false )
 	{
@@ -154,7 +175,7 @@ bool UYSPartSubsystem::MovePart(const FYSPartLocation& From, const FYSPartLocati
 	return true;
 }
 
-bool UYSPartSubsystem::CanMove(const FYSPartLocation& From, const FYSPartLocation& To) const
+bool UYSInventorySubsystem::CanMove(const FYSPartLocation& From, const FYSPartLocation& To) const
 {
 	const FYSPartItem* Source = GetItem(From);
 	const FYSPartItem* Target = GetItem(To);
@@ -168,7 +189,7 @@ bool UYSPartSubsystem::CanMove(const FYSPartLocation& From, const FYSPartLocatio
 	return CanPlace(*Source, To) && CanPlace(*Target, From);
 }
 
-FYSPartLocation UYSPartSubsystem::FindQuickTarget(const FYSPartLocation& From, int32 Member) const
+FYSPartLocation UYSInventorySubsystem::FindQuickTarget(const FYSPartLocation& From, int32 Member) const
 {
 	const FYSPartItem* Item = GetItem(From);
 
@@ -179,14 +200,14 @@ FYSPartLocation UYSPartSubsystem::FindQuickTarget(const FYSPartLocation& From, i
 
 	if ( From.IsInventory() == false )
 	{
-		const int32 Empty = Inventory.IndexOfByPredicate([](const FYSPartItem& Slot) { return Slot.IsEmpty(); });
+		const int32 Empty = PartSlots.IndexOfByPredicate([](const FYSPartItem& Slot) { return Slot.IsEmpty(); });
 		return Empty == INDEX_NONE ? FYSPartLocation() : FYSPartLocation(INDEX_NONE, Empty);
 	}
 
 	return FindMemberSlot(From, Member);
 }
 
-FYSPartLocation UYSPartSubsystem::FindMemberSlot(const FYSPartLocation& From, int32 Member) const
+FYSPartLocation UYSInventorySubsystem::FindMemberSlot(const FYSPartLocation& From, int32 Member) const
 {
 	const FYSPartItem* Item = GetItem(From);
 
@@ -224,13 +245,13 @@ FYSPartLocation UYSPartSubsystem::FindMemberSlot(const FYSPartLocation& From, in
 	return FirstFit == INDEX_NONE ? FYSPartLocation() : FYSPartLocation(Member, FirstFit);
 }
 
-bool UYSPartSubsystem::DiscardPart(const FYSPartLocation& At)
+bool UYSInventorySubsystem::DiscardPart(const FYSPartLocation& At)
 {
 	FName Discarded;
 	return TakePart(At, Discarded);
 }
 
-bool UYSPartSubsystem::TakePart(const FYSPartLocation& At, FName& OutPartRow)
+bool UYSInventorySubsystem::TakePart(const FYSPartLocation& At, FName& OutPartRow)
 {
 	FYSPartItem* Item = GetMutableItem(At);
 
@@ -251,18 +272,101 @@ bool UYSPartSubsystem::TakePart(const FYSPartLocation& At, FName& OutPartRow)
 	return true;
 }
 
-int32 UYSPartSubsystem::GetFreeInventorySlotCount() const
+int32 UYSInventorySubsystem::GetFreeInventorySlotCount() const
 {
-	return Algo::CountIf(Inventory, [](const FYSPartItem& Item) { return Item.IsEmpty(); });
+	return Algo::CountIf(PartSlots, [](const FYSPartItem& Item) { return Item.IsEmpty(); });
+}
+
+bool UYSInventorySubsystem::AddMaterial(FName Material, int32 Amount)
+{
+	if ( Amount <= 0 || FindMaterial(Material) == nullptr )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Inventory] 재료 표에 %s 행이 없거나 수가 %d 라 받지 않았다."), *Material.ToString(), Amount);
+		return false;
+	}
+
+	Materials.FindOrAdd(Material) += Amount;
+	NotifyEdited();
+	return true;
+}
+
+void UYSInventorySubsystem::AddMaterials(const TArray<FYSMaterialAmount>& Amounts)
+{
+	for ( const FYSMaterialAmount& Each : Amounts )
+	{
+		Materials.FindOrAdd(Each.Material) += Each.Amount;
+	}
+
+	NotifyEdited();
+}
+
+bool UYSInventorySubsystem::HasMaterials(const TArray<FYSMaterialAmount>& Amounts) const
+{
+	return Amounts.ContainsByPredicate([this](const FYSMaterialAmount& Cost) { return GetMaterial(Cost.Material) < Cost.Amount; }) == false;
+}
+
+bool UYSInventorySubsystem::SpendMaterials(const TArray<FYSMaterialAmount>& Amounts)
+{
+	if ( HasMaterials(Amounts) == false )
+	{
+		return false;
+	}
+
+	for ( const FYSMaterialAmount& Each : Amounts )
+	{
+		int32& Count = Materials.FindOrAdd(Each.Material);
+		Count -= Each.Amount;
+
+		// 0 이 된 재료는 지운다.
+		if ( Count <= 0 )
+		{
+			Materials.Remove(Each.Material);
+		}
+	}
+
+	NotifyEdited();
+	return true;
+}
+
+bool UYSInventorySubsystem::AddRunRecipe(FName RecipeRow)
+{
+	if ( FindRecipe(RecipeRow) == nullptr )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Inventory] 레시피 표에 %s 행이 없어 줍지 않았다."), *RecipeRow.ToString());
+		return false;
+	}
+
+	RunRecipes.Add(RecipeRow);
+	NotifyEdited();
+	return true;
 }
 
 int32 FYSPartDefinition::Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const
 {
-	UYSPartSubsystem* Parts = GameInstance.GetSubsystem<UYSPartSubsystem>();
+	UYSInventorySubsystem* Inventory = GameInstance.GetSubsystem<UYSInventorySubsystem>();
 	int32 Collected = 0;
 
 	// 한 개씩 넣는다. 칸이 다 차면 멈추고 남은 수는 대상에 남는다.
-	while ( Parts && Collected < Amount && Parts->AddToInventory(Row) )
+	while ( Inventory && Collected < Amount && Inventory->AddToInventory(Row) )
+	{
+		++Collected;
+	}
+
+	return Collected;
+}
+
+int32 FYSMaterialDefinition::Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const
+{
+	UYSInventorySubsystem* Inventory = GameInstance.GetSubsystem<UYSInventorySubsystem>();
+	return Inventory && Inventory->AddMaterial(Row, Amount) ? Amount : 0;
+}
+
+int32 FYSRecipeDefinition::Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const
+{
+	UYSInventorySubsystem* Inventory = GameInstance.GetSubsystem<UYSInventorySubsystem>();
+	int32 Collected = 0;
+
+	while ( Inventory && Collected < Amount && Inventory->AddRunRecipe(Row) )
 	{
 		++Collected;
 	}
@@ -275,7 +379,7 @@ bool FYSPartDefinition::IsLootCandidate(const FYSLootContext& Context, FName Row
 	return OwnerCharacter.IsNone() || Context.SquadCharacters.Contains(OwnerCharacter);
 }
 
-void UYSPartSubsystem::GetMemberEffects(int32 Member, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const
+void UYSInventorySubsystem::GetMemberEffects(int32 Member, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const
 {
 	if ( Loadouts.IsValidIndex(Member) == false )
 	{
@@ -293,7 +397,7 @@ void UYSPartSubsystem::GetMemberEffects(int32 Member, TArray<TSubclassOf<UGamepl
 	}
 }
 
-bool UYSPartSubsystem::CanPlace(const FYSPartItem& Item, const FYSPartLocation& At) const
+bool UYSInventorySubsystem::CanPlace(const FYSPartItem& Item, const FYSPartLocation& At) const
 {
 	if ( GetItem(At) == nullptr )
 	{
@@ -311,11 +415,11 @@ bool UYSPartSubsystem::CanPlace(const FYSPartItem& Item, const FYSPartLocation& 
 	return Definition && Layout.IsValidIndex(At.Index) && Layout[At.Index] == Definition->SlotKind;
 }
 
-const FYSPartItem* UYSPartSubsystem::GetItem(const FYSPartLocation& At) const
+const FYSPartItem* UYSInventorySubsystem::GetItem(const FYSPartLocation& At) const
 {
 	if ( At.IsInventory() )
 	{
-		return Inventory.IsValidIndex(At.Index) ? &Inventory[At.Index] : nullptr;
+		return PartSlots.IsValidIndex(At.Index) ? &PartSlots[At.Index] : nullptr;
 	}
 
 	if ( Loadouts.IsValidIndex(At.Member) == false || Loadouts[At.Member].Slots.IsValidIndex(At.Index) == false )
@@ -326,12 +430,12 @@ const FYSPartItem* UYSPartSubsystem::GetItem(const FYSPartLocation& At) const
 	return &Loadouts[At.Member].Slots[At.Index];
 }
 
-FYSPartItem* UYSPartSubsystem::GetMutableItem(const FYSPartLocation& At)
+FYSPartItem* UYSInventorySubsystem::GetMutableItem(const FYSPartLocation& At)
 {
 	return const_cast<FYSPartItem*>(GetItem(At));
 }
 
-const FYSPartDefinition* UYSPartSubsystem::FindDefinition(FName PartRow) const
+const FYSPartDefinition* UYSInventorySubsystem::FindDefinition(FName PartRow) const
 {
 	const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetPartTable();
 
@@ -341,4 +445,16 @@ const FYSPartDefinition* UYSPartSubsystem::FindDefinition(FName PartRow) const
 	}
 
 	return Table->FindRow<FYSPartDefinition>(PartRow, TEXT("Part"), false);
+}
+
+const FYSMaterialDefinition* UYSInventorySubsystem::FindMaterial(FName Material) const
+{
+	const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetMaterialTable();
+	return Table && Material.IsNone() == false ? Table->FindRow<FYSMaterialDefinition>(Material, TEXT("Material"), false) : nullptr;
+}
+
+const FYSRecipeDefinition* UYSInventorySubsystem::FindRecipe(FName RecipeRow) const
+{
+	const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetRecipeTable();
+	return Table && RecipeRow.IsNone() == false ? Table->FindRow<FYSRecipeDefinition>(RecipeRow, TEXT("Recipe"), false) : nullptr;
 }

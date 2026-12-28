@@ -3,22 +3,22 @@
 #include "Components/TextBlock.h"
 #include "Engine/DataTable.h"
 #include "Engine/GameInstance.h"
-#include "Parts/YSCraftSubsystem.h"
+#include "Parts/YSInventorySubsystem.h"
 #include "YSDeveloperSettings.h"
 
-UYSCraftSubsystem* UYSMaterialTextWidget::GetCraft() const
+UYSInventorySubsystem* UYSMaterialTextWidget::GetInventory() const
 {
 	const UGameInstance* GameInstance = GetGameInstance();
-	return GameInstance ? GameInstance->GetSubsystem<UYSCraftSubsystem>() : nullptr;
+	return GameInstance ? GameInstance->GetSubsystem<UYSInventorySubsystem>() : nullptr;
 }
 
 void UYSMaterialTextWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	if ( UYSCraftSubsystem* Craft = GetCraft() )
+	if ( UYSInventorySubsystem* Inventory = GetInventory() )
 	{
-		CraftChangedHandle = Craft->OnCraftChanged.AddUObject(this, &ThisClass::Refresh);
+		InventoryChangedHandle = Inventory->OnInventoryChanged.AddUObject(this, &ThisClass::Refresh);
 	}
 
 	Refresh();
@@ -26,9 +26,9 @@ void UYSMaterialTextWidget::NativeConstruct()
 
 void UYSMaterialTextWidget::NativeDestruct()
 {
-	if ( UYSCraftSubsystem* Craft = GetCraft() )
+	if ( UYSInventorySubsystem* Inventory = GetInventory() )
 	{
-		Craft->OnCraftChanged.Remove(CraftChangedHandle);
+		Inventory->OnInventoryChanged.Remove(InventoryChangedHandle);
 	}
 
 	Super::NativeDestruct();
@@ -36,10 +36,10 @@ void UYSMaterialTextWidget::NativeDestruct()
 
 void UYSMaterialTextWidget::Refresh()
 {
-	const UYSCraftSubsystem* Craft = GetCraft();
+	const UYSInventorySubsystem* Inventory = GetInventory();
 	const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetMaterialTable();
 
-	if ( Craft == nullptr || Table == nullptr )
+	if ( Inventory == nullptr || Table == nullptr )
 	{
 		return;
 	}
@@ -48,9 +48,9 @@ void UYSMaterialTextWidget::Refresh()
 
 	for ( const FName& Row : Table->GetRowNames() )
 	{
-		if ( const int32 Count = Craft->GetMaterial(Row) )
+		if ( const int32 Count = Inventory->GetMaterial(Row) )
 		{
-			Lines.Add(FText::Format(INVTEXT("{0} {1}"), Craft->FindMaterial(Row)->DisplayName, Count));
+			Lines.Add(FText::Format(INVTEXT("{0} {1}"), Inventory->FindMaterial(Row)->DisplayName, Count));
 		}
 	}
 

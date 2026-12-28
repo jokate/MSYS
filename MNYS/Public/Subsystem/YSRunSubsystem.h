@@ -306,16 +306,14 @@ private :
 	FDelegateHandle StageClearedHandle;
 	FDelegateHandle SquadWipedHandle;
 
-	void HandlePartsEdited();
-	void HandleCraftEdited();
+	void HandleInventoryEdited();
 	void HandleGrowthEdited();
 
 	/** 편집 알림이 한 프레임에 여러 번 와도 다음 틱에 한 번만 쓴다. 상자 하나에서 여러 줄을 받으면 알림이 줄마다 온다. */
 	void RequestSave();
 	void FlushRequestedSave();
 
-	FDelegateHandle PartsEditedHandle;
-	FDelegateHandle CraftEditedHandle;
+	FDelegateHandle InventoryEditedHandle;
 	FDelegateHandle GrowthEditedHandle;
 	bool bSaveRequested = false;
 

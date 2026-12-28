@@ -9,7 +9,7 @@ class UImage;
 class UTextBlock;
 class UYSPartScreenWidget;
 
-/** 인벤토리 칸 · 장착 칸 하나. 끌어 놓기 · 오른쪽 클릭 · 패드 확인을 화면에 넘기기만 한다. 무엇을 보일지는 파츠 서브시스템에서 읽는다. */
+/** 인벤토리 칸 · 장착 칸 하나. 끌어 놓기 · 오른쪽 클릭 · 패드 확인을 화면에 넘기기만 한다. 무엇을 보일지는 인벤토리 서브시스템에서 읽는다. */
 UCLASS(Abstract)
 class MNYS_API UYSPartSlotWidget : public UCommonButtonBase
 {

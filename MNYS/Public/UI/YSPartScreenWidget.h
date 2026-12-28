@@ -10,17 +10,17 @@ class UInputAction;
 class UPanelWidget;
 class UYSPartMemberWidget;
 class UYSPartSlotWidget;
-class UYSPartSubsystem;
+class UYSInventorySubsystem;
 class UYSCraftSubsystem;
 
-/** 장비 탭. 대원 열과 인벤토리를 보이고, 칸 위젯의 입력을 파츠 서브시스템으로 넘긴다. */
+/** 장비 탭. 대원 열과 인벤토리를 보이고, 칸 위젯의 입력을 인벤토리 서브시스템으로 넘긴다. */
 UCLASS(Abstract)
 class MNYS_API UYSPartScreenWidget : public UYSMenuPageWidget
 {
 	GENERATED_BODY()
 
 public :
-	UYSPartSubsystem* GetParts() const;
+	UYSInventorySubsystem* GetInventory() const;
 	UYSCraftSubsystem* GetCraft() const;
 
 	bool RequestMove(const FYSPartLocation& From, const FYSPartLocation& To);
@@ -113,7 +113,7 @@ private :
 	FYSPartLocation Held;
 	FYSPartLocation DragSource;
 	FYSPartLocation FocusedSlot;
-	FDelegateHandle PartsChangedHandle;
+	FDelegateHandle InventoryChangedHandle;
 
 	// 분해 키를 누른 실제 시각. 누르지 않았거나 이미 분해했으면 음수. 팝업이 게임을 멈춰도 재도록 실제 시간을 쓴다.
 	double DismantlePressedTime = -1.0;

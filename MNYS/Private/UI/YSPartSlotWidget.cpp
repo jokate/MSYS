@@ -4,7 +4,7 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
-#include "Parts/YSPartSubsystem.h"
+#include "Parts/YSInventorySubsystem.h"
 #include "UI/YSPartDragOperation.h"
 #include "UI/YSPartScreenWidget.h"
 
@@ -17,9 +17,9 @@ void UYSPartSlotWidget::Setup(UYSPartScreenWidget* InScreen, const FYSPartLocati
 
 void UYSPartSlotWidget::Refresh()
 {
-	const UYSPartSubsystem* Parts = Screen.IsValid() ? Screen->GetParts() : nullptr;
-	const FYSPartItem* Item = Parts ? Parts->GetItem(Location) : nullptr;
-	const FYSPartDefinition* Definition = Item ? Parts->FindDefinition(Item->PartRow) : nullptr;
+	const UYSInventorySubsystem* Inventory = Screen.IsValid() ? Screen->GetInventory() : nullptr;
+	const FYSPartItem* Item = Inventory ? Inventory->GetItem(Location) : nullptr;
+	const FYSPartDefinition* Definition = Item ? Inventory->FindDefinition(Item->PartRow) : nullptr;
 	UTexture2D* Texture = Definition ? Definition->Icon.Get() : nullptr;
 
 	if ( IsValid(Icon) )
@@ -78,8 +78,8 @@ FReply UYSPartSlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, c
 
 void UYSPartSlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
 {
-	const UYSPartSubsystem* Parts = Screen.IsValid() ? Screen->GetParts() : nullptr;
-	const FYSPartItem* Item = Parts ? Parts->GetItem(Location) : nullptr;
+	const UYSInventorySubsystem* Inventory = Screen.IsValid() ? Screen->GetInventory() : nullptr;
+	const FYSPartItem* Item = Inventory ? Inventory->GetItem(Location) : nullptr;
 
 	if ( Item == nullptr || Item->IsEmpty() )
 	{

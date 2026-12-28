@@ -11,7 +11,7 @@ struct MNYS_API FYSMaterialDefinition : public FYSItemDefinition
 	GENERATED_BODY()
 
 public :
-	/** 제작 서브시스템의 재료에 더한다. 칸을 쓰지 않아 다 받는다. */
+	/** 인벤토리의 재료에 더한다. 칸을 쓰지 않아 다 받는다. */
 	virtual int32 Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const override;
 
 	// 귀환 · 런 클리어 때 남은 재료 한 개가 영수증 재화 몇이 되나. 임시 값이다 (09_ECONOMY §0.3-3 미결).
@@ -65,19 +65,4 @@ enum class EYSCraftBlock : uint8
 	UnknownRecipe,
 	NotEnoughMaterial,
 	InventoryFull,
-};
-
-/** 런 저장에 넣는 제작 상태. */
-USTRUCT()
-struct MNYS_API FYSCraftSaveState
-{
-	GENERATED_BODY()
-
-public :
-	UPROPERTY()
-	TArray<FYSMaterialAmount> Materials;
-
-	// 이번 런에서 주운 레시피. 같은 레시피를 두 번 주우면 두 번 적는다.
-	UPROPERTY()
-	TArray<FName> RunRecipes;
 };

@@ -6,7 +6,7 @@
 
 class UPanelWidget;
 class UYSCraftSubsystem;
-class UYSPartSubsystem;
+class UYSInventorySubsystem;
 class UYSRecipeEntryWidget;
 
 /** 제작 탭. 아는 레시피를 보이고, 누른 줄을 제작 서브시스템으로 넘긴다. */
@@ -16,7 +16,7 @@ class MNYS_API UYSCraftPageWidget : public UYSMenuPageWidget
 	GENERATED_BODY()
 
 public :
-	UYSPartSubsystem* GetParts() const;
+	UYSInventorySubsystem* GetInventory() const;
 	UYSCraftSubsystem* GetCraft() const;
 
 	/** 레시피 줄을 눌렀을 때. 만들면 true. */
@@ -45,6 +45,5 @@ private :
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UYSRecipeEntryWidget>> RecipeWidgets;
 
-	FDelegateHandle PartsChangedHandle;
-	FDelegateHandle CraftChangedHandle;
+	FDelegateHandle InventoryChangedHandle;
 };

@@ -4,13 +4,13 @@
 #include "Components/PanelWidget.h"
 #include "Engine/GameInstance.h"
 #include "Parts/YSCraftSubsystem.h"
-#include "Parts/YSPartSubsystem.h"
+#include "Parts/YSInventorySubsystem.h"
 #include "UI/YSRecipeEntryWidget.h"
 
-UYSPartSubsystem* UYSCraftPageWidget::GetParts() const
+UYSInventorySubsystem* UYSCraftPageWidget::GetInventory() const
 {
 	const UGameInstance* GameInstance = GetGameInstance();
-	return GameInstance ? GameInstance->GetSubsystem<UYSPartSubsystem>() : nullptr;
+	return GameInstance ? GameInstance->GetSubsystem<UYSInventorySubsystem>() : nullptr;
 }
 
 UYSCraftSubsystem* UYSCraftPageWidget::GetCraft() const
@@ -24,15 +24,10 @@ void UYSCraftPageWidget::NativeOnActivated()
 	// Super 가 포커스 대상을 묻는다. 그 전에 줄이 있어야 패드가 바로 움직인다.
 	RebuildRecipes();
 
-	// 인벤토리 빈 칸이 제작 가능을 바꾼다.
-	if ( UYSPartSubsystem* Parts = GetParts() )
+	// 가진 재료와 빈 칸이 제작 가능을 바꾼다.
+	if ( UYSInventorySubsystem* Inventory = GetInventory() )
 	{
-		PartsChangedHandle = Parts->OnPartsChanged.AddUObject(this, &ThisClass::RefreshCraft);
-	}
-
-	if ( UYSCraftSubsystem* Craft = GetCraft() )
-	{
-		CraftChangedHandle = Craft->OnCraftChanged.AddUObject(this, &ThisClass::RefreshCraft);
+		InventoryChangedHandle = Inventory->OnInventoryChanged.AddUObject(this, &ThisClass::RefreshCraft);
 	}
 
 	Super::NativeOnActivated();
@@ -40,14 +35,9 @@ void UYSCraftPageWidget::NativeOnActivated()
 
 void UYSCraftPageWidget::NativeOnDeactivated()
 {
-	if ( UYSPartSubsystem* Parts = GetParts() )
+	if ( UYSInventorySubsystem* Inventory = GetInventory() )
 	{
-		Parts->OnPartsChanged.Remove(PartsChangedHandle);
-	}
-
-	if ( UYSCraftSubsystem* Craft = GetCraft() )
-	{
-		Craft->OnCraftChanged.Remove(CraftChangedHandle);
+		Inventory->OnInventoryChanged.Remove(InventoryChangedHandle);
 	}
 
 	Super::NativeOnDeactivated();

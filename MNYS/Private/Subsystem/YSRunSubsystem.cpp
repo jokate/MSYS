@@ -16,7 +16,7 @@
 #include "Stage/YSZoneSlot.h"
 #include "Parts/YSCraftSubsystem.h"
 #include "Parts/YSLootTypes.h"
-#include "Parts/YSPartSubsystem.h"
+#include "Parts/YSInventorySubsystem.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSaveData.h"
 #include "Subsystem/YSSquadSubsystem.h"
@@ -43,14 +43,9 @@ void UYSRunSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		SquadWipedHandle = CombatEvents->OnSquadWiped.AddUObject(this, &ThisClass::HandleSquadWiped);
 	}
 
-	if ( UYSPartSubsystem* Parts = Collection.InitializeDependency<UYSPartSubsystem>() )
+	if ( UYSInventorySubsystem* Inventory = Collection.InitializeDependency<UYSInventorySubsystem>() )
 	{
-		PartsEditedHandle = Parts->OnPartsEdited.AddUObject(this, &ThisClass::HandlePartsEdited);
-	}
-
-	if ( UYSCraftSubsystem* Craft = Collection.InitializeDependency<UYSCraftSubsystem>() )
-	{
-		CraftEditedHandle = Craft->OnCraftEdited.AddUObject(this, &ThisClass::HandleCraftEdited);
+		InventoryEditedHandle = Inventory->OnInventoryEdited.AddUObject(this, &ThisClass::HandleInventoryEdited);
 	}
 
 	if ( UYSGrowthSubsystem* Growth = Collection.InitializeDependency<UYSGrowthSubsystem>() )
@@ -68,14 +63,9 @@ void UYSRunSubsystem::Deinitialize()
 		CombatEvents->OnSquadWiped.Remove(SquadWipedHandle);
 	}
 
-	if ( UYSPartSubsystem* Parts = GetGameInstance()->GetSubsystem<UYSPartSubsystem>() )
+	if ( UYSInventorySubsystem* Inventory = GetGameInstance()->GetSubsystem<UYSInventorySubsystem>() )
 	{
-		Parts->OnPartsEdited.Remove(PartsEditedHandle);
-	}
-
-	if ( UYSCraftSubsystem* Craft = GetGameInstance()->GetSubsystem<UYSCraftSubsystem>() )
-	{
-		Craft->OnCraftEdited.Remove(CraftEditedHandle);
+		Inventory->OnInventoryEdited.Remove(InventoryEditedHandle);
 	}
 
 	if ( UYSGrowthSubsystem* Growth = GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>() )
@@ -89,12 +79,7 @@ void UYSRunSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-void UYSRunSubsystem::HandlePartsEdited()
-{
-	RequestSave();
-}
-
-void UYSRunSubsystem::HandleCraftEdited()
+void UYSRunSubsystem::HandleInventoryEdited()
 {
 	RequestSave();
 }
@@ -197,8 +182,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 	}
 
 	// 파츠를 끼우고 출발하지 않는다 (07_RUN_GROWTH §0.5).
-	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->ResetForRun(Members.Num());
-	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->ResetForRun();
+	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->ResetForRun(Members.Num());
 	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->ResetForRun(Members.Num());
 
 	CurrentStageIndex = 0;
@@ -374,8 +358,7 @@ void UYSRunSubsystem::ResetRunData()
 	CurrentStageIndex = INDEX_NONE;
 	RiftAlert = 0;
 	RunEffects.Reset();
-	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->ResetForRun(0);
-	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->ResetForRun();
+	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->ResetForRun(0);
 	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->ResetForRun(0);
 	Receipt = FYSRunReceipt();
 }
@@ -447,8 +430,7 @@ bool UYSRunSubsystem::ResumeSavedRun()
 	Receipt = SaveData->Receipt;
 	RiftAlert = SaveData->RiftAlert;
 	RunEffects = SaveData->RunEffects;
-	GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->RestoreState(SaveData->Parts, Members.Num());
-	GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->RestoreState(SaveData->Craft);
+	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->RestoreState(SaveData->Inventory, Members.Num());
 	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->RestoreState(SaveData->Growth, Members.Num());
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 이어 하기 — 스테이지 %d/%d %s · 위협도 %d · 정화한 구역 %d곳"), CurrentStageIndex + 1, StagePlans.Num(),
@@ -482,9 +464,8 @@ void UYSRunSubsystem::SaveRun() const
 	SaveData->RiftAlert = RiftAlert;
 	SaveData->RunEffects = RunEffects;
 
-	// 파츠 · 재료는 각 서브시스템이 갖고, 파일은 런 저장 하나다. 둘로 나누면 한쪽만 써진 채 꺼질 수 있다.
-	SaveData->Parts = GetGameInstance()->GetSubsystem<UYSPartSubsystem>()->CaptureState();
-	SaveData->Craft = GetGameInstance()->GetSubsystem<UYSCraftSubsystem>()->CaptureState();
+	// 인벤토리 · 증강은 각 서브시스템이 갖고, 파일은 런 저장 하나다. 둘로 나누면 한쪽만 써진 채 꺼질 수 있다.
+	SaveData->Inventory = GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->CaptureState();
 	SaveData->Growth = GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->CaptureState();
 
 	if ( UGameplayStatics::SaveGameToSlot(SaveData, SlotName, 0) == false )

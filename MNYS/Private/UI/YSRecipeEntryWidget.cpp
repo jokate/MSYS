@@ -3,7 +3,7 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Parts/YSCraftSubsystem.h"
-#include "Parts/YSPartSubsystem.h"
+#include "Parts/YSInventorySubsystem.h"
 #include "UI/YSCraftPageWidget.h"
 
 void UYSRecipeEntryWidget::Setup(UYSCraftPageWidget* InPage, FName InRecipeRow)
@@ -15,10 +15,10 @@ void UYSRecipeEntryWidget::Setup(UYSCraftPageWidget* InPage, FName InRecipeRow)
 
 void UYSRecipeEntryWidget::Refresh()
 {
-	const UYSPartSubsystem* Parts = Page.IsValid() ? Page->GetParts() : nullptr;
+	const UYSInventorySubsystem* Inventory = Page.IsValid() ? Page->GetInventory() : nullptr;
 	const UYSCraftSubsystem* Craft = Page.IsValid() ? Page->GetCraft() : nullptr;
-	const FYSRecipeDefinition* Recipe = Craft ? Craft->FindRecipe(RecipeRow) : nullptr;
-	const FYSPartDefinition* Result = Recipe && Parts ? Parts->FindDefinition(Recipe->ResultPart) : nullptr;
+	const FYSRecipeDefinition* Recipe = Inventory ? Inventory->FindRecipe(RecipeRow) : nullptr;
+	const FYSPartDefinition* Result = Recipe ? Inventory->FindDefinition(Recipe->ResultPart) : nullptr;
 
 	if ( NameText )
 	{
@@ -43,9 +43,9 @@ void UYSRecipeEntryWidget::Refresh()
 
 		for ( const FYSMaterialAmount& Cost : Recipe ? Recipe->Costs : TArray<FYSMaterialAmount>() )
 		{
-			const FYSMaterialDefinition* Material = Craft->FindMaterial(Cost.Material);
+			const FYSMaterialDefinition* Material = Inventory->FindMaterial(Cost.Material);
 			const FText Name = Material ? Material->DisplayName : FText::FromName(Cost.Material);
-			Lines.Add(FText::Format(INVTEXT("{0} {1}/{2}"), Name, Craft->GetMaterial(Cost.Material), Cost.Amount));
+			Lines.Add(FText::Format(INVTEXT("{0} {1}/{2}"), Name, Inventory->GetMaterial(Cost.Material), Cost.Amount));
 		}
 
 		CostText->SetText(FText::Join(INVTEXT(" · "), Lines));

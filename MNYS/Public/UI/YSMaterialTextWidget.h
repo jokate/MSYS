@@ -5,7 +5,7 @@
 #include "YSMaterialTextWidget.generated.h"
 
 class UTextBlock;
-class UYSCraftSubsystem;
+class UYSInventorySubsystem;
 
 /** 「쇠 4 · 천 2」. 가진 재료를 스스로 읽는다. 장비 탭과 제작 탭에 같이 놓는다. */
 UCLASS(Abstract)
@@ -18,11 +18,11 @@ protected :
 	virtual void NativeDestruct() override;
 
 private :
-	UYSCraftSubsystem* GetCraft() const;
+	UYSInventorySubsystem* GetInventory() const;
 	void Refresh();
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> MaterialText;
 
-	FDelegateHandle CraftChangedHandle;
+	FDelegateHandle InventoryChangedHandle;
 };

@@ -6,14 +6,12 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "YSCraftSubsystem.generated.h"
 
-class UYSPartSubsystem;
+class UYSInventorySubsystem;
 struct FYSRunReceipt;
 
-DECLARE_MULTICAST_DELEGATE(FYSOnCraftChanged);
-
 /**
- * 런 동안의 재료와 주운 레시피를 맡고, 분해 · 제작 · 귀환 환산을 한다.
- * 파츠를 빼고 넣는 일은 파츠 서브시스템에 맡긴다. 파츠 서브시스템은 재료 · 레시피를 모른다.
+ * 분해 · 제작 · 귀환 환산 규칙을 맡는다. 가진 것은 갖지 않는다.
+ * 넣고 빼는 일은 모두 인벤토리에 맡긴다. 인벤토리는 이 서브시스템을 모른다.
  */
 UCLASS()
 class MNYS_API UYSCraftSubsystem : public UGameInstanceSubsystem
@@ -22,25 +20,6 @@ class MNYS_API UYSCraftSubsystem : public UGameInstanceSubsystem
 
 public :
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
-
-	/** 재료와 주운 레시피를 비운다. 새 런 · 런 끝에 부른다. */
-	void ResetForRun();
-
-	FYSCraftSaveState CaptureState() const;
-	void RestoreState(const FYSCraftSaveState& State);
-
-	UFUNCTION(BlueprintPure, Category = "YS | Craft")
-	int32 GetMaterial(FName Material) const { return Materials.FindRef(Material); }
-
-	const TMap<FName, int32>& GetMaterials() const { return Materials; }
-
-	/** 줍기 · 보상이 쓴다. 재료 표에 없는 행이거나 0 이하면 false. */
-	UFUNCTION(BlueprintCallable, Category = "YS | Craft")
-	bool AddMaterial(FName Material, int32 Amount);
-
-	/** 레시피를 줍는다. 표에 없는 행이면 false. 이미 알아도 적는다. 귀환 때 환산한다. */
-	UFUNCTION(BlueprintCallable, Category = "YS | Craft")
-	bool AddRunRecipe(FName RecipeRow);
 
 	/** 해금한 레시피(처음부터 열린 해금 포함) · 이번 런에서 주운 레시피. */
 	bool IsRecipeKnown(FName RecipeRow) const;
@@ -67,23 +46,6 @@ public :
 	 */
 	void FillReturnReceipt(FYSRunReceipt& Receipt) const;
 
-	const FYSRecipeDefinition* FindRecipe(FName RecipeRow) const;
-	const FYSMaterialDefinition* FindMaterial(FName Material) const;
-
-	/** 화면을 다시 그릴 때. 새 런 · 이어 하기 · 플레이어 편집 모두 낸다. */
-	FYSOnCraftChanged OnCraftChanged;
-
-	/** 플레이어가 줍기 · 분해 · 제작을 했을 때만. 런이 이것을 받아 저장한다. */
-	FYSOnCraftChanged OnCraftEdited;
-
 private :
-	UYSPartSubsystem* GetParts() const;
-	bool HasMaterials(const TArray<FYSMaterialAmount>& Amounts) const;
-
-	/** Sign 이 1 이면 더하고 -1 이면 뺀다. 0 이 된 재료는 지운다. */
-	void ApplyMaterials(const TArray<FYSMaterialAmount>& Amounts, int32 Sign);
-	void NotifyEdited();
-
-	TMap<FName, int32> Materials;
-	TArray<FName> RunRecipes;
+	UYSInventorySubsystem* GetInventory() const;
 };

@@ -5,7 +5,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Growth/YSGrowthSubsystem.h"
-#include "Parts/YSPartSubsystem.h"
+#include "Parts/YSInventorySubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
 
 UYSMemberStatComponent::UYSMemberStatComponent()
@@ -58,9 +58,9 @@ void UYSMemberStatComponent::BindSources()
 		RunEffectsHandle = Run->OnRunEffectsChanged.AddUObject(this, &ThisClass::HandleRunEffectsChanged);
 	}
 
-	if ( UYSPartSubsystem* Parts = GameInstance->GetSubsystem<UYSPartSubsystem>() )
+	if ( UYSInventorySubsystem* Inventory = GameInstance->GetSubsystem<UYSInventorySubsystem>() )
 	{
-		PartsHandle = Parts->OnMemberPartsChanged.AddUObject(this, &ThisClass::HandleMemberPartsChanged);
+		PartsHandle = Inventory->OnMemberPartsChanged.AddUObject(this, &ThisClass::HandleMemberPartsChanged);
 	}
 
 	if ( UYSGrowthSubsystem* Growth = GameInstance->GetSubsystem<UYSGrowthSubsystem>() )
@@ -83,9 +83,9 @@ void UYSMemberStatComponent::UnbindSources()
 		Run->OnRunEffectsChanged.Remove(RunEffectsHandle);
 	}
 
-	if ( UYSPartSubsystem* Parts = GameInstance->GetSubsystem<UYSPartSubsystem>() )
+	if ( UYSInventorySubsystem* Inventory = GameInstance->GetSubsystem<UYSInventorySubsystem>() )
 	{
-		Parts->OnMemberPartsChanged.Remove(PartsHandle);
+		Inventory->OnMemberPartsChanged.Remove(PartsHandle);
 	}
 
 	if ( UYSGrowthSubsystem* Growth = GameInstance->GetSubsystem<UYSGrowthSubsystem>() )
@@ -179,9 +179,9 @@ void UYSMemberStatComponent::GatherEffects(EYSStatSource Source, TArray<TSubclas
 		break;
 
 	case EYSStatSource::Parts:
-		if ( const UYSPartSubsystem* Parts = GameInstance->GetSubsystem<UYSPartSubsystem>() )
+		if ( const UYSInventorySubsystem* Inventory = GameInstance->GetSubsystem<UYSInventorySubsystem>() )
 		{
-			Parts->GetMemberEffects(MemberIndex, OutEffects);
+			Inventory->GetMemberEffects(MemberIndex, OutEffects);
 		}
 		break;
 

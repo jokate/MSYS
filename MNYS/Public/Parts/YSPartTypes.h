@@ -110,16 +110,23 @@ public :
 	bool operator==(const FYSPartLocation& Other) const { return Member == Other.Member && Index == Other.Index; }
 };
 
-/** 런 저장에 넣는 파츠 상태. */
+/** 런 저장에 넣는 인벤토리 상태. */
 USTRUCT()
-struct MNYS_API FYSPartSaveState
+struct MNYS_API FYSInventorySaveState
 {
 	GENERATED_BODY()
 
 public :
 	UPROPERTY()
-	TArray<FYSPartItem> Inventory;
+	TArray<FYSPartItem> PartSlots;
 
 	UPROPERTY()
 	TArray<FYSMemberLoadout> Loadouts;
+
+	UPROPERTY()
+	TArray<FYSMaterialAmount> Materials;
+
+	// 이번 런에서 주운 레시피. 같은 레시피를 두 번 주우면 두 번 적는다.
+	UPROPERTY()
+	TArray<FName> RunRecipes;
 };

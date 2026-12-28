@@ -9,7 +9,7 @@ class UImage;
 class UTextBlock;
 class UYSCraftPageWidget;
 
-/** 제작 목록의 레시피 한 줄. 누르면 화면에 제작을 넘기기만 한다. 무엇을 보일지는 제작 · 파츠 서브시스템에서 읽는다. */
+/** 제작 목록의 레시피 한 줄. 누르면 화면에 제작을 넘기기만 한다. 무엇을 보일지는 제작 · 인벤토리 서브시스템에서 읽는다. */
 UCLASS(Abstract)
 class MNYS_API UYSRecipeEntryWidget : public UCommonButtonBase
 {
