@@ -65,6 +65,11 @@ struct FYSLoadedZone
 
 	// 플레이어를 안에 두고 닫혔다. 구역을 깨면 열린다.
 	bool bLocked = false;
+	// 상자를 놓았다. 놓지 못했을 때도 켜서 매 틱 다시 시도하지 않는다.
+	bool bLootSpawned = false;
+
+	// 이 구역에서 마지막으로 처치된 적의 위치. 플레이 중에 스폰된 적도 든다.
+	TOptional<FVector> LastDefeatedLocation;
 
 	// 구역이 뜰 때 센 놓인 적과 목표 액터의 이름. 플레이 중에 스폰된 몬스터의 처치를 구역 집계에서 뺀다.
 	TSet<FName> CountedActors;
@@ -154,6 +159,9 @@ private :
 
 	/** 이 자리의 처리하지 않은 거점을 구역 레벨 안에 스폰한다. 구역을 내리면 레벨과 함께 사라진다. */
 	void SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Level);
+
+	/** 정화한 구역에 남은 전리품이 있으면 상자를 놓는다. 남은 전리품이 없으면 false. 구역을 내리면 레벨과 함께 사라진다. */
+	bool SpawnLootChest(const AYSZoneSlot& ZoneSlot, ULevel* Level) const;
 
 	UPROPERTY()
 	TArray<TWeakObjectPtr<AYSZoneSlot>> ZoneSlots;

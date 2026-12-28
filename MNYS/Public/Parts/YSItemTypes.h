@@ -2,10 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "Misc/Optional.h"
 #include "YSItemTypes.generated.h"
 
 class UGameInstance;
 class UTexture2D;
+struct FYSLootContext;
+enum class EYSPartGrade : uint8;
 
 /**
  * 주울 수 있는 것의 표 행. 파츠 · 재료 · 레시피 표의 행이 이것을 잇는다.
@@ -23,8 +26,18 @@ public :
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Item")
 	TObjectPtr<UTexture2D> Icon;
 
+	// 같은 표 안에서 뽑힐 비중. 0 이면 뽑히지 않는다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Item", meta = (DisplayName = "뽑기 가중치", ClampMin = "0"))
+	float LootWeight = 1.f;
+
 	/** Row 를 Amount 개까지 받고 받은 수를 돌려준다. 인벤토리 칸을 쓰는 종류만 Amount 보다 적게 받는다. */
 	virtual int32 Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const { return 0; }
+
+	/** 이번 런에서 뽑혀도 되면 true. 종류마다 다른 조건은 재정의한 행이 정한다. */
+	virtual bool IsLootCandidate(const FYSLootContext& Context, FName Row) const { return true; }
+
+	/** 등급이 없는 종류는 비어 있다. */
+	virtual TOptional<EYSPartGrade> GetLootGrade() const { return {}; }
 };
 
 /** 한 줄 = 아이템 하나와 수. 줍기 대상 하나가 여러 줄을 가질 수 있다. */

@@ -82,26 +82,7 @@ void AYSPlayerController::Interact()
 		return;
 	}
 
-	// 누르기 전에 읽는다. 누른 대상이 다 주워져 사라질 수 있다.
-	// 누른 대상이 조건에 막히면 함께 하지 않는다. 받은 것이 없어도(칸이 모자라도) 조건이 참이면 함께 한다.
-	const UScriptStruct* BatchKey = Targets[0]->CanInteract(*this) ? Targets[0]->GetBatchKey() : nullptr;
 	Targets[0]->Interact(*this);
-
-	if ( BatchKey == nullptr )
-	{
-		return;
-	}
-
-	// 같은 종류 행동을 가진 손 닿는 대상과 함께 한다. 누른 대상 다음, 가까운 순이다. 그 대상의 조건도 지킨다.
-	for ( int32 Index = 1; Index < Targets.Num(); ++Index )
-	{
-		IYSInteractableObject* Other = Targets[Index].GetInterface();
-
-		if ( IsValid(Targets[Index].GetObject()) && Other->GetBatchKey() == BatchKey && Other->CanInteract(*this) )
-		{
-			Other->Interact(*this);
-		}
-	}
 }
 
 void AYSPlayerController::GetInteractTargets(TArray<TScriptInterface<IYSInteractableObject>>& OutTargets) const

@@ -13,6 +13,7 @@
 #include "Engine/LevelStreamingDynamic.h"
 #include "GameFramework/PlayerController.h"
 #include "NavigationSystem.h"
+#include "Stage/YSLootChest.h"
 #include "Stage/YSOutpost.h"
 #include "Stage/YSZoneObjectiveComponent.h"
 #include "Stage/YSZoneSlot.h"
@@ -24,6 +25,24 @@ namespace
 {
 	// CustomTimeDilation 이 0 이면 이동 계산에서 0 으로 나누는 경로가 생긴다. 멈춤은 이 값으로 대신한다.
 	constexpr float MinTimeDilation = 0.0001f;
+
+	// 상자를 구역 벽에서 이만큼 띄운다(cm).
+	constexpr float LootChestWallMargin = 100.f;
+
+	/** 위에서 아래로 쏴서 바닥을 찾는다. 폰에 맞지 않게 지형만 본다. */
+	bool FindGround(const UWorld& World, const FVector& Point, FVector& Ground)
+	{
+		const FVector TraceOffset(0.f, 0.f, GetDefault<UYSDeveloperSettings>()->OutpostGroundTraceHeight);
+		FHitResult Hit;
+
+		if ( World.LineTraceSingleByObjectType(Hit, Point + TraceOffset, Point - TraceOffset, FCollisionObjectQueryParams(ECC_WorldStatic)) == false )
+		{
+			return false;
+		}
+
+		Ground = Hit.ImpactPoint;
+		return true;
+	}
 }
 
 bool FYSTimeDilationFactor::AppliesTo(const AActor* Actor) const
@@ -303,12 +322,25 @@ void AYSGameModeBase::RecordZoneActorDefeated(AActor* Actor)
 		return;
 	}
 
-	if ( SlotIndex == INDEX_NONE || LoadedZones[SlotIndex].CountedActors.Contains(Actor->GetFName()) == false )
+	if ( SlotIndex == INDEX_NONE )
 	{
 		return;
 	}
 
-	if ( Run->RecordDefeated(SlotIndex, Actor->GetFName()) == false )
+	FYSLoadedZone& Zone = LoadedZones[SlotIndex];
+
+	// 놓인 적은 처치 뒤 파괴될 때 한 번 더 온다. 먼저 죽은 적의 시체 자리로 덮지 않는다.
+	if ( Run->FindZoneState(SlotIndex)->DefeatedActors.Contains(Actor->GetFName()) == false )
+	{
+		Zone.LastDefeatedLocation = Actor->GetActorLocation();
+	}
+
+	if ( Zone.CountedActors.Contains(Actor->GetFName()) == false )
+	{
+		return;
+	}
+
+	if ( Run->RecordDefeated(SlotIndex, Actor->GetFName(), Zone.LastDefeatedLocation.Get(Actor->GetActorLocation())) == false )
 	{
 		return;
 	}
@@ -350,7 +382,10 @@ void AYSGameModeBase::RecordZoneObjective(const UYSZoneObjectiveComponent& Objec
 	NewState.bCompleted = Objective.IsCompleted();
 	NewState.Progress = Objective.GetProgress();
 
-	if ( Run->RecordObjective(SlotIndex, ObjectiveName, NewState, Objective.IsRequired()) == false )
+	// 처치 없이 끝난 목표는 목표 액터 자리에 놓는다.
+	const FVector LootLocation = LoadedZones[SlotIndex].LastDefeatedLocation.Get(Objective.GetOwner()->GetActorLocation());
+
+	if ( Run->RecordObjective(SlotIndex, ObjectiveName, NewState, Objective.IsRequired(), LootLocation) == false )
 	{
 		return;
 	}
@@ -524,6 +559,12 @@ void AYSGameModeBase::UpdateZoneStreaming()
 			ApplyZoneState(SlotIndex, *Loaded);
 			SpawnZoneOutposts(*ZoneSlot, Loaded->Streaming->GetLoadedLevel());
 			Loaded->bStateApplied = true;
+		}
+
+		// 막 정화한 구역도 다시 띄운 구역도 여기서만 놓는다.
+		if ( Loaded->bStateApplied && Loaded->bLootSpawned == false )
+		{
+			Loaded->bLootSpawned = SpawnLootChest(*ZoneSlot, Loaded->Streaming->GetLoadedLevel());
 		}
 	}
 }
@@ -753,8 +794,6 @@ void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Lev
 		return;
 	}
 
-	const FVector TraceOffset(0.f, 0.f, Settings->OutpostGroundTraceHeight);
-
 	for ( int32 Index = 0; Index < Outposts->Num(); ++Index )
 	{
 		const FYSOutpostPlacement& Placement = (*Outposts)[Index];
@@ -773,11 +812,11 @@ void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Lev
 			continue;
 		}
 
-		// 위치는 구역 레벨이 뜨기 전에 뽑았다. 위에서 아래로 쏴서 바닥에 올린다. 폰에 맞지 않게 지형만 본다.
+		// 위치는 구역 레벨이 뜨기 전에 뽑았다.
 		const FVector Point = ZoneSlot.GetActorTransform().TransformPosition(Placement.LocalLocation);
-		FHitResult Hit;
+		FVector Ground;
 
-		if ( World->LineTraceSingleByObjectType(Hit, Point + TraceOffset, Point - TraceOffset, FCollisionObjectQueryParams(ECC_WorldStatic)) == false )
+		if ( FindGround(*World, Point, Ground) == false )
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[Stage] 거점 %d (%s) 아래에 바닥이 없어 띄우지 못했다. 자리 %d"), Index, *Placement.OutpostRow.ToString(), Placement.SlotIndex);
 			continue;
@@ -788,7 +827,7 @@ void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Lev
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		Params.bDeferConstruction = true;
 
-		const FTransform SpawnTransform(ZoneSlot.GetActorRotation(), Hit.ImpactPoint);
+		const FTransform SpawnTransform(ZoneSlot.GetActorRotation(), Ground);
 		AYSOutpost* Outpost = World->SpawnActor<AYSOutpost>(OutpostClass, SpawnTransform, Params);
 
 		if ( Outpost == nullptr )
@@ -799,4 +838,50 @@ void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Lev
 		Outpost->InitOutpost(Index, Placement.OutpostRow);
 		Outpost->FinishSpawning(SpawnTransform);
 	}
+}
+
+bool AYSGameModeBase::SpawnLootChest(const AYSZoneSlot& ZoneSlot, ULevel* Level) const
+{
+	UWorld* World = GetWorld();
+	const int32 SlotIndex = ZoneSlot.GetSlotIndex();
+	const UYSRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSRunSubsystem>() : nullptr;
+	const FYSZoneLoot* Loot = Run ? Run->FindZoneLoot(World, SlotIndex) : nullptr;
+
+	if ( World == nullptr || Level == nullptr || Loot == nullptr )
+	{
+		return false;
+	}
+
+	UClass* ChestClass = GetDefault<UYSDeveloperSettings>()->LootChestClass.LoadSynchronous();
+
+	if ( ChestClass == nullptr )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Loot] 전리품 상자 설정이 비어 자리 %d 에 상자를 놓지 못했다."), SlotIndex);
+		return true;
+	}
+
+	// 떨어져 죽은 적의 높이는 지형 아래라 자리 높이에서 바닥을 다시 찾는다.
+	FVector Ground = ZoneSlot.ClampInside(Loot->Location, LootChestWallMargin);
+	Ground.Z = ZoneSlot.GetActorLocation().Z;
+
+	if ( FindGround(*World, Ground, Ground) == false )
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Loot] 자리 %d 의 상자 아래에 바닥이 없어 자리 높이에 놓는다."), SlotIndex);
+	}
+
+	FActorSpawnParameters Params;
+	Params.OverrideLevel = Level;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.bDeferConstruction = true;
+
+	const FTransform SpawnTransform(ZoneSlot.GetActorRotation(), Ground);
+	AYSLootChest* Chest = World->SpawnActor<AYSLootChest>(ChestClass, SpawnTransform, Params);
+
+	if ( Chest != nullptr )
+	{
+		Chest->InitChest(SlotIndex);
+		Chest->FinishSpawning(SpawnTransform);
+	}
+
+	return true;
 }

@@ -27,8 +27,6 @@ public :
 	/** 누르면 할 일이 상태에 따라 바뀌는 행동은 덮어써 지금 상태의 안내를 고른다. */
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const { return Prompt; }
 
-	/** true 면 G 한 번에 같은 종류 행동을 가진 손 닿는 대상과 함께 한다. */
-	virtual bool IsBatched() const { return false; }
 };
 
 /** 본부에서 고른 편성으로 런을 시작한다. */
@@ -83,7 +81,7 @@ public :
 
 /**
  * 대상에 든 아이템을 들어가는 만큼 받는다. 파츠 · 재료 · 레시피를 다 이것으로 줍는다.
- * 남은 줄은 이 칸에 남고, 다 받으면 대상을 치운다. 손 닿는 다른 줍기 대상과 함께 한다.
+ * 남은 줄은 이 칸에 남고, 다 받으면 대상을 치운다.
  */
 USTRUCT(meta = (DisplayName = "아이템 줍기"))
 struct MNYS_API FYSInteractionAction_PickUpItem : public FYSInteractionAction
@@ -93,7 +91,6 @@ struct MNYS_API FYSInteractionAction_PickUpItem : public FYSInteractionAction
 public :
 	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 	virtual FText GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const override;
-	virtual bool IsBatched() const override { return true; }
 
 	// 레벨에 놓은 값이 시작 값이다. 주울 때마다 줄어든다. 대상 하나가 여러 줄을 가질 수 있다(상자).
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "아이템"))
@@ -150,4 +147,14 @@ public :
 	// 받는 순간 살아 있는 대원에게 한 번만 건다. 회복처럼 적어 둘 필요가 없는 효과다.
 	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "받는 순간 효과"))
 	TSubclassOf<UGameplayEffect> InstantEffect;
+};
+
+/** 정화한 구역의 전리품을 들어가는 만큼 받는다. 전리품 상자에만 쓴다. */
+USTRUCT(meta = (DisplayName = "구역 전리품 받기"))
+struct MNYS_API FYSInteractionAction_CollectZoneLoot : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
 };

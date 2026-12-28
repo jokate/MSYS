@@ -3,6 +3,7 @@
 #include "Algo/Count.h"
 #include "Engine/GameInstance.h"
 #include "GameplayEffect.h"
+#include "Parts/YSLootTypes.h"
 #include "YSDeveloperSettings.h"
 #include "Engine/DataTable.h"
 
@@ -267,6 +268,11 @@ int32 FYSPartDefinition::Collect(UGameInstance& GameInstance, FName Row, int32 A
 	}
 
 	return Collected;
+}
+
+bool FYSPartDefinition::IsLootCandidate(const FYSLootContext& Context, FName Row) const
+{
+	return OwnerCharacter.IsNone() || Context.SquadCharacters.Contains(OwnerCharacter);
 }
 
 void UYSPartSubsystem::GetMemberEffects(int32 Member, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const

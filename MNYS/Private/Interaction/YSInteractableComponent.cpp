@@ -49,17 +49,6 @@ bool UYSInteractableComponent::Interact(AYSPlayerController& Controller)
 	return true;
 }
 
-bool UYSInteractableComponent::CanInteract(const AYSPlayerController& Controller) const
-{
-	return Action.GetPtr<FYSInteractionAction>() != nullptr && FindUnmetCondition(Controller) == nullptr;
-}
-
-const UScriptStruct* UYSInteractableComponent::GetBatchKey() const
-{
-	const FYSInteractionAction* ActionPtr = Action.GetPtr<FYSInteractionAction>();
-	return ActionPtr && ActionPtr->IsBatched() ? Action.GetScriptStruct() : nullptr;
-}
-
 FText UYSInteractableComponent::GetPrompt(const AYSPlayerController& Controller) const
 {
 	if ( const FYSInteractionCondition* Unmet = FindUnmetCondition(Controller) )

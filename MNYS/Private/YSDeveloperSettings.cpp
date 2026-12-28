@@ -18,6 +18,7 @@
 #include "General/YSGameplayTag.h"
 #include "General/YSGeneratedGameplayTags.h"
 #include "General/YSInputGameplayTags.h"
+#include "Parts/YSLootTypes.h"
 
 namespace
 {
@@ -281,6 +282,18 @@ const UDataTable* UYSDeveloperSettings::GetRecipeTable() const
 	const UDataTable* Table = RecipeTable.LoadSynchronous();
 
 	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSRecipeDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
+const UDataTable* UYSDeveloperSettings::GetLootTable() const
+{
+	const UDataTable* Table = LootTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSLootDefinition::StaticStruct()) == false )
 	{
 		return nullptr;
 	}

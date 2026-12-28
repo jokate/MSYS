@@ -15,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Stage/YSZoneSlot.h"
 #include "Parts/YSCraftSubsystem.h"
+#include "Parts/YSLootTypes.h"
 #include "Parts/YSPartSubsystem.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSaveData.h"
@@ -608,6 +609,7 @@ TArray<FYSZonePlacement> UYSRunSubsystem::RollZonePlacements(const FYSStageDefin
 			FYSZonePlacement Zone;
 			Zone.ZoneLevel = Bag.Pop();
 			Zone.Role = Group.Role;
+			Zone.LootRow = Group.LootRow;
 			bool bPlaced = false;
 
 			for ( int32 Try = 0; Try < Tries && bPlaced == false; ++Try )
@@ -675,33 +677,81 @@ void UYSRunSubsystem::SetRemainingGoals(int32 SlotIndex, int32 Count)
 	ZoneStates.FindOrAdd(SlotIndex).RemainingGoals = Count;
 }
 
-bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName)
+bool UYSRunSubsystem::RecordDefeated(int32 SlotIndex, FName ActorName, const FVector& LootLocation)
 {
 	if ( ZoneStates.FindOrAdd(SlotIndex).RecordDefeated(ActorName) == false )
 	{
 		return false;
 	}
 
-	MarkZoneCleared(SlotIndex);
+	MarkZoneCleared(SlotIndex, LootLocation);
 	return true;
 }
 
-bool UYSRunSubsystem::RecordObjective(int32 SlotIndex, FName ObjectiveName, const FYSZoneObjectiveState& NewState, bool bRequired)
+bool UYSRunSubsystem::RecordObjective(int32 SlotIndex, FName ObjectiveName, const FYSZoneObjectiveState& NewState, bool bRequired, const FVector& LootLocation)
 {
 	if ( ZoneStates.FindOrAdd(SlotIndex).RecordObjective(ObjectiveName, NewState, bRequired) == false )
 	{
 		return false;
 	}
 
-	MarkZoneCleared(SlotIndex);
+	MarkZoneCleared(SlotIndex, LootLocation);
 	return true;
 }
 
-void UYSRunSubsystem::MarkZoneCleared(int32 SlotIndex)
+void UYSRunSubsystem::MarkZoneCleared(int32 SlotIndex, const FVector& LootLocation)
 {
-	ZoneStates.FindOrAdd(SlotIndex).bCleared = true;
+	FYSZoneState& State = ZoneStates.FindOrAdd(SlotIndex);
+
+	if ( State.bCleared )
+	{
+		return;
+	}
+
+	State.bCleared = true;
+
+	const FYSStagePlan* Plan = StagePlans.IsValidIndex(CurrentStageIndex) ? &StagePlans[CurrentStageIndex] : nullptr;
+	const FName LootRow = Plan && Plan->Zones.IsValidIndex(SlotIndex) ? Plan->Zones[SlotIndex].LootRow : NAME_None;
+
+	// 정화 알림은 저장한 뒤에 나간다. 그때 굴리면 저장에 전리품이 빠진다.
+	if ( LootRow.IsNone() == false )
+	{
+		State.Loot.Items = YSItem::RollLootRow(*GetGameInstance(), LootRow);
+		State.Loot.Location = LootLocation;
+		UE_LOG(LogTemp, Log, TEXT("[Loot] 자리 %d 정화 — %s, %d줄"), SlotIndex, *LootRow.ToString(), State.Loot.Items.Num());
+	}
+
 	CaptureMembers();
 	SaveRun();
+}
+
+const FYSZoneLoot* UYSRunSubsystem::FindZoneLoot(const UWorld* World, int32 SlotIndex) const
+{
+	const FYSZoneState* State = ZoneStates.Find(SlotIndex);
+
+	// 떠 있는 구역마다 매 틱 부른다. 맵 경로 비교는 전리품이 있을 때만 한다.
+	if ( State == nullptr || State->Loot.Items.IsEmpty() || IsCurrentStage(World) == false )
+	{
+		return nullptr;
+	}
+
+	return &State->Loot;
+}
+
+int32 UYSRunSubsystem::CollectZoneLoot(const UWorld* World, int32 SlotIndex)
+{
+	if ( FindZoneLoot(World, SlotIndex) == nullptr )
+	{
+		return 0;
+	}
+
+	TArray<FYSItemStack>& Items = ZoneStates[SlotIndex].Loot.Items;
+	const int32 Collected = YSItem::CollectStacks(*GetGameInstance(), Items);
+	UE_LOG(LogTemp, Log, TEXT("[Loot] 자리 %d 상자 — %d개 받음, 남은 줄 %d"), SlotIndex, Collected, Items.Num());
+
+	// 받은 것과 남은 것이 같은 저장에 들어간다.
+	RequestSave();
+	return Collected;
 }
 
 void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZoneSlot*>& Slots)

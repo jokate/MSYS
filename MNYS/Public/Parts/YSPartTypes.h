@@ -22,7 +22,7 @@ enum class EYSPartSlotKind : uint8
 	Ultimate,
 };
 
-/** 파츠 등급 (GEMINI Q22). 지금은 표에 적기만 하고 읽는 곳이 없다. */
+/** 파츠 등급 (GEMINI Q22). */
 UENUM(BlueprintType)
 enum class EYSPartGrade : uint8
 {
@@ -41,11 +41,20 @@ public :
 	/** 빈 인벤토리 칸에 Amount 개까지 넣는다. 칸이 모자라면 들어간 만큼만 받는다. */
 	virtual int32 Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const override;
 
+	/** 쓰는 캐릭터가 출격 스쿼드에 있거나 공용이면 true. */
+	virtual bool IsLootCandidate(const FYSLootContext& Context, FName Row) const override;
+
+	virtual TOptional<EYSPartGrade> GetLootGrade() const override { return Grade; }
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "칸 종류"))
 	EYSPartSlotKind SlotKind = EYSPartSlotKind::Head;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "등급"))
 	EYSPartGrade Grade = EYSPartGrade::Common;
+
+	// 캐릭터 표의 행 이름. 비우면 공용이다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "쓰는 캐릭터"))
+	FName OwnerCharacter;
 
 	// 분해하면 받는 재료. 여러 종류를 여러 개 적는다. 비우면 분해해도 재료가 없다.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "분해 재료"))

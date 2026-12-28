@@ -102,6 +102,17 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Craft", meta = (DisplayName = "레시피 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSRecipeDefinition"))
 	TSoftObjectPtr<UDataTable> RecipeTable;
 
+	/** 행 구조가 FYSLootDefinition 이 아니면 nullptr. */
+	const UDataTable* GetLootTable() const;
+
+	// 행 하나 = 한 번 굴릴 묶음. 구역 정화 상자와 상점 매물이 행 이름으로 고른다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Loot", meta = (DisplayName = "뽑기 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSLootDefinition"))
+	TSoftObjectPtr<UDataTable> LootTable;
+
+	// 비어 있으면 정화한 구역에 상자를 놓지 못한다.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Loot", meta = (DisplayName = "전리품 상자"))
+	TSoftClassPtr<class AYSLootChest> LootChestClass;
+
 	/** 행 구조가 FYSGrowthCardDefinition 이 아니면 nullptr. */
 	const UDataTable* GetGrowthCardTable() const;
 

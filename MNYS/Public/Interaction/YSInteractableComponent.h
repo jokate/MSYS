@@ -24,15 +24,13 @@ class MNYS_API UYSInteractableComponent : public USphereComponent, public IYSInt
 public :
 	UYSInteractableComponent();
 
-	virtual bool CanInteract(const AYSPlayerController& Controller) const override;
-
 	/** 행동이 상태에 맞게 고른다. 거짓인 조건이 있으면 그 조건의 막혔을 때 안내다. */
 	virtual FText GetPrompt(const AYSPlayerController& Controller) const override;
 
 	virtual bool Interact(AYSPlayerController& Controller) override;
 
-	/** 행동이 함께 하기를 원하면 그 행동의 구조체 종류. 같은 종류 행동을 가진 대상끼리 함께 한다. */
-	virtual const UScriptStruct* GetBatchKey() const override;
+	/** C++ 자식이 생성자에서 기본 행동을 넣는다. BP 에서 바꿀 수 있다. */
+	void SetAction(const FInstancedStruct& NewAction) { Action = NewAction; }
 
 	virtual FVector GetInteractLocation() const override { return GetComponentLocation(); }
 

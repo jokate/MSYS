@@ -146,6 +146,13 @@ bool FYSZoneRollTest::RunTest(const FString& Parameters)
 	FYSStageDefinition Unreachable = Stage;
 	Unreachable.ZoneGroups[2].MinStartDistance = 900000.f;
 	TestEqual(TEXT("놓을 곳이 없는 보스방은 빠진다"), CountRole(Roll(Unreachable, 1, AnyGround), EYSZoneRole::Boss), 0);
+
+	FYSStageDefinition Rewarded = Stage;
+	Rewarded.ZoneGroups[1].LootRow = TEXT("Zone_MidBoss");
+	TestFalse(TEXT("뽑기 행은 제 묶음의 구역에만 옮겨 적는다"), Roll(Rewarded, 1, AnyGround).ContainsByPredicate([](const FYSZonePlacement& Zone)
+	{
+		return Zone.LootRow != ( Zone.Role == EYSZoneRole::MidBoss ? FName(TEXT("Zone_MidBoss")) : FName() );
+	}));
 	return true;
 }
 

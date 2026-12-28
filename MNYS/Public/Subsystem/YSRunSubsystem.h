@@ -6,6 +6,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "General/YSEnum.h"
 #include "General/YSStruct.h"
+#include "Parts/YSItemTypes.h"
 #include "YSRunSubsystem.generated.h"
 
 class AYSZoneSlot;
@@ -43,6 +44,24 @@ struct FYSZonePlacement
 
 	UPROPERTY()
 	EYSZoneRole Role = EYSZoneRole::Normal;
+
+	// 뽑기 표의 행. 비어 있으면 정화해도 상자가 없다.
+	UPROPERTY()
+	FName LootRow;
+};
+
+/** 정화한 구역에 남은 전리품. */
+USTRUCT()
+struct FYSZoneLoot
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TArray<FYSItemStack> Items;
+
+	// 월드 위치. 구역 자리는 스테이지 동안 바뀌지 않는다. 바닥은 상자를 놓을 때 찾는다.
+	UPROPERTY()
+	FVector Location = FVector::ZeroVector;
 };
 
 USTRUCT()
@@ -123,6 +142,9 @@ struct FYSZoneState
 	// 구역을 띄울 때마다 그 레벨에 놓인 적과 안 끝난 필요 목표로 다시 센다.
 	UPROPERTY()
 	int32 RemainingGoals = 0;
+
+	UPROPERTY()
+	FYSZoneLoot Loot;
 
 	/** 처치를 남긴다. 이것으로 남은 것이 없어졌으면 true. */
 	bool RecordDefeated(FName ActorName);
@@ -215,14 +237,21 @@ public :
 
 	void SetRemainingGoals(int32 SlotIndex, int32 Count);
 
-	/** 놓인 적의 처치를 남긴다. 이 처치로 구역이 클리어됐으면 true. */
-	bool RecordDefeated(int32 SlotIndex, FName ActorName);
+	/** 놓인 적의 처치를 남긴다. 이 처치로 구역이 클리어됐으면 true. LootLocation 은 그때 상자를 놓을 자리다. */
+	bool RecordDefeated(int32 SlotIndex, FName ActorName, const FVector& LootLocation);
 
-	/** 목표의 진행이나 완료를 남긴다. 이것으로 구역이 클리어됐으면 true. */
-	bool RecordObjective(int32 SlotIndex, FName ObjectiveName, const FYSZoneObjectiveState& NewState, bool bRequired);
+	/** 목표의 진행이나 완료를 남긴다. 이것으로 구역이 클리어됐으면 true. LootLocation 은 그때 상자를 놓을 자리다. */
+	bool RecordObjective(int32 SlotIndex, FName ObjectiveName, const FYSZoneObjectiveState& NewState, bool bRequired, const FVector& LootLocation);
 
+	/** 처음 클리어할 때 한 번만 전리품을 굴리고 저장한다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Run")
-	void MarkZoneCleared(int32 SlotIndex);
+	void MarkZoneCleared(int32 SlotIndex, const FVector& LootLocation);
+
+	/** 구역에 남은 전리품. 다 받았거나 World 가 지금 스테이지 맵이 아니면 nullptr. */
+	const FYSZoneLoot* FindZoneLoot(const UWorld* World, int32 SlotIndex) const;
+
+	/** 구역에 남은 전리품을 들어가는 만큼 받고 받은 수를 돌려준다. 보스를 깬 뒤 선택 대기 중에도 받는다. */
+	int32 CollectZoneLoot(const UWorld* World, int32 SlotIndex);
 
 	/** 지금 스테이지의 거점을 아직 안 뽑았으면 자리 상자 안에서 뽑는다. 보스방에는 깔지 않는다. */
 	void RollOutposts(const UWorld* World, const TArray<const AYSZoneSlot*>& Slots);
@@ -281,7 +310,7 @@ private :
 	void HandleCraftEdited();
 	void HandleGrowthEdited();
 
-	/** 편집 알림이 한 프레임에 여러 번 와도 다음 틱에 한 번만 쓴다. 한 번에 여러 대상을 주우면 알림이 줄마다 온다. */
+	/** 편집 알림이 한 프레임에 여러 번 와도 다음 틱에 한 번만 쓴다. 상자 하나에서 여러 줄을 받으면 알림이 줄마다 온다. */
 	void RequestSave();
 	void FlushRequestedSave();
 

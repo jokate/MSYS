@@ -232,6 +232,10 @@ struct FYSZoneGroup
 	// 플레이어 시작 지점에서 구역 가운데까지(cm).
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "시작점에서 최소 거리", ClampMin = "0"))
 	float MinStartDistance = 6000.f;
+
+	// 비우면 정화해도 상자가 없다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "정화 보상 (뽑기 표의 행)"))
+	FName LootRow;
 };
 
 /** 거점 종류 표의 행. 행 이름이 거점 종류다. */

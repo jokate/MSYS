@@ -5,6 +5,7 @@
 
 #include "Character/YSPlayerController.h"
 #include "Engine/GameInstance.h"
+#include "Stage/YSLootChest.h"
 #include "Stage/YSOutpost.h"
 #include "Subsystem/YSMetaSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
@@ -218,4 +219,11 @@ bool FYSInteractionAction_PickUpItem::Execute(AYSPlayerController& Controller, A
 FText FYSInteractionAction_PickUpItem::GetPrompt(const AYSPlayerController& Controller, const FText& Prompt) const
 {
 	return Items.IsEmpty() ? FText::GetEmpty() : Prompt;
+}
+
+bool FYSInteractionAction_CollectZoneLoot::Execute(AYSPlayerController& Controller, AActor* Target)
+{
+	AYSLootChest* Chest = Cast<AYSLootChest>(Target);
+
+	return IsValid(Chest) && Chest->Collect() > 0;
 }
