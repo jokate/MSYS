@@ -24,6 +24,8 @@ class MNYS_API UYSInteractableComponent : public USphereComponent, public IYSInt
 public :
 	UYSInteractableComponent();
 
+	virtual void BeginPlay() override;
+
 	/** 행동이 상태에 맞게 고른다. 거짓인 조건이 있으면 그 조건의 막혔을 때 안내다. */
 	virtual FText GetPrompt(const AYSPlayerController& Controller) const override;
 

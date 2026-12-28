@@ -21,6 +21,17 @@ UYSInteractableComponent::UYSInteractableComponent()
 	SetGenerateOverlapEvents(true);
 }
 
+void UYSInteractableComponent::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// G 는 가장 가까운 대상 하나만 누른다. 행동이 없는 대상이 끼면 옆의 상자를 가린다.
+	if ( Action.IsValid() == false )
+	{
+		SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+}
+
 bool UYSInteractableComponent::Interact(AYSPlayerController& Controller)
 {
 	// 행동이 제 상태를 고칠 수 있게 고칠 수 있는 포인터를 넘긴다. 행동 칸은 이 대상만의 값이다.

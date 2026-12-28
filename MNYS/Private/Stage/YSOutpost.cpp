@@ -6,13 +6,6 @@
 #include "Engine/GameInstance.h"
 #include "Subsystem/YSRunSubsystem.h"
 
-AYSOutpost::AYSOutpost()
-{
-	PrimaryActorTick.bCanEverTick = false;
-
-	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-}
-
 void AYSOutpost::InitOutpost(int32 InOutpostIndex, FName InOutpostRow)
 {
 	OutpostIndex = InOutpostIndex;
