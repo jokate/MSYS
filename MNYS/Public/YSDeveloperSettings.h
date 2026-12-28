@@ -102,6 +102,12 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Craft", meta = (DisplayName = "레시피 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSRecipeDefinition"))
 	TSoftObjectPtr<UDataTable> RecipeTable;
 
+	/** 행 구조가 FYSRunCurrencyDefinition 이 아니면 nullptr. */
+	const UDataTable* GetRunCurrencyTable() const;
+
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Loot", meta = (DisplayName = "런 재화 표", RequiredAssetDataTags = "RowStructure=/Script/MNYS.YSRunCurrencyDefinition"))
+	TSoftObjectPtr<UDataTable> RunCurrencyTable;
+
 	/** 행 구조가 FYSLootDefinition 이 아니면 nullptr. */
 	const UDataTable* GetLootTable() const;
 

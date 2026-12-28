@@ -29,6 +29,10 @@ bool FYSRunSaveLootTest::RunTest(const FString& Parameters)
 	Stack.Item.RowName = Materials->GetRowNames()[0];
 	Stack.Amount = 4;
 
+	FYSOutpostPlacement& Outpost = Saved->StagePlans.AddDefaulted_GetRef().Outposts.AddDefaulted_GetRef();
+	Outpost.bCompleted = true;
+	Outpost.Stock.Add(Stack);
+
 	TArray<uint8> Bytes;
 	TestTrue(TEXT("저장한다"), UGameplayStatics::SaveGameToMemory(Saved, Bytes));
 
@@ -45,6 +49,15 @@ bool FYSRunSaveLootTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("행이 같다"), LoadedStack.Item.RowName, Stack.Item.RowName);
 	TestEqual(TEXT("수가 같다"), LoadedStack.Amount, 4);
 	TestEqual(TEXT("상자 자리가 같다"), LoadedZone->Loot.Location, Zone.Loot.Location);
+
+	if ( TestTrue(TEXT("거점 하나를 되살린다"), Loaded->StagePlans.Num() == 1 && Loaded->StagePlans[0].Outposts.Num() == 1) == false )
+	{
+		return false;
+	}
+
+	const FYSOutpostPlacement& LoadedOutpost = Loaded->StagePlans[0].Outposts[0];
+	TestTrue(TEXT("처리한 거점에 매물이 남아 있다"), LoadedOutpost.bCompleted && LoadedOutpost.Stock.Num() == 1);
+	TestTrue(TEXT("매물의 행이 같다"), LoadedOutpost.Stock.Num() == 1 && LoadedOutpost.Stock[0].Item == Stack.Item);
 	return true;
 }
 

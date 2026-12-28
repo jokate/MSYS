@@ -7,7 +7,7 @@
 class UTextBlock;
 class UYSInventorySubsystem;
 
-/** 「쇠 4 · 천 2」. 가진 재료를 스스로 읽는다. 장비 탭과 제작 탭에 같이 놓는다. */
+/** 「보급품 120 · 쇠 4 · 천 2」. 가진 런 재화와 재료를 스스로 읽는다. 장비 탭과 제작 탭에 같이 놓는다. */
 UCLASS(Abstract)
 class MNYS_API UYSMaterialTextWidget : public UUserWidget
 {

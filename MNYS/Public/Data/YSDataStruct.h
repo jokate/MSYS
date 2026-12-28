@@ -269,6 +269,10 @@ struct FYSOutpostQuota
 
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "가중치", ClampMin = "0"))
 	float Weight = 1.f;
+
+	// 거점을 뽑을 때 함께 굴린다. 비우면 아이템이 없는 거점이다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Stage", meta = (DisplayName = "아이템 묶음 (뽑기 표의 행)"))
+	FName LootRow;
 };
 
 /** 스테이지 정의 표의 행. 구역의 수와 종류와 위치는 스테이지 맵이 처음 열릴 때 뽑는다. */

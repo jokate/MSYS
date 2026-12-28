@@ -798,7 +798,13 @@ void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Lev
 	{
 		const FYSOutpostPlacement& Placement = (*Outposts)[Index];
 
-		if ( Placement.SlotIndex != ZoneSlot.GetSlotIndex() || Placement.bCompleted )
+		if ( Placement.SlotIndex != ZoneSlot.GetSlotIndex() )
+		{
+			continue;
+		}
+
+		// 상점은 첫 구매로 처리된다. 매물이 남았으면 다시 놓는다.
+		if ( Placement.bCompleted && Placement.Stock.IsEmpty() )
 		{
 			continue;
 		}
@@ -835,7 +841,7 @@ void AYSGameModeBase::SpawnZoneOutposts(const AYSZoneSlot& ZoneSlot, ULevel* Lev
 			continue;
 		}
 
-		Outpost->InitOutpost(Index, Placement.OutpostRow);
+		Outpost->InitOutpost(Index, Placement);
 		Outpost->FinishSpawning(SpawnTransform);
 	}
 }

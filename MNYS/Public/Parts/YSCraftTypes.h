@@ -43,6 +43,9 @@ public :
 	/** 이번 런의 주운 레시피에 Amount 번 적는다. 칸을 쓰지 않아 다 받는다. */
 	virtual int32 Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const override;
 
+	/** 상점에서는 이미 아는 레시피를 뺀다. 전리품에서는 빼지 않는다. */
+	virtual bool IsLootCandidate(const FYSLootContext& Context, FName Row) const override;
+
 	// 고정 수치 파츠 한 종이다 (GEMINI Q21).
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Craft", meta = (DisplayName = "만드는 파츠 행"))
 	FName ResultPart;

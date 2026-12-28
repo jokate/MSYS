@@ -46,6 +46,8 @@ public :
 
 	virtual TOptional<EYSPartGrade> GetLootGrade() const override { return Grade; }
 
+	virtual bool HasRoom(const UGameInstance& GameInstance) const override;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "칸 종류"))
 	EYSPartSlotKind SlotKind = EYSPartSlotKind::Head;
 
@@ -129,4 +131,7 @@ public :
 	// 이번 런에서 주운 레시피. 같은 레시피를 두 번 주우면 두 번 적는다.
 	UPROPERTY()
 	TArray<FName> RunRecipes;
+
+	UPROPERTY()
+	int32 RunCurrency = 0;
 };

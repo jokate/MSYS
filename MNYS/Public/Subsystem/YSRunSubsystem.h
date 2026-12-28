@@ -11,7 +11,9 @@
 
 class AYSZoneSlot;
 class UGameplayEffect;
+struct FYSOutpostQuota;
 struct FYSStageDefinition;
+enum class EYSBuyBlock : uint8;
 
 UENUM()
 enum class EYSRunPhase : uint8
@@ -81,6 +83,10 @@ struct FYSOutpostPlacement
 
 	UPROPERTY()
 	bool bCompleted = false;
+
+	// 거점에 남은 아이템. 남아 있으면 처리한 뒤에도 거점이 다시 나온다.
+	UPROPERTY()
+	TArray<FYSItemStack> Stock;
 };
 
 /** 스테이지 하나의 배치. 한 번 뽑으면 다시 뽑지 않는다. */
@@ -262,6 +268,15 @@ public :
 	/** 처리하지 않은 거점이면 처리로 남기고 그 종류의 위협도 증가량만큼 올린다. */
 	bool CompleteOutpost(const UWorld* World, int32 OutpostIndex);
 
+	/** 거점에 남은 매물. World 가 지금 스테이지 맵이 아니거나 순번이 틀리면 nullptr. */
+	const TArray<FYSItemStack>* FindOutpostStock(const UWorld* World, int32 OutpostIndex) const;
+
+	/** 보스를 깬 뒤 선택 대기 중이면 NotForSale. 그때는 거점 처리가 되지 않아 위협도 없이 살 수 있다. */
+	EYSBuyBlock GetOutpostBuyBlock(const UWorld* World, int32 OutpostIndex, int32 StockIndex) const;
+
+	/** 매물 하나를 사고 목록에서 뺀다. 막혔으면 아무것도 바꾸지 않고 false. */
+	bool BuyOutpostStock(const UWorld* World, int32 OutpostIndex, int32 StockIndex);
+
 	/** 런 동안 스쿼드 전원에게 효과를 건다. RunEffect 는 적어 두고 스테이지마다 새로 생기는 대원에게도 다시 건다. InstantEffect 는 지금 대원에게 한 번만 건다. */
 	void GrantEffects(TSoftClassPtr<UGameplayEffect> RunEffect, TSubclassOf<UGameplayEffect> InstantEffect);
 
@@ -282,8 +297,8 @@ private :
 
 	void OpenCurrentStage() const;
 
-	/** 종류마다 최소를 먼저 넣고 총량까지 최대가 남은 종류를 가중치로 더한 뒤 섞는다. */
-	static TArray<FName> RollOutpostKinds(const FYSStageDefinition& Definition, FRandomStream& Stream);
+	/** 종류마다 최소를 먼저 넣고 총량까지 최대가 남은 종류를 가중치로 더한 뒤 섞는다. 돌려준 포인터는 Definition 안을 가리킨다. */
+	static TArray<const FYSOutpostQuota*> RollOutpostKinds(const FYSStageDefinition& Definition, FRandomStream& Stream);
 
 	void HandleZoneCleared(int32 SlotIndex);
 	void HandleStageCleared(FName StageRow);

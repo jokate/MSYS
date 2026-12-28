@@ -46,6 +46,16 @@ void UYSMaterialTextWidget::Refresh()
 
 	TArray<FText> Lines;
 
+	const UDataTable* CurrencyTable = GetDefault<UYSDeveloperSettings>()->GetRunCurrencyTable();
+	const TArray<FName> CurrencyRows = CurrencyTable ? CurrencyTable->GetRowNames() : TArray<FName>();
+
+	// 0 이어도 보인다. 상점에서 얼마가 모자란지 알아야 한다.
+	if ( CurrencyRows.IsEmpty() == false )
+	{
+		const FYSRunCurrencyDefinition* Currency = CurrencyTable->FindRow<FYSRunCurrencyDefinition>(CurrencyRows[0], TEXT("MaterialText"));
+		Lines.Add(FText::Format(INVTEXT("{0} {1}"), Currency->DisplayName, Inventory->GetRunCurrency()));
+	}
+
 	for ( const FName& Row : Table->GetRowNames() )
 	{
 		if ( const int32 Count = Inventory->GetMaterial(Row) )

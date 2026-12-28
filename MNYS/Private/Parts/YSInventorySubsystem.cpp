@@ -16,6 +16,7 @@ void UYSInventorySubsystem::ResetForRun(int32 MemberCount)
 
 	Materials.Reset();
 	RunRecipes.Reset();
+	RunCurrency = 0;
 
 	Loadouts.Reset();
 	Loadouts.SetNum(FMath::Max(MemberCount, 0));
@@ -34,6 +35,7 @@ FYSInventorySaveState UYSInventorySubsystem::CaptureState() const
 	State.PartSlots = PartSlots;
 	State.Loadouts = Loadouts;
 	State.RunRecipes = RunRecipes;
+	State.RunCurrency = RunCurrency;
 
 	for ( const TPair<FName, int32>& Pair : Materials )
 	{
@@ -111,6 +113,7 @@ void UYSInventorySubsystem::RestoreState(const FYSInventorySaveState& State, int
 	}
 
 	RunRecipes = State.RunRecipes.FilterByPredicate([this](const FName& Row) { return FindRecipe(Row) != nullptr; });
+	RunCurrency = State.RunCurrency;
 
 	OnInventoryChanged.Broadcast();
 }
@@ -328,6 +331,30 @@ bool UYSInventorySubsystem::SpendMaterials(const TArray<FYSMaterialAmount>& Amou
 	return true;
 }
 
+bool UYSInventorySubsystem::AddRunCurrency(int32 Amount)
+{
+	if ( Amount <= 0 )
+	{
+		return false;
+	}
+
+	RunCurrency += Amount;
+	NotifyEdited();
+	return true;
+}
+
+bool UYSInventorySubsystem::SpendRunCurrency(int32 Amount)
+{
+	if ( Amount < 0 || RunCurrency < Amount )
+	{
+		return false;
+	}
+
+	RunCurrency -= Amount;
+	NotifyEdited();
+	return true;
+}
+
 bool UYSInventorySubsystem::AddRunRecipe(FName RecipeRow)
 {
 	if ( FindRecipe(RecipeRow) == nullptr )
@@ -361,6 +388,12 @@ int32 FYSMaterialDefinition::Collect(UGameInstance& GameInstance, FName Row, int
 	return Inventory && Inventory->AddMaterial(Row, Amount) ? Amount : 0;
 }
 
+int32 FYSRunCurrencyDefinition::Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const
+{
+	UYSInventorySubsystem* Inventory = GameInstance.GetSubsystem<UYSInventorySubsystem>();
+	return Inventory && Inventory->AddRunCurrency(Amount) ? Amount : 0;
+}
+
 int32 FYSRecipeDefinition::Collect(UGameInstance& GameInstance, FName Row, int32 Amount) const
 {
 	UYSInventorySubsystem* Inventory = GameInstance.GetSubsystem<UYSInventorySubsystem>();
@@ -372,6 +405,12 @@ int32 FYSRecipeDefinition::Collect(UGameInstance& GameInstance, FName Row, int32
 	}
 
 	return Collected;
+}
+
+bool FYSPartDefinition::HasRoom(const UGameInstance& GameInstance) const
+{
+	const UYSInventorySubsystem* Inventory = GameInstance.GetSubsystem<UYSInventorySubsystem>();
+	return Inventory && Inventory->GetFreeInventorySlotCount() > 0;
 }
 
 bool FYSPartDefinition::IsLootCandidate(const FYSLootContext& Context, FName Row) const

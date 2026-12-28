@@ -40,13 +40,18 @@ bool FYSInventoryStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("못 내면 그대로다"), Inventory->GetMaterial(Material), 3);
 	TestTrue(TEXT("재료를 낸다"), Inventory->SpendMaterials({ { Material, 1 } }));
 
+	Inventory->AddRunCurrency(100);
+	TestFalse(TEXT("모자라면 재화를 내지 않는다"), Inventory->SpendRunCurrency(101));
+	TestTrue(TEXT("재화를 낸다"), Inventory->SpendRunCurrency(30));
+
 	const FYSInventorySaveState State = Inventory->CaptureState();
 	Inventory->ResetForRun(1);
-	TestTrue(TEXT("새 런이면 모두 빈다"), Inventory->GetFreeInventorySlotCount() == Capacity && Inventory->GetMaterials().IsEmpty() && Inventory->GetRunRecipes().IsEmpty());
+	TestTrue(TEXT("새 런이면 모두 빈다"), Inventory->GetFreeInventorySlotCount() == Capacity && Inventory->GetMaterials().IsEmpty() && Inventory->GetRunRecipes().IsEmpty() && Inventory->GetRunCurrency() == 0);
 
 	Inventory->RestoreState(State, 1);
 	TestEqual(TEXT("파츠를 되살린다"), Inventory->GetFreeInventorySlotCount(), Capacity - 1);
 	TestEqual(TEXT("재료를 되살린다"), Inventory->GetMaterial(Material), 2);
+	TestEqual(TEXT("재화를 되살린다"), Inventory->GetRunCurrency(), 70);
 	TestTrue(TEXT("주운 레시피를 되살린다"), Inventory->GetRunRecipes().Contains(Recipe));
 
 	UWorld* World = GameInstance->GetWorld();

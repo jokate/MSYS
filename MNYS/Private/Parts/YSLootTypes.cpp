@@ -1,6 +1,7 @@
 #include "Parts/YSLootTypes.h"
 
 #include "Engine/GameInstance.h"
+#include "Parts/YSCraftSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
 #include "YSDeveloperSettings.h"
 
@@ -63,7 +64,9 @@ namespace YSLoot
 			const TOptional<EYSPartGrade> Grade = Definition->GetLootGrade();
 			const bool bGradeOpen = Roll.GradeWeights.IsEmpty() || (Grade.IsSet() && Roll.GradeWeights.FindRef(Grade.GetValue()) > 0.f);
 
-			if ( Definition->LootWeight > 0.f && bGradeOpen && Definition->IsLootCandidate(Context, Pair.Key) )
+			const bool bPriced = Context.bForSale == false || Definition->ShopPrice > 0;
+
+			if ( Definition->LootWeight > 0.f && bGradeOpen && bPriced && Definition->IsLootCandidate(Context, Pair.Key) )
 			{
 				Candidates.Add({ Pair.Key, Definition->LootWeight, Grade });
 			}
@@ -129,8 +132,29 @@ namespace YSLoot
 	bool IsCollectable(const UDataTable* Table)
 	{
 		const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
-		return Table == Settings->GetPartTable() || Table == Settings->GetMaterialTable() || Table == Settings->GetRecipeTable();
+		return Table == Settings->GetPartTable() || Table == Settings->GetMaterialTable() || Table == Settings->GetRecipeTable() || Table == Settings->GetRunCurrencyTable();
 	}
+}
+
+FYSLootContext YSItem::MakeLootContext(const UGameInstance& GameInstance, bool bForSale)
+{
+	FYSLootContext Context;
+	Context.bForSale = bForSale;
+
+	if ( const UYSRunSubsystem* Run = GameInstance.GetSubsystem<UYSRunSubsystem>() )
+	{
+		for ( const FYSRunMember& Member : Run->GetMembers() )
+		{
+			Context.SquadCharacters.Add(Member.CharacterRow);
+		}
+	}
+
+	if ( const UYSCraftSubsystem* Craft = GameInstance.GetSubsystem<UYSCraftSubsystem>() )
+	{
+		Craft->GetKnownRecipes(Context.KnownRecipes);
+	}
+
+	return Context;
 }
 
 TArray<FYSItemStack> YSItem::RollLoot(const FYSLootDefinition& Loot, const FYSLootContext& Context, FRandomStream& Stream)
@@ -173,18 +197,8 @@ TArray<FYSItemStack> YSItem::RollLootRow(const UGameInstance& GameInstance, FNam
 		return {};
 	}
 
-	FYSLootContext Context;
-
-	if ( const UYSRunSubsystem* Run = GameInstance.GetSubsystem<UYSRunSubsystem>() )
-	{
-		for ( const FYSRunMember& Member : Run->GetMembers() )
-		{
-			Context.SquadCharacters.Add(Member.CharacterRow);
-		}
-	}
-
 	FRandomStream Stream(FMath::Rand());
-	TArray<FYSItemStack> Stacks = RollLoot(*Loot, Context, Stream);
+	TArray<FYSItemStack> Stacks = RollLoot(*Loot, MakeLootContext(GameInstance, Loot->bForSale), Stream);
 
 	Stacks.RemoveAll([LootRow](const FYSItemStack& Stack)
 	{

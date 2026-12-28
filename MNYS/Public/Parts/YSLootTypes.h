@@ -44,6 +44,10 @@ struct MNYS_API FYSLootDefinition : public FTableRowBase
 public :
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Loot", meta = (DisplayName = "뽑는 줄"))
 	TArray<FYSLootRoll> Rolls;
+
+	// 켜면 상점 가격이 있는 것만 나오고, 이미 아는 레시피는 나오지 않는다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Loot", meta = (DisplayName = "상점 매물"))
+	bool bForSale = false;
 };
 
 /** 후보를 거를 때 보는 런 상태. */
@@ -51,10 +55,18 @@ struct MNYS_API FYSLootContext
 {
 	// 출격 스쿼드의 캐릭터 표 행 이름.
 	TArray<FName> SquadCharacters;
+
+	TArray<FName> KnownRecipes;
+
+	// 상점에 내놓을 것을 고르는 중이다.
+	bool bForSale = false;
 };
 
 namespace YSItem
 {
+	/** 지금 런의 스쿼드와 아는 레시피로 채운다. */
+	MNYS_API FYSLootContext MakeLootContext(const UGameInstance& GameInstance, bool bForSale);
+
 	/** 같은 행은 한 줄로 합친다. 같은 Stream 상태면 같은 결과가 나온다. */
 	MNYS_API TArray<FYSItemStack> RollLoot(const FYSLootDefinition& Loot, const FYSLootContext& Context, FRandomStream& Stream);
 

@@ -11,7 +11,7 @@ DECLARE_MULTICAST_DELEGATE(FYSOnInventoryChanged);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnMemberPartsChanged, int32 /*Member*/);
 
 /**
- * 런 동안 가진 것을 모두 맡는다. 파츠 칸 · 대원이 낀 파츠 · 재료 · 주운 레시피.
+ * 런 동안 가진 것을 모두 맡는다. 파츠 칸 · 대원이 낀 파츠 · 재료 · 주운 레시피 · 런 재화.
  * 무엇을 몇 개 가졌는지만 알고, 폰 · ASC · 제작 규칙은 모른다.
  */
 UCLASS()
@@ -45,6 +45,16 @@ public :
 
 	/** 하나라도 모자라면 아무것도 빼지 않고 false. */
 	bool SpendMaterials(const TArray<FYSMaterialAmount>& Amounts);
+
+	UFUNCTION(BlueprintPure, Category = "YS | Shop")
+	int32 GetRunCurrency() const { return RunCurrency; }
+
+	/** 0 이하면 false. */
+	UFUNCTION(BlueprintCallable, Category = "YS | Shop")
+	bool AddRunCurrency(int32 Amount);
+
+	/** 모자라면 빼지 않고 false. */
+	bool SpendRunCurrency(int32 Amount);
 
 	/** 레시피를 줍는다. 표에 없는 행이면 false. 이미 알아도 적는다. 귀환 때 환산한다. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Craft")
@@ -111,4 +121,5 @@ private :
 
 	TMap<FName, int32> Materials;
 	TArray<FName> RunRecipes;
+	int32 RunCurrency = 0;
 };

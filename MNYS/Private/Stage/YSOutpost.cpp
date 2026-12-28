@@ -6,10 +6,11 @@
 #include "Engine/GameInstance.h"
 #include "Subsystem/YSRunSubsystem.h"
 
-void AYSOutpost::InitOutpost(int32 InOutpostIndex, FName InOutpostRow)
+void AYSOutpost::InitOutpost(int32 InOutpostIndex, const FYSOutpostPlacement& Placement)
 {
 	OutpostIndex = InOutpostIndex;
-	OutpostRow = InOutpostRow;
+	OutpostRow = Placement.OutpostRow;
+	bCompleted = Placement.bCompleted;
 }
 
 void AYSOutpost::Complete()

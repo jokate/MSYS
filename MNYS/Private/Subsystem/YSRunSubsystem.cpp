@@ -10,13 +10,16 @@
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Growth/YSGrowthSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Stage/YSShopOutpost.h"
 #include "Stage/YSZoneSlot.h"
 #include "Parts/YSCraftSubsystem.h"
 #include "Parts/YSLootTypes.h"
 #include "Parts/YSInventorySubsystem.h"
+#include "Parts/YSShopTypes.h"
 #include "Subsystem/YSCombatEventSubsystem.h"
 #include "Subsystem/YSRunSaveData.h"
 #include "Subsystem/YSSquadSubsystem.h"
@@ -779,12 +782,12 @@ void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZo
 	}
 
 	FRandomStream Stream(FMath::Rand());
-	const TArray<FName> Kinds = RollOutpostKinds(*Definition, Stream);
+	const TArray<const FYSOutpostQuota*> Kinds = RollOutpostKinds(*Definition, Stream);
 	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
 	const float MinDistanceSquared = FMath::Square(Settings->OutpostMinDistance);
 	TArray<FVector> Placed;
 
-	for ( const FName& Kind : Kinds )
+	for ( const FYSOutpostQuota* Kind : Kinds )
 	{
 		bool bPlaced = false;
 
@@ -804,14 +807,19 @@ void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZo
 			}
 
 			FYSOutpostPlacement& Placement = Plan.Outposts.AddDefaulted_GetRef();
-			Placement.OutpostRow = Kind;
+			Placement.OutpostRow = Kind->OutpostRow;
 			Placement.SlotIndex = ZoneSlot->GetSlotIndex();
 			Placement.LocalLocation = ZoneSlot->GetActorTransform().InverseTransformPosition(Point);
 			Placed.Add(Point);
 			bPlaced = true;
+
+			if ( Kind->LootRow.IsNone() == false )
+			{
+				Placement.Stock = YSItem::RollLootRow(*GetGameInstance(), Kind->LootRow);
+			}
 		}
 
-		UE_CLOG(bPlaced == false, LogTemp, Warning, TEXT("[Run] 거점 %s 을 최소 거리 안에서 깔 곳을 못 찾아 뺐다."), *Kind.ToString());
+		UE_CLOG(bPlaced == false, LogTemp, Warning, TEXT("[Run] 거점 %s 을 최소 거리 안에서 깔 곳을 못 찾아 뺐다."), *Kind->OutpostRow.ToString());
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 스테이지 %s 거점 %d개 — %s"), *Plan.StageRow.ToString(), Plan.Outposts.Num(),
@@ -819,7 +827,7 @@ void UYSRunSubsystem::RollOutposts(const UWorld* World, const TArray<const AYSZo
 	SaveRun();
 }
 
-TArray<FName> UYSRunSubsystem::RollOutpostKinds(const FYSStageDefinition& Definition, FRandomStream& Stream)
+TArray<const FYSOutpostQuota*> UYSRunSubsystem::RollOutpostKinds(const FYSStageDefinition& Definition, FRandomStream& Stream)
 {
 	TArray<int32> Counts;
 	int32 Total = 0;
@@ -868,20 +876,20 @@ TArray<FName> UYSRunSubsystem::RollOutpostKinds(const FYSStageDefinition& Defini
 		}
 	}
 
-	TArray<FName> Required;
-	TArray<FName> Extra;
+	TArray<const FYSOutpostQuota*> Required;
+	TArray<const FYSOutpostQuota*> Extra;
 
 	for ( int32 Index = 0; Index < Counts.Num(); ++Index )
 	{
 		for ( int32 Count = 0; Count < Counts[Index]; ++Count )
 		{
-			TArray<FName>& Bucket = Count < Definition.Outposts[Index].MinCount ? Required : Extra;
-			Bucket.Add(Definition.Outposts[Index].OutpostRow);
+			TArray<const FYSOutpostQuota*>& Bucket = Count < Definition.Outposts[Index].MinCount ? Required : Extra;
+			Bucket.Add(&Definition.Outposts[Index]);
 		}
 	}
 
 	// 자리가 모자라면 뒤에서부터 빠진다. 최소 개수 몫을 앞에 두고, 몫 안에서는 섞어 한 종류만 밀리지 않게 한다.
-	auto Shuffle = [&Stream](TArray<FName>& Kinds)
+	auto Shuffle = [&Stream](TArray<const FYSOutpostQuota*>& Kinds)
 	{
 		for ( int32 Index = Kinds.Num() - 1; Index > 0; --Index )
 		{
@@ -937,6 +945,51 @@ bool UYSRunSubsystem::CompleteOutpost(const UWorld* World, int32 OutpostIndex)
 
 	CaptureMembers();
 	SaveRun();
+	return true;
+}
+
+const TArray<FYSItemStack>* UYSRunSubsystem::FindOutpostStock(const UWorld* World, int32 OutpostIndex) const
+{
+	const TArray<FYSOutpostPlacement>* Outposts = GetOutposts(World);
+	return Outposts && Outposts->IsValidIndex(OutpostIndex) ? &(*Outposts)[OutpostIndex].Stock : nullptr;
+}
+
+EYSBuyBlock UYSRunSubsystem::GetOutpostBuyBlock(const UWorld* World, int32 OutpostIndex, int32 StockIndex) const
+{
+	const TArray<FYSItemStack>* Stock = FindOutpostStock(World, OutpostIndex);
+
+	if ( RunPhase != EYSRunPhase::InProgress || Stock == nullptr || Stock->IsValidIndex(StockIndex) == false )
+	{
+		return EYSBuyBlock::NotForSale;
+	}
+
+	return YSItem::GetBuyBlock(*GetGameInstance(), (*Stock)[StockIndex].Item);
+}
+
+bool UYSRunSubsystem::BuyOutpostStock(const UWorld* World, int32 OutpostIndex, int32 StockIndex)
+{
+	if ( GetOutpostBuyBlock(World, OutpostIndex, StockIndex) != EYSBuyBlock::None )
+	{
+		return false;
+	}
+
+	TArray<FYSItemStack>& Stock = StagePlans[CurrentStageIndex].Outposts[OutpostIndex].Stock;
+	FYSItemStack& Line = Stock[StockIndex];
+
+	if ( YSItem::BuyOne(*GetGameInstance(), Line.Item) == false )
+	{
+		return false;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Shop] 거점 %d — %s 구매"), OutpostIndex, *Line.Item.RowName.ToString());
+
+	if ( --Line.Amount <= 0 )
+	{
+		Stock.RemoveAt(StockIndex);
+	}
+
+	// 받은 것, 낸 재화, 남은 매물이 같은 저장에 들어간다.
+	RequestSave();
 	return true;
 }
 
@@ -1065,6 +1118,62 @@ namespace YSRunTest
 
 		Run->ReturnFromRun();
 	}
+
+	void Shop(const TArray<FString>& Args, UWorld* InWorld)
+	{
+		UWorld* World = FindGameWorld(InWorld);
+
+		if (IsValid(World) == false)
+		{
+			return;
+		}
+
+		TActorIterator<AYSShopOutpost> It(World);
+
+		if (!It)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Shop] 떠 있는 상점이 없다. 상점이 있는 구역에 가까이 간다."));
+			return;
+		}
+
+		if (Args.IsEmpty() == false)
+		{
+			const int32 StockIndex = FCString::Atoi(*Args[0]);
+			const EYSBuyBlock Block = It->GetBuyBlock(StockIndex);
+			const bool bBought = It->Buy(StockIndex);
+			UE_LOG(LogTemp, Log, TEXT("[Shop] %d번 구매 %s — %s"), StockIndex, bBought ? TEXT("성공") : TEXT("실패"), *UEnum::GetValueAsString(Block));
+		}
+
+		UE_LOG(LogTemp, Log, TEXT("[Shop] 가진 재화 %d"), World->GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->GetRunCurrency());
+
+		const TConstArrayView<FYSItemStack> Stock = It->GetStock();
+
+		for (int32 Index = 0; Index < Stock.Num(); ++Index)
+		{
+			const FYSItemDefinition* Definition = Stock[Index].Item.GetRow<FYSItemDefinition>(TEXT("Shop"));
+			UE_LOG(LogTemp, Log, TEXT("[Shop] %d: %s x%d — %d — %s"), Index, *Stock[Index].Item.RowName.ToString(), Stock[Index].Amount, Definition ? Definition->ShopPrice : 0, *UEnum::GetValueAsString(It->GetBuyBlock(Index)));
+		}
+	}
+
+	void AddCurrency(const TArray<FString>& Args, UWorld* InWorld)
+	{
+		const UWorld* World = FindGameWorld(InWorld);
+
+		if (IsValid(World) && Args.IsEmpty() == false)
+		{
+			World->GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->AddRunCurrency(FCString::Atoi(*Args[0]));
+		}
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs AddCurrencyCommand(
+		TEXT("YS.Run.AddCurrency"),
+		TEXT("시험용. 런 재화를 더한다. 예: YS.Run.AddCurrency 500"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&AddCurrency));
+
+	FAutoConsoleCommandWithWorldAndArgs ShopCommand(
+		TEXT("YS.Run.Shop"),
+		TEXT("시험용. 떠 있는 상점의 매물을 로그에 적는다. 순번을 주면 그 매물을 산다. 상호작용 조건은 보지 않는다. 예: YS.Run.Shop 0"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Shop));
 
 	FAutoConsoleCommandWithWorld ContinueCommand(
 		TEXT("YS.Run.Continue"),

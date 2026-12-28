@@ -289,6 +289,18 @@ const UDataTable* UYSDeveloperSettings::GetRecipeTable() const
 	return Table;
 }
 
+const UDataTable* UYSDeveloperSettings::GetRunCurrencyTable() const
+{
+	const UDataTable* Table = RunCurrencyTable.LoadSynchronous();
+
+	if ( IsValid(Table) == false || Table->GetRowStruct() == nullptr || Table->GetRowStruct()->IsChildOf(FYSRunCurrencyDefinition::StaticStruct()) == false )
+	{
+		return nullptr;
+	}
+
+	return Table;
+}
+
 const UDataTable* UYSDeveloperSettings::GetLootTable() const
 {
 	const UDataTable* Table = LootTable.LoadSynchronous();

@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "General/YSStruct.h"
 #include "Parts/YSInventorySubsystem.h"
+#include "Parts/YSLootTypes.h"
 #include "Subsystem/YSMetaSubsystem.h"
 #include "YSDeveloperSettings.h"
 
@@ -111,6 +112,11 @@ EYSCraftBlock UYSCraftSubsystem::GetCraftBlock(FName RecipeRow) const
 
 	// 칸이 없으면 버리기 · 분해로 비운 뒤 만든다.
 	return Inventory->GetFreeInventorySlotCount() > 0 ? EYSCraftBlock::None : EYSCraftBlock::InventoryFull;
+}
+
+bool FYSRecipeDefinition::IsLootCandidate(const FYSLootContext& Context, FName Row) const
+{
+	return Context.bForSale == false || Context.KnownRecipes.Contains(Row) == false;
 }
 
 bool UYSCraftSubsystem::Craft(FName RecipeRow)
