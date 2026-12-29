@@ -50,6 +50,7 @@ struct FYSNotifyTagShare
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnGameplayTagStateChanged, const FGameplayTag&, Tag, bool, IsActive);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnAbilityHit, UYSGameplayAbility*, const TArray<FHitResult>&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnCooldownChanged, TSubclassOf<UGameplayAbility>);
+DECLARE_MULTICAST_DELEGATE(FOnAbilityOverridesChanged);
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MNYS_API UYSAbilitySystemComponent : public UAbilitySystemComponent
@@ -89,6 +90,12 @@ public:
 	void RefreshDerivedStats();
 
 	void GiveInitAbility();
+
+	/** 입력마다 바꿔 낄 어빌리티를 통째로 받는다. 빈 목록이면 모두 원래대로다. */
+	void SetAbilityOverrides(const TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>>& InOverrides);
+
+	/** 입력에 묶인 어빌리티가 바뀐 뒤 알린다. */
+	FOnAbilityOverridesChanged OnAbilityOverridesChanged;
 
 	virtual void OnTagUpdated(const FGameplayTag& Tag, bool TagExists) override;
 	
@@ -140,6 +147,9 @@ protected:
 
 	FGameplayTagContainer GetDataInputTag(const UClass* AbilityClass) const;
 
+	/** 파츠가 바꾸기 전에 이 스펙에 묶여 있던 입력. 저장은 이것을 쓴다. 바뀐 채 저장하면 파츠를 뺀 뒤에도 남는다. */
+	FGameplayTagContainer GetInputTagsWithoutOverrides(const FGameplayAbilitySpec& Spec) const;
+
 	const FYSCooldownEntry* FindCooldownEntry(TSubclassOf<UGameplayAbility> Ability) const;
 	FYSCooldownEntry* FindCooldownEntry(TSubclassOf<UGameplayAbility> Ability);
 	static FName GetCooldownGroup(TSubclassOf<UGameplayAbility> Ability);
@@ -171,6 +181,21 @@ public :
 	TSet<FGameplayAbilitySpecHandle> AirUsedHandles;
 
 private:
+	/** 파츠 하나가 바꾼 입력 하나. 원래 스펙은 두고 입력 태그만 옮긴다. */
+	struct FYSAppliedOverride
+	{
+		FGameplayTag InputTag;
+		FGameplayAbilitySpecHandle BaseHandle;
+		FGameplayAbilitySpecHandle GivenHandle;
+	};
+
+	void RefreshAbilityOverrides();
+
+	UPROPERTY(Transient)
+	TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>> AbilityOverrides;
+
+	TArray<FYSAppliedOverride> AppliedOverrides;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UYSActionJudge> ActionJudge;
 

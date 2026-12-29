@@ -61,6 +61,9 @@ private :
 	void HandleMemberPartsChanged(int32 ChangedMember);
 	void HandleMemberCardsChanged(int32 ChangedMember);
 
+	/** 낀 파츠가 바꾸는 어빌리티를 ASC 에 넘긴다. */
+	void RefreshAbilityOverrides();
+
 	UYSAbilitySystemComponent* GetASC() const;
 
 	int32 MemberIndex = INDEX_NONE;

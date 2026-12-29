@@ -141,9 +141,8 @@ UYSDeveloperSettings::UYSDeveloperSettings()
 
 	StartingUnlocks.Add(TEXT("RyzaskaHon"));
 
-	// 궁극기 칸은 궁극기 교체가 생길 때 더한다 (질문 5).
 	PartSlotLayout = { EYSPartSlotKind::Head, EYSPartSlotKind::Body, EYSPartSlotKind::Legs, EYSPartSlotKind::Feet,
-		EYSPartSlotKind::Weapon, EYSPartSlotKind::WeaponPart, EYSPartSlotKind::WeaponPart };
+		EYSPartSlotKind::Weapon, EYSPartSlotKind::WeaponPart, EYSPartSlotKind::WeaponPart, EYSPartSlotKind::Ultimate };
 }
 
 void UYSDeveloperSettings::PostInitProperties()

@@ -123,6 +123,7 @@ private :
 	FDelegateHandle EffectAddedHandle;
 	FDelegateHandle EffectRemovedHandle;
 	FDelegateHandle CooldownChangedHandle;
+	FDelegateHandle AbilityOverridesChangedHandle;
 
 	TWeakObjectPtr<UYSInputStateMachineComponent> PawnInputStateMachine;
 	FDelegateHandle InputStateChangedHandle;

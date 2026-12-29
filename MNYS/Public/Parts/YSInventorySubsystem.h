@@ -6,6 +6,7 @@
 #include "YSInventorySubsystem.generated.h"
 
 class UGameplayEffect;
+class UYSGameplayAbility;
 
 DECLARE_MULTICAST_DELEGATE(FYSOnInventoryChanged);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnMemberPartsChanged, int32 /*Member*/);
@@ -88,6 +89,9 @@ public :
 
 	/** 대원이 낀 파츠의 장착 효과. 대원 스탯 컴포넌트가 읽는다. */
 	void GetMemberEffects(int32 Member, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const;
+
+	/** 대원이 낀 파츠가 입력마다 바꾸는 어빌리티. 같은 입력을 둘이 바꾸면 뒤 칸이 이긴다. */
+	void GetMemberAbilityOverrides(int32 Member, TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>>& OutOverrides) const;
 
 	/** 칸이 이 파츠를 받을 수 있나. 빈 파츠는 어느 칸이든 받는다. */
 	bool CanPlace(const FYSPartItem& Item, const FYSPartLocation& At) const;

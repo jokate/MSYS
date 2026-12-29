@@ -2,6 +2,7 @@
 
 #include "GameplayEffect.h"
 #include "YSAbilitySystemComponent.h"
+#include "Ability/YSGameplayAbility.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Growth/YSGrowthSubsystem.h"
@@ -25,6 +26,8 @@ void UYSMemberStatComponent::InitializeForMember(int32 InMemberIndex)
 	{
 		RefreshSource(Source, false);
 	}
+
+	RefreshAbilityOverrides();
 
 	if ( UYSAbilitySystemComponent* ASC = GetASC() )
 	{
@@ -210,6 +213,7 @@ void UYSMemberStatComponent::HandleMemberPartsChanged(int32 ChangedMember)
 	}
 
 	RefreshSource(EYSStatSource::Parts, true);
+	RefreshAbilityOverrides();
 }
 
 void UYSMemberStatComponent::HandleMemberCardsChanged(int32 ChangedMember)
@@ -220,6 +224,22 @@ void UYSMemberStatComponent::HandleMemberCardsChanged(int32 ChangedMember)
 	}
 
 	RefreshSource(EYSStatSource::Growth, true);
+}
+
+void UYSMemberStatComponent::RefreshAbilityOverrides()
+{
+	const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UYSInventorySubsystem* Inventory = GameInstance ? GameInstance->GetSubsystem<UYSInventorySubsystem>() : nullptr;
+	UYSAbilitySystemComponent* ASC = GetASC();
+
+	if ( IsValid(Inventory) == false || IsValid(ASC) == false )
+	{
+		return;
+	}
+
+	TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>> Overrides;
+	Inventory->GetMemberAbilityOverrides(MemberIndex, Overrides);
+	ASC->SetAbilityOverrides(Overrides);
 }
 
 UYSAbilitySystemComponent* UYSMemberStatComponent::GetASC() const

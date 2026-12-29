@@ -270,6 +270,7 @@ void UYSCombatHUDComponent::BindPawnASC(APawn* Pawn)
 	if ( UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(ASC) )
 	{
 		CooldownChangedHandle = YSASC->OnCooldownChanged.AddUObject(this, &UYSCombatHUDComponent::HandleCooldownChanged);
+		AbilityOverridesChangedHandle = YSASC->OnAbilityOverridesChanged.AddUObject(this, &UYSCombatHUDComponent::RefreshBoundSkills);
 	}
 
 	if ( UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(Pawn) )
@@ -293,6 +294,7 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 		if ( UYSAbilitySystemComponent* YSASC = Cast<UYSAbilitySystemComponent>(ASC) )
 		{
 			YSASC->OnCooldownChanged.Remove(CooldownChangedHandle);
+			YSASC->OnAbilityOverridesChanged.Remove(AbilityOverridesChangedHandle);
 		}
 	}
 
@@ -307,6 +309,7 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 	EffectAddedHandle.Reset();
 	EffectRemovedHandle.Reset();
 	CooldownChangedHandle.Reset();
+	AbilityOverridesChangedHandle.Reset();
 
 	if ( IsValid(HUDWidget) )
 	{

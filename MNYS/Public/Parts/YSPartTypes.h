@@ -2,12 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "GameplayTagContainer.h"
 #include "Parts/YSCraftTypes.h"
 #include "Parts/YSItemTypes.h"
 #include "YSPartTypes.generated.h"
 
 class UGameplayEffect;
 class UTexture2D;
+class UYSGameplayAbility;
 
 /** 파츠가 들어가는 칸 종류. 대원 한 명의 칸 배치는 개발자 설정 PartSlotLayout 이 정한다. */
 UENUM(BlueprintType)
@@ -65,6 +67,10 @@ public :
 	// 끼운 동안 거는 효과. 뺄 때 핸들로 지우므로 지속 시간이 무한이어야 한다.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "장착 효과"))
 	TSoftClassPtr<UGameplayEffect> Effect;
+
+	// 끼운 동안 이 입력에 묶인 어빌리티를 바꾼다. 빼면 원래 어빌리티로 돌아간다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "입력별 어빌리티 교체"))
+	TMap<FGameplayTag, TSoftClassPtr<UYSGameplayAbility>> AbilityOverrides;
 };
 
 /** 파츠 한 개. 빈 칸이면 PartRow 가 None 이다. */

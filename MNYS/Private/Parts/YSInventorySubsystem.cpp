@@ -1,5 +1,6 @@
 ﻿#include "Parts/YSInventorySubsystem.h"
 
+#include "Ability/YSGameplayAbility.h"
 #include "Algo/Count.h"
 #include "Engine/GameInstance.h"
 #include "GameplayEffect.h"
@@ -432,6 +433,32 @@ void UYSInventorySubsystem::GetMemberEffects(int32 Member, TArray<TSubclassOf<UG
 		if ( Definition && Definition->Effect.IsNull() == false )
 		{
 			OutEffects.Add(Definition->Effect.LoadSynchronous());
+		}
+	}
+}
+
+void UYSInventorySubsystem::GetMemberAbilityOverrides(int32 Member, TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>>& OutOverrides) const
+{
+	if ( Loadouts.IsValidIndex(Member) == false )
+	{
+		return;
+	}
+
+	for ( const FYSPartItem& Item : Loadouts[Member].Slots )
+	{
+		const FYSPartDefinition* Definition = FindDefinition(Item.PartRow);
+
+		if ( Definition == nullptr )
+		{
+			continue;
+		}
+
+		for ( const TPair<FGameplayTag, TSoftClassPtr<UYSGameplayAbility>>& Override : Definition->AbilityOverrides )
+		{
+			if ( Override.Value.IsNull() == false )
+			{
+				OutOverrides.Add(Override.Key, Override.Value.LoadSynchronous());
+			}
 		}
 	}
 }

@@ -117,10 +117,15 @@ void UYSAbilitySystemComponent::SaveInputBindings()
 		{
 			FGameplayAbilitySpec* AbilitySpec = Source->FindAbilitySpecFromHandle(AbilitySpecHandle);
 
-			if (AbilitySpec == nullptr || AbilitySpec->Ability == nullptr || AbilitySpec->GetDynamicSpecSourceTags().IsEmpty())
+			if (AbilitySpec == nullptr || AbilitySpec->Ability == nullptr)
 				continue;
 
-			FYSInputSaveDataMemeber InputSaveData(AbilitySpec->GetDynamicSpecSourceTags(), AbilitySpec->Ability->GetClass(), Source->GetDataInputTag(AbilitySpec->Ability->GetClass()));
+			const FGameplayTagContainer InputTags = Source->GetInputTagsWithoutOverrides(*AbilitySpec);
+
+			if (InputTags.IsEmpty())
+				continue;
+
+			FYSInputSaveDataMemeber InputSaveData(InputTags, AbilitySpec->Ability->GetClass(), Source->GetDataInputTag(AbilitySpec->Ability->GetClass()));
 			SaveGameInstance->AddInputSaveData(InputSaveData);
 		}
 	}
@@ -190,6 +195,91 @@ void UYSAbilitySystemComponent::GiveInitAbility()
 
 		GiveAbility(AbilitySpec);
 	}
+
+	RefreshAbilityOverrides();
+}
+
+void UYSAbilitySystemComponent::SetAbilityOverrides(const TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>>& InOverrides)
+{
+	// 스탯 파츠만 바꿔도 여기로 온다. 같은 목록이면 쓰던 어빌리티를 끊지 않는다.
+	if ( AbilityOverrides.OrderIndependentCompareEqual(InOverrides) )
+	{
+		return;
+	}
+
+	AbilityOverrides = InOverrides;
+	RefreshAbilityOverrides();
+}
+
+void UYSAbilitySystemComponent::RefreshAbilityOverrides()
+{
+	// 벤치 대원은 첫 빙의 전에 파츠가 먼저 온다. 부여가 끝나면 GiveInitAbility 가 다시 부른다.
+	if ( bInitAbilityGiven == false || ( AbilityOverrides.IsEmpty() && AppliedOverrides.IsEmpty() ) )
+	{
+		return;
+	}
+
+	for ( const FYSAppliedOverride& Applied : AppliedOverrides )
+	{
+		ClearAbility(Applied.GivenHandle);
+
+		if ( FGameplayAbilitySpec* Base = FindAbilitySpecFromHandle(Applied.BaseHandle) )
+		{
+			Base->GetDynamicSpecSourceTags().AddTag(Applied.InputTag);
+		}
+	}
+
+	AppliedOverrides.Reset();
+
+	for ( const TPair<FGameplayTag, TSubclassOf<UYSGameplayAbility>>& Override : AbilityOverrides )
+	{
+		const FGameplayTag InputTag = Override.Key;
+
+		FGameplayAbilitySpec* Base = ActivatableAbilities.Items.FindByPredicate([&InputTag](const FGameplayAbilitySpec& Spec)
+		{
+			return Spec.GetDynamicSpecSourceTags().HasTagExact(InputTag);
+		});
+
+		if ( Base == nullptr || Override.Value == nullptr )
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[어빌리티 교체] %s 입력에 묶인 어빌리티가 없거나 바꿀 어빌리티가 비었다."), *InputTag.ToString());
+			continue;
+		}
+
+		Base->GetDynamicSpecSourceTags().RemoveTag(InputTag);
+
+		// GiveAbility 가 목록을 늘리면 Base 포인터가 무효가 된다. 필요한 값을 먼저 옮긴다.
+		FYSAppliedOverride Applied;
+		Applied.InputTag = InputTag;
+		Applied.BaseHandle = Base->Handle;
+
+		FGameplayAbilitySpec NewSpec(Override.Value, Base->Level);
+		NewSpec.GetDynamicSpecSourceTags().AddTag(InputTag);
+
+		Applied.GivenHandle = GiveAbility(NewSpec);
+		AppliedOverrides.Add(Applied);
+	}
+
+	OnAbilityOverridesChanged.Broadcast();
+}
+
+FGameplayTagContainer UYSAbilitySystemComponent::GetInputTagsWithoutOverrides(const FGameplayAbilitySpec& Spec) const
+{
+	FGameplayTagContainer Tags = Spec.GetDynamicSpecSourceTags();
+
+	for ( const FYSAppliedOverride& Applied : AppliedOverrides )
+	{
+		if ( Applied.GivenHandle == Spec.Handle )
+		{
+			Tags.RemoveTag(Applied.InputTag);
+		}
+		else if ( Applied.BaseHandle == Spec.Handle )
+		{
+			Tags.AddTag(Applied.InputTag);
+		}
+	}
+
+	return Tags;
 }
 
 void UYSAbilitySystemComponent::OnTagUpdated(const FGameplayTag& Tag, bool TagExists)
