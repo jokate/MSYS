@@ -56,6 +56,14 @@ protected :
 	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 private :
+	/** 장비창 오른쪽 끝에서 오른쪽을 눌렀을 때. 인벤토리 첫 칸. */
+	UFUNCTION()
+	UWidget* GetInventoryEntry(EUINavigation InNavigation);
+
+	/** 인벤토리 왼쪽 끝에서 왼쪽을 눌렀을 때. 고른 대원의 첫 칸. */
+	UFUNCTION()
+	UWidget* GetLoadoutEntry(EUINavigation InNavigation);
+
 	void Rebuild();
 	void RefreshSlots();
 	void SelectMember(int32 Member);

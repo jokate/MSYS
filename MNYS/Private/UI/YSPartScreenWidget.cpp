@@ -39,6 +39,15 @@ void UYSPartScreenWidget::NativeOnInitialized()
 	Bind(DiscardAction, FSimpleDelegate::CreateUObject(this, &ThisClass::HandleDiscardAction));
 	Bind(NextMemberAction, FSimpleDelegate::CreateUObject(this, &ThisClass::SelectNextMember));
 
+	// 두 판의 줄 높이가 달라, 옆 칸을 위치로 찾으면 아래쪽 장착 칸에서 막힌다.
+	FCustomWidgetNavigationDelegate ToInventory;
+	ToInventory.BindDynamic(this, &UYSPartScreenWidget::GetInventoryEntry);
+	MemberPanel->SetNavigationRuleCustomBoundary(EUINavigation::Right, ToInventory);
+
+	FCustomWidgetNavigationDelegate ToLoadout;
+	ToLoadout.BindDynamic(this, &UYSPartScreenWidget::GetLoadoutEntry);
+	InventoryPanel->SetNavigationRuleCustomBoundary(EUINavigation::Left, ToLoadout);
+
 	// 분해는 바인딩하지 않는다. NativeOnKeyDown · NativeOnKeyUp 이 길게 누르기를 잰다.
 }
 
@@ -83,6 +92,16 @@ UWidget* UYSPartScreenWidget::NativeGetDesiredFocusTarget() const
 	}
 
 	return SlotWidgets.IsEmpty() ? nullptr : SlotWidgets[0].Get();
+}
+
+UWidget* UYSPartScreenWidget::GetInventoryEntry(EUINavigation InNavigation)
+{
+	return InventoryPanel->GetChildAt(0);
+}
+
+UWidget* UYSPartScreenWidget::GetLoadoutEntry(EUINavigation InNavigation)
+{
+	return NativeGetDesiredFocusTarget();
 }
 
 void UYSPartScreenWidget::Rebuild()
