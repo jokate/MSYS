@@ -20,6 +20,9 @@ struct MNYS_API FYSTransformPolicyContext
 
 	// GetFinalTransform 이 위치 정책을 먼저 풀어 채운다. 회전 정책에서만 유효하다.
 	FVector ResolvedLocation = FVector::ZeroVector;
+
+	// 어빌리티가 고정해 둔 자리. 없으면 null 이다.
+	const FTransform* Anchor = nullptr;
 };
 
 USTRUCT(BlueprintType, DisplayName = "기본 위치")
@@ -102,6 +105,17 @@ protected :
 	// 0 이면 타겟에서 주인을 보는 쪽이다. 두 체를 낼 때 좌우로 벌린다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Target", meta = (DisplayName = "옆으로 도는 각도"))
 	float AngleOffset = 0.f;
+};
+
+USTRUCT(DisplayName = "기준점")
+struct MNYS_API FYSLocationPolicy_Anchor : public FYSLocationPolicyBase
+{
+	GENERATED_BODY()
+
+	virtual FVector GetLocation(const FYSTransformPolicyContext& Context) const override
+	{
+		return Context.Anchor != nullptr ? Context.Anchor->GetLocation() : Super::GetLocation(Context);
+	}
 };
 
 

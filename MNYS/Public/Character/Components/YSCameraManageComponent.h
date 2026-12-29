@@ -132,6 +132,12 @@ protected :
 	/** 커서가 화면 중앙에서 벗어난 만큼 스프링암의 주시점을 민다. */
 	void TickCursorLean(const FYSCameraEffectParams* Params, float DeltaTime);
 
+	/** 고정 요청이 있으면 스프링암을 월드에 세우고, 없으면 풀어 준다. */
+	void TickHoldLocation(const FYSCameraEffectParams* Params, float DeltaTime, float Speed);
+
+	/** bBlendBack 이면 고정했던 자리에서 부드럽게 따라붙는다. */
+	void ReleaseHoldLocation(bool bBlendBack);
+
 	/** 커서를 화면 중앙 기준 -1~1 로 정규화한다. 데드존을 뺀 뒤 단위원으로 클램프한다. */
 	bool GetNormalizedCursorOffset(float DeadZone, FVector2D& OutOffset) const;
 
@@ -188,4 +194,9 @@ private:
 	float LookIdleTime = BIG_NUMBER;
 
 	bool bLookInputIgnored = false;
+
+	// 지금 고정한 스프링암. 교대로 폰이 바뀌어도 원래 주인 것을 풀어야 한다.
+	TWeakObjectPtr<class USpringArmComponent> HeldBoom;
+
+	FVector HeldRelativeLocation = FVector::ZeroVector;
 };

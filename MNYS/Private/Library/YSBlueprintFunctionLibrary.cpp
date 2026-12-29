@@ -448,6 +448,28 @@ namespace
 	}
 }
 
+FVector UYSBlueprintFunctionLibrary::ClipToNavigation(AActor* Querier, const FVector& From, const FVector& To)
+{
+	const UNavigationSystemV1* NavSystem = UNavigationSystemV1::GetCurrent(Querier);
+	const FVector Extent(50.f, 50.f, GetDefault<UYSDeveloperSettings>()->NavProjectionMaxHeight);
+	FNavLocation Start;
+
+	// 내비가 없으면 레이캐스트는 늘 막혔다고 답한다. 그때는 제자리에 둔다.
+	if ( IsValid(NavSystem) == false || NavSystem->ProjectPointToNavigation(From, Start, Extent) == false )
+	{
+		return From;
+	}
+
+	FVector Reached = To;
+
+	if ( UNavigationSystemV1::NavigationRaycast(Querier, Start.Location, To, Reached) == false )
+	{
+		return To;
+	}
+
+	return FVector(Reached.X, Reached.Y, To.Z);
+}
+
 AActor* UYSBlueprintFunctionLibrary::SpawnByConfig(UObject* WorldContext, const FYSSpawnActorConfig& Config,
 	const FYSTransformPolicyContext& PolicyContext, AActor* AttachParent, const TSharedPtr<FYSAbilityHitContext>& HitContext)
 {

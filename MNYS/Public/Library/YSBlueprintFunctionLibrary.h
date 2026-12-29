@@ -62,6 +62,9 @@ public :
 	/** 풀에서 꺼내거나 새로 스폰한다. 어느 쪽이든 FinishSpawning 까지 끝난 액터가 나온다. */
 	static AActor* AcquirePooledActor(UWorld* World, TSubclassOf<AActor> ActorClass, const FTransform& SpawnTransform);
 	
+	/** From 에서 To 로 내비를 따라 갈 수 있는 데까지 자른다. 내비가 없으면 From 이다. */
+	static FVector ClipToNavigation(AActor* Querier, const FVector& From, const FVector& To);
+
 	/** 공격 액터를 내는 입구는 이것 하나다. 스폰 지연이 있으면 nullptr 를 돌려주고 지연 뒤에 낸다. */
 	static AActor* SpawnByConfig(UObject* WorldContext, const FYSSpawnActorConfig& Config, const FYSTransformPolicyContext& PolicyContext, AActor* AttachParent = nullptr, const TSharedPtr<FYSAbilityHitContext>& HitContext = nullptr);
 	static FTransform CalculateSpawnTransform(UObject* WorldContext, const FYSSpawnActorConfig& Config, const FYSTransformPolicyContext& PolicyContext);

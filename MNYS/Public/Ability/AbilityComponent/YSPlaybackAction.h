@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "Character/Components/YSCameraManageComponent.h"
 #include "General/YSStruct.h"
 #include "UObject/Object.h"
 #include "YSPlaybackAction.generated.h"
@@ -103,4 +104,38 @@ public :
 public :
 	UPROPERTY(EditAnywhere, Category = "YS | Launch", meta = (DisplayName = "위 속도 (cm/s)", ClampMin = "0"))
 	float LiftSpeed = 400.f;
+};
+
+// 타겟 자리에 기준점을 고정한다. 타겟이 없으면 주인 앞이다.
+UCLASS(DisplayName = "기준점 고정")
+class MNYS_API UYSPlaybackAction_SetAnchor : public UYSPlaybackAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(const TSharedPtr<FYSPlaybackContext>& Context) const override;
+
+public :
+	UPROPERTY(EditAnywhere, Category = "YS | Anchor", meta = (DisplayName = "타겟까지 상한 (cm)", ClampMin = "0"))
+	float MaxDistance = 800.f;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Anchor", meta = (DisplayName = "타겟이 없을 때 앞 거리 (cm)", ClampMin = "0"))
+	float NoTargetDistance = 500.f;
+};
+
+// 어빌리티가 끝나면 스스로 뺀다.
+UCLASS(DisplayName = "카메라 모드")
+class MNYS_API UYSPlaybackAction_CameraMode : public UYSPlaybackAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual void Execute(const TSharedPtr<FYSPlaybackContext>& Context) const override;
+
+public :
+	UPROPERTY(EditAnywhere, Category = "YS | Camera", meta = (DisplayName = "카메라 설정"))
+	FYSCameraEffectParams Params;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Camera", meta = (DisplayName = "우선순위"))
+	EYSCameraModePriority Priority = EYSCameraModePriority::Cinematic;
 };

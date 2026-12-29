@@ -414,7 +414,13 @@ bool UYSAbilityEventAction_SpawnActor::Execute_Implementation(UYSGameplayAbility
 		PlaybackTarget = Playback->GetCurrentPlaybackTarget();
 	}
 
-	const FYSTransformPolicyContext PolicyContext(OwningActor, PlaybackTarget);
+	FYSTransformPolicyContext PolicyContext(OwningActor, PlaybackTarget);
+
+	const TSharedPtr<FYSPlaybackContext> PlaybackContext = OwningAbility->GetAbilityPlaybackContext();
+	if (PlaybackContext.IsValid() && PlaybackContext->Anchor.IsSet())
+	{
+		PolicyContext.Anchor = &PlaybackContext->Anchor.GetValue();
+	}
 
 	for (const FYSSpawnActorConfig& SpawnActorConfig : SpawnActorPayload->SpawnActorConfigs)
 	{

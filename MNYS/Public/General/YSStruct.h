@@ -235,6 +235,9 @@ struct FYSPlaybackContext
 	UPROPERTY()
 	FGameplayTagContainer ContextTags;
 
+	// 스킬이 고정해 둔 자리. 몸이 움직여도 그대로다. 요는 시작할 때 자리를 바라본 방향이다.
+	TOptional<FTransform> Anchor;
+
 	// 이어 쓰는 누름은 짧게 누름으로 본다. 이어 쓰기 입구가 경로를 보는 동안만 켜진다.
 	bool bTapOnly = false;
 
@@ -349,6 +352,12 @@ struct FYSCameraEffectParams
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Camera",
 		meta = (DisplayName = "커서 카메라 이동 보간 속도", EditCondition = "bUseCursorCameraLean", EditConditionHides, ClampMin = "0.1"))
 	float CursorLeanInterpSpeed = 7.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Camera", meta = (DisplayName = "카메라 위치 고정"))
+	bool bHoldLocation = false;
+
+	// 요청하는 쪽이 채운다. 스프링암이 이 자리로 옮겨 가 머문다.
+	FVector HoldLocation = FVector::ZeroVector;
 };
 
 /** 임팩트 등급 하나의 시간 · 셰이크 · 줌 강도. 어느 행을 쓰는지는 피해 행의 임팩트 칸이 정한다. */

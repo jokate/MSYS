@@ -11,6 +11,7 @@
 #include "Ability/YSGameplayAbility.h"
 #include "Ability/Payload/YSAbilityTriggerPayload.h"
 #include "Character/Components/YSCombatTargetComponent.h"
+#include "Library/YSBlueprintFunctionLibrary.h"
 
 void UYSPlaybackAction_SendGameplayEvent::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const
 {
@@ -143,4 +144,61 @@ void UYSPlaybackAction_Launch::Execute(const TSharedPtr<FYSPlaybackContext>& Con
 	}
 
 	Character->LaunchCharacter(FVector(0.f, 0.f, LiftSpeed), false, true);
+}
+
+void UYSPlaybackAction_SetAnchor::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const
+{
+	AActor* Owner = Context.IsValid() ? Context->Instigator.Get() : nullptr;
+
+	if ( IsValid(Owner) == false )
+	{
+		return;
+	}
+
+	FVector Direction = Owner->GetActorForwardVector().GetSafeNormal2D();
+	float Distance = NoTargetDistance;
+
+	if ( IsValid(Context->Target) )
+	{
+		const FVector ToTarget = Context->Target->GetActorLocation() - Owner->GetActorLocation();
+		const FVector Flat = ToTarget.GetSafeNormal2D();
+
+		Direction = Flat.IsNearlyZero() ? Direction : Flat;
+		Distance = FMath::Min(ToTarget.Size2D(), MaxDistance);
+	}
+
+	// 벽 너머나 낭떠러지 밖에 장판을 깔지 않는다.
+	const FVector From = Owner->GetActorLocation();
+	const FVector Center = UYSBlueprintFunctionLibrary::ClipToNavigation(Owner, From, From + Direction * Distance);
+
+	Context->Anchor = FTransform(Direction.Rotation(), Center);
+}
+
+void UYSPlaybackAction_CameraMode::Execute(const TSharedPtr<FYSPlaybackContext>& Context) const
+{
+	if ( Context.IsValid() == false || IsValid(Context->OwnerAbility) == false )
+	{
+		return;
+	}
+
+	UYSGameplayAbility* Ability = Context->OwnerAbility;
+	UYSCameraManageComponent* Camera = UYSCameraManageComponent::Get(Context->Instigator);
+
+	if ( IsValid(Camera) == false )
+	{
+		return;
+	}
+
+	FYSCameraEffectParams ModeParams = Params;
+	ModeParams.HoldLocation = Context->Anchor.IsSet() ? Context->Anchor->GetLocation() : Context->Instigator->GetActorLocation();
+	Camera->PushCameraMode(Ability, ModeParams, Priority);
+
+	// 어빌리티 객체는 끝나도 남는다. 요청자가 사라지기를 기다리면 카메라가 풀리지 않는다.
+	Ability->AddEndCleanup([WeakCamera = TWeakObjectPtr<UYSCameraManageComponent>(Camera), WeakAbility = TWeakObjectPtr<UYSGameplayAbility>(Ability)]()
+	{
+		if ( WeakCamera.IsValid() && WeakAbility.IsValid() )
+		{
+			WeakCamera->PopCameraMode(WeakAbility.Get());
+		}
+	});
 }

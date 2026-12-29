@@ -191,3 +191,32 @@ bool FYSMotionWarpParam_TargetFront::GetWarpTargetData(const UYSGameplayAbility*
 	OutTarget.Rotation = Direction.Rotation();
 	return true;
 }
+
+bool FYSMotionWarpParam_AnchorPoint::GetWarpTargetData(const UYSGameplayAbility* InAbility, FMotionWarpingTarget& OutTarget) const
+{
+	AActor* OwnerActor = IsValid(InAbility) ? InAbility->GetOwningActorFromActorInfo() : nullptr;
+
+	if ( IsValid(OwnerActor) == false )
+	{
+		return false;
+	}
+
+	const TSharedPtr<FYSPlaybackContext>& Context = InAbility->GetAbilityPlaybackContext();
+
+	if ( Context.IsValid() == false || Context->Anchor.IsSet() == false )
+	{
+		return false;
+	}
+
+	const FVector Center = Context->Anchor->GetLocation();
+	const FVector Wanted = Center + Context->Anchor->TransformVectorNoScale(FRotator(0.f, Angle, 0.f).Vector() * Radius);
+	FVector Destination = UYSBlueprintFunctionLibrary::ClipToNavigation(OwnerActor, Center, Wanted);
+	Destination.Z = OwnerActor->GetActorLocation().Z;
+
+	const FVector Direction = ( Destination - OwnerActor->GetActorLocation() ).GetSafeNormal2D();
+
+	OutTarget.Name = MotionWarpTargetName;
+	OutTarget.Location = Destination;
+	OutTarget.Rotation = Direction.IsNearlyZero() ? OwnerActor->GetActorRotation() : Direction.Rotation();
+	return true;
+}

@@ -152,6 +152,13 @@ AActor* UYSCameraManageComponent::GetLockedTarget() const
 
 void UYSCameraManageComponent::HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
 {
+	// 고정 자리는 나간 대원의 것이다. 요청을 남기면 다음 틱에 새 대원의 카메라가 그 자리로 끌려간다.
+	CameraModeStack.RemoveAll([](const FYSCameraModeRequest& Request)
+	{
+		return Request.Params.bHoldLocation;
+	});
+	ReleaseHoldLocation(false);
+
 	OwnerPlayer = Cast<AYSCharacterPlayer>(NewPawn);
 
 	// 새 캐릭터의 기본값을 복귀 지점으로 다시 잡는다. 암 길이·FOV가 캐릭터마다 달라 이전 값으로 복귀하면 엉뚱한 화각이 된다.
@@ -198,7 +205,12 @@ void UYSCameraManageComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	const FYSLockOnCameraRule* Rule = IsValid(CombatTarget) ? CombatTarget->FindLockOnCameraRule(OwnerPlayer.Get()) : nullptr;
 
 	AdvanceLockOnCameraRule(Rule);
-	ChaseCamera(GetLockedTarget(), Rule, DeltaTime);
+	// 고정 중에는 락온이 카메라를 돌리지 않는다.
+	if ( HeldBoom.IsValid() == false )
+	{
+		ChaseCamera(GetLockedTarget(), Rule, DeltaTime);
+	}
+
 	TickCameraEffect(DeltaTime);
 }
 
@@ -560,6 +572,48 @@ void UYSCameraManageComponent::TickCursorLean(const FYSCameraEffectParams* Param
 	Boom->TargetOffset = FMath::VInterpTo(Boom->TargetOffset, Target, DeltaTime, Speed);
 }
 
+void UYSCameraManageComponent::TickHoldLocation(const FYSCameraEffectParams* Params, float DeltaTime, float Speed)
+{
+	if ( Params == nullptr || Params->bHoldLocation == false )
+	{
+		ReleaseHoldLocation(true);
+		return;
+	}
+
+	USpringArmComponent* Boom = OwnerPlayer->GetCameraBoom();
+
+	if ( HeldBoom.IsValid() == false )
+	{
+		const FVector Current = Boom->GetComponentLocation();
+
+		HeldBoom = Boom;
+		HeldRelativeLocation = Boom->GetRelativeLocation();
+		Boom->SetUsingAbsoluteLocation(true);
+		Boom->SetWorldLocation(Current);
+	}
+
+	Boom->SetWorldLocation(FMath::VInterpTo(Boom->GetComponentLocation(), Params->HoldLocation, DeltaTime, Speed));
+}
+
+void UYSCameraManageComponent::ReleaseHoldLocation(bool bBlendBack)
+{
+	USpringArmComponent* Boom = HeldBoom.Get();
+	HeldBoom.Reset();
+
+	if ( IsValid(Boom) == false )
+	{
+		return;
+	}
+
+	const FVector Held = Boom->GetComponentLocation();
+
+	Boom->SetUsingAbsoluteLocation(false);
+	Boom->SetRelativeLocation(HeldRelativeLocation);
+
+	// 벌어진 만큼을 주시점 오프셋에 넣는다. TickCursorLean 이 0 으로 되돌리면서 카메라가 따라붙는다.
+	Boom->TargetOffset = bBlendBack ? Boom->TargetOffset + Held - Boom->GetComponentLocation() : FVector::ZeroVector;
+}
+
 void UYSCameraManageComponent::TickCameraEffect(float DeltaTime)
 {
 	const FYSCameraModeRequest* ActiveMode = ResolveActiveMode();
@@ -602,6 +656,7 @@ void UYSCameraManageComponent::TickCameraEffect(float DeltaTime)
 	OwnerPlayer->GetCharacterMovement()->bOrientRotationToMovement = bHasMode ? ActiveMode->Params.bOrientToControlRotation : bOriginControl;
 
 	TickControlPitch(bHasMode ? &ActiveMode->Params : nullptr, DeltaTime, Speed);
+	TickHoldLocation(bHasMode ? &ActiveMode->Params : nullptr, DeltaTime, Speed);
 	TickCursorLean(bHasMode ? &ActiveMode->Params : nullptr, DeltaTime);
 
 	if ( bHasMode == false )

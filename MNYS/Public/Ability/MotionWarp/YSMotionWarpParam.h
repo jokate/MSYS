@@ -72,3 +72,21 @@ public :
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "이동 상한 (cm)", ClampMin = "0"))
 	float MaxDistance = 800.f;
 };
+
+// 베기마다 다른 지점을 준다. 지점은 기준점 방향으로 0도, 오른쪽으로 도는 각도다.
+USTRUCT(BlueprintType, DisplayName = "기준점 둘레 지점까지 모션 워핑 ( 위치 · 회전 )")
+struct MNYS_API FYSMotionWarpParam_AnchorPoint : public FYSMotionWarpParam
+{
+	GENERATED_BODY()
+
+	virtual bool GetWarpTargetData(const UYSGameplayAbility* InAbility, FMotionWarpingTarget& OutTarget) const override;
+	virtual bool RequiresTranslation() const override { return true; }
+
+public :
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "각도"))
+	float Angle = 0.f;
+
+	// 0 이면 기준점 자체다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "반경 (cm)", ClampMin = "0"))
+	float Radius = 500.f;
+};
