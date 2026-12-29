@@ -181,6 +181,9 @@ private:
 
 	// 이 폰이 쓰러질 피해를 한 번 버텼다. 스테이지를 넘는 기록은 런이 가진다.
 	bool bFatalResisted = false;
+	FDelegateHandle FatalHealHandle;
+
+	void HandleHpChangedAfterFatal(const FOnAttributeChangeData& Data);
 
 	// PossessedBy 는 교대마다 온다. 부여 · 스탯 초기화는 한 번만 해야 해서 끝난 것을 기억한다.
 	bool bInitAbilityGiven = false;

@@ -295,6 +295,9 @@ public :
 	/** 부활을 썼다고 적고 저장한다. 런 밖이면 아무것도 하지 않는다. */
 	void MarkRevived(int32 MemberIndex);
 
+	/** 한 프레임에 여러 번 불러도 다음 틱에 한 번만 쓴다. 상자 하나에서 여러 줄을 받으면 편집 알림이 줄마다 온다. 런 밖이면 쓰지 않는다. */
+	void RequestSave();
+
 	int32 GetRiftAlert() const { return RiftAlert; }
 	void SetRiftAlert(int32 Value);
 
@@ -334,8 +337,6 @@ private :
 	void HandleInventoryEdited();
 	void HandleGrowthEdited();
 
-	/** 편집 알림이 한 프레임에 여러 번 와도 다음 틱에 한 번만 쓴다. 상자 하나에서 여러 줄을 받으면 알림이 줄마다 온다. */
-	void RequestSave();
 	void FlushRequestedSave();
 
 	FDelegateHandle InventoryEditedHandle;

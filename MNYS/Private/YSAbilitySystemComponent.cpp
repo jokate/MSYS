@@ -402,9 +402,30 @@ bool UYSAbilitySystemComponent::TryResistFatalDamage()
 	if ( IsValid(Run) )
 	{
 		Run->MarkRevived(MemberIndex);
+		FatalHealHandle = GetGameplayAttributeValueChangeDelegate(UYSCharacterAttributeSetBase::GetHpAttribute()).AddUObject(this, &UYSAbilitySystemComponent::HandleHpChangedAfterFatal);
 	}
 
 	return true;
+}
+
+void UYSAbilitySystemComponent::HandleHpChangedAfterFatal(const FOnAttributeChangeData& Data)
+{
+	// 1 에서 붙잡는 변경도 여기로 온다.
+	if ( Data.NewValue <= FMath::Max(Data.OldValue, 1.f) )
+	{
+		return;
+	}
+
+	GetGameplayAttributeValueChangeDelegate(UYSCharacterAttributeSetBase::GetHpAttribute()).Remove(FatalHealHandle);
+	FatalHealHandle.Reset();
+
+	const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+
+	// 부활 기록은 체력 1 일 때 저장됐다. 다시 저장하지 않으면 이어 할 때 1 로 시작한다.
+	if ( UYSRunSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<UYSRunSubsystem>() : nullptr )
+	{
+		Run->RequestSave();
+	}
 }
 
 bool UYSAbilitySystemComponent::AreInputAbilitiesOnCooldown(const FGameplayTagContainer& InputTags) const
