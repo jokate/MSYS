@@ -66,6 +66,9 @@ public:
 	/** 피해 처리가 때린 쪽에 보내는 이벤트. 패시브 GE 행의 피해 종류 조건을 DamageType 으로 가른다. */
 	int32 HandleDamageEvent(FGameplayTag EventTag, const FGameplayEventData* Payload, EYSDamageType DamageType);
 
+	/** 쓰러질 피해를 받았을 때 부른다. 패시브 GE 표에 Event.OnFatal 행이 있고 이번 런에 안 썼으면 그 이벤트를 쏘고 true. */
+	bool TryResistFatalDamage();
+
 	UYSActionJudge* GetActionJudge();
 
 	/** 태그 계층을 보지 않은 수. Block.Input 이 Block.Input.Action 을 세지 않게 한다. */
@@ -175,6 +178,9 @@ private:
 
 	TWeakObjectPtr<AActor> LastJustAvoidInstigator;
 	bool bLastJustAvoidRanged = false;
+
+	// 이 폰이 쓰러질 피해를 한 번 버텼다. 스테이지를 넘는 기록은 런이 가진다.
+	bool bFatalResisted = false;
 
 	// PossessedBy 는 교대마다 온다. 부여 · 스탯 초기화는 한 번만 해야 해서 끝난 것을 기억한다.
 	bool bInitAbilityGiven = false;

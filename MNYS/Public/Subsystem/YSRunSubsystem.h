@@ -174,6 +174,10 @@ struct FYSRunMember
 	// 최대 체력 대비. 0 이면 쓰러져 있다.
 	UPROPERTY()
 	float HpRatio = 1.f;
+
+	// 이번 런에서 부활을 썼다. 스테이지를 넘어도 남는다.
+	UPROPERTY()
+	bool bReviveUsed = false;
 };
 
 /** 런 배치와 지금 스테이지의 구역 상태를 런 동안 메모리에 두고, 고비마다 런 저장 슬롯에도 쓴다. 런이 끝나면 슬롯을 지운다. */
@@ -284,6 +288,12 @@ public :
 
 	/** 런 효과 목록이 바뀌었다. 대원 스탯 컴포넌트가 구독한다. */
 	FYSOnRunEffectsChanged OnRunEffectsChanged;
+
+	/** 이번 런에 부활이 남았나. 런 밖이면 항상 true. */
+	bool CanRevive(int32 MemberIndex) const;
+
+	/** 부활을 썼다고 적고 저장한다. 런 밖이면 아무것도 하지 않는다. */
+	void MarkRevived(int32 MemberIndex);
 
 	int32 GetRiftAlert() const { return RiftAlert; }
 	void SetRiftAlert(int32 Value);

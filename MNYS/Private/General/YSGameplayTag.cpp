@@ -10,6 +10,7 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(BlockInputAction, "Block.Input.Action");
 	UE_DEFINE_GAMEPLAY_TAG(BlockLockOn, "Block.LockOn");
 	UE_DEFINE_GAMEPLAY_TAG(BlockTargetSwitchManual, "Block.TargetSwitch.Manual");
+	UE_DEFINE_GAMEPLAY_TAG(BlockMemberSwitch, "Block.MemberSwitch");
 	UE_DEFINE_GAMEPLAY_TAG(AcceptAbilityInput, "Accept.AbilityInput");
 	
 	UE_DEFINE_GAMEPLAY_TAG(Event_TraceStart, "Event.TraceStart");
@@ -19,6 +20,7 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(Event_SpawnActor, "Event.SpawnActor");
 	UE_DEFINE_GAMEPLAY_TAG(Event_RunEQS, "Event.RunEQS");
 	
+	UE_DEFINE_GAMEPLAY_TAG(Event_OnFatal, "Event.OnFatal");
 	UE_DEFINE_GAMEPLAY_TAG(Event_OnDead, "Event.OnDead");
 	UE_DEFINE_GAMEPLAY_TAG(Event_OnKill, "Event.OnKill");
 	UE_DEFINE_GAMEPLAY_TAG(Event_DeathComplete, "Event.DeathComplete");

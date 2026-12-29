@@ -17,7 +17,7 @@ class MNYS_API UYSRunSaveData : public USaveGame
 
 public :
 	// 칸 모양을 바꾸면 올린다. 읽을 때 다르면 이어 하지 않고 버린다. 반쯤 맞는 런으로 이어 하면 배치가 어긋난다.
-	static constexpr int32 CurrentVersion = 11;
+	static constexpr int32 CurrentVersion = 12;
 
 	UPROPERTY()
 	int32 Version = 0;

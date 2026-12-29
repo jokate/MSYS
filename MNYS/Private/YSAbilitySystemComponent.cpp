@@ -14,6 +14,7 @@
 #include "Character/YSCharacterPlayer.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
+#include "Character/Components/YSMemberStatComponent.h"
 #include "Data/YSAbilityDataAsset.h"
 #include "General/YSGameplayTag.h"
 #include "General/YSGeneratedGameplayTags.h"
@@ -22,6 +23,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
 #include "TimerManager.h"
+#include "Subsystem/YSRunSubsystem.h"
 #include "Subsystem/YSSquadSubsystem.h"
 
 
@@ -356,6 +358,53 @@ int32 UYSAbilitySystemComponent::HandleDamageEvent(FGameplayTag EventTag, const 
 	}
 
 	return HandledCount;
+}
+
+bool UYSAbilitySystemComponent::TryResistFatalDamage()
+{
+	if ( bFatalResisted || IsValid(GrantAbilityData) == false )
+	{
+		return false;
+	}
+
+	int32 PassiveRows = 0;
+
+	for ( const FYSPassiveEffectRow& Row : GrantAbilityData->GetPassiveEffects() )
+	{
+		PassiveRows += Row.Matches(YSTags::Event_OnFatal, EYSDamageType::None) ? 1 : 0;
+	}
+
+	const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	UYSRunSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<UYSRunSubsystem>() : nullptr;
+	const UYSMemberStatComponent* Stats = GetOwner()->FindComponentByClass<UYSMemberStatComponent>();
+	const int32 MemberIndex = IsValid(Stats) ? Stats->GetMemberIndex() : INDEX_NONE;
+
+	if ( PassiveRows == 0 || ( IsValid(Run) && Run->CanRevive(MemberIndex) == false ) )
+	{
+		return false;
+	}
+
+	// 이벤트를 처리하는 동안 또 맞아도 두 번 들어오지 않는다.
+	bFatalResisted = true;
+
+	FGameplayEventData EventData;
+	EventData.EventTag = YSTags::Event_OnFatal;
+	EventData.Instigator = GetOwner();
+	EventData.Target = GetOwner();
+
+	// 처리 수는 켜진 어빌리티와 패시브 행을 더한 값이다. 일어서는 어빌리티가 안 켜졌으면 쓰지 않은 것으로 두고 그대로 쓰러진다.
+	if ( HandleGameplayEvent(YSTags::Event_OnFatal, &EventData) <= PassiveRows )
+	{
+		bFatalResisted = false;
+		return false;
+	}
+
+	if ( IsValid(Run) )
+	{
+		Run->MarkRevived(MemberIndex);
+	}
+
+	return true;
 }
 
 bool UYSAbilitySystemComponent::AreInputAbilitiesOnCooldown(const FGameplayTagContainer& InputTags) const

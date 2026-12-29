@@ -111,7 +111,17 @@ void UYSCharacterAttributeSetBase::PostAttributeChange(const FGameplayAttribute&
 			return;
 		}
 		
-		SetHp(FMath::Clamp(GetHp() - Damage, 0.f, GetMaxHp()));
+		const float NewHp = FMath::Clamp(GetHp() - Damage, 0.f, GetMaxHp());
+		UYSAbilitySystemComponent* OwnerASC = Cast<UYSAbilitySystemComponent>(TargetASC);
+
+		// 체력이 0 을 거치면 강제 교대와 사망 이벤트가 나간다. 1 에서 붙잡고 일어서는 어빌리티가 채운다.
+		if ( NewHp <= 0.f && GetHp() > 0.f && IsValid(OwnerASC) && OwnerASC->TryResistFatalDamage() )
+		{
+			SetHp(1.f);
+			return;
+		}
+
+		SetHp(NewHp);
 		return;
 	}
 	

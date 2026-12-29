@@ -394,6 +394,24 @@ void UYSRunSubsystem::ReviveFirstDowned()
 	UE_LOG(LogTemp, Log, TEXT("[Run] 부활 — 편성 %d번 %s, 체력 %.0f%%"), UE_PTRDIFF_TO_INT32(Downed - Members.GetData()), *Downed->CharacterRow.ToString(), Downed->HpRatio * 100.f);
 }
 
+bool UYSRunSubsystem::CanRevive(int32 MemberIndex) const
+{
+	return IsRunActive() == false || ( Members.IsValidIndex(MemberIndex) && Members[MemberIndex].bReviveUsed == false );
+}
+
+void UYSRunSubsystem::MarkRevived(int32 MemberIndex)
+{
+	if ( IsRunActive() == false || Members.IsValidIndex(MemberIndex) == false )
+	{
+		return;
+	}
+
+	Members[MemberIndex].bReviveUsed = true;
+
+	// 껐다 켜서 부활을 되찾지 못하게 고비를 기다리지 않고 저장한다.
+	RequestSave();
+}
+
 bool UYSRunSubsystem::HasSavedRun() const
 {
 	return UGameplayStatics::DoesSaveGameExist(GetDefault<UYSDeveloperSettings>()->RunSaveSlotName, 0);

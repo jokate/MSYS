@@ -21,16 +21,17 @@ void UYSGameplayAbility_Hit::ActivateAbility(const FGameplayAbilitySpecHandle Ha
 		return;
 	}
 
-	// 착지 대기 · 다운 유지 노드는 몽타주가 없어 사망 몽타주에 끊기지 않는다.
-	UAbilityTask_WaitGameplayEvent* WaitDead = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, YSTags::Event_OnDead, nullptr, true);
-
-	if ( IsValid(WaitDead) == false )
+	// 착지 대기 · 다운 유지 노드는 몽타주가 없어 사망 · 부활 몽타주에 끊기지 않는다.
+	for ( const FGameplayTag& EndEvent : { YSTags::Event_OnDead.GetTag(), YSTags::Event_OnFatal.GetTag() } )
 	{
-		return;
-	}
+		UAbilityTask_WaitGameplayEvent* WaitEnd = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, EndEvent, nullptr, true);
 
-	WaitDead->EventReceived.AddDynamic(this, &ThisClass::OnOwnerDead);
-	WaitDead->ReadyForActivation();
+		if ( IsValid(WaitEnd) )
+		{
+			WaitEnd->EventReceived.AddDynamic(this, &ThisClass::OnOwnerDead);
+			WaitEnd->ReadyForActivation();
+		}
+	}
 	
 	//_ProcessDamage(TriggerEventData);
 }

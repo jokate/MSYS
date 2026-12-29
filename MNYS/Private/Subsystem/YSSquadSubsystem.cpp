@@ -282,6 +282,14 @@ bool UYSSquadSubsystem::RequestTag(int32 SlotIndex, bool bSwitchAttack)
 		return false;
 	}
 
+	// 붙인 어빌리티가 끝날 때까지 교대하지 않는다. 쓰러져서 하는 강제 교대는 이 함수를 거치지 않는다.
+	const UYSAbilitySystemComponent* ActiveASC = Slots.IsValidIndex(ActiveSlot) ? UYSAbilitySystemComponent::Get(Slots[ActiveSlot].Pawn) : nullptr;
+
+	if ( IsValid(ActiveASC) && ActiveASC->HasMatchingGameplayTag(YSTags::BlockMemberSwitch) )
+	{
+		return false;
+	}
+
 	// 스위치 어택은 게이지를 먼저 확보하고, 실패하면 일반 교대로 강등하지 않고 거절한다 (진입기를 기대한 플레이어가 맨몸으로 맞는 것을 막는다). 태그 교대가 창을 여는 설정이면 남용 제어도 교대 전에 본다.
 	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
 	const bool bOpenWindow = bSwitchAttack && Settings->ShouldOpenSwitchWindow(EYSSwitchTrigger::TagSwap);
