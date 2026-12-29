@@ -39,6 +39,11 @@ bool FYSInteractionCondition_OutOfCombat::IsMet(const AYSPlayerController& Contr
 	return UYSAIPerceptionComponent::IsAnyoneEngagedWith(Controller.GetPawn()) == false;
 }
 
+bool FYSInteractionCondition_HasSortieRoster::IsMet(const AYSPlayerController& Controller, const AActor* Target) const
+{
+	return Controller.GetSortieRoster().IsEmpty() == false;
+}
+
 const FYSInteractionCondition* FindUnmetInteractionCondition(TConstArrayView<FInstancedStruct> Conditions, const AYSPlayerController& Controller, const AActor* Target)
 {
 	for ( const FInstancedStruct& Condition : Conditions )

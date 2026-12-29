@@ -27,14 +27,20 @@ public :
 	/** 편성에 없으면 넣고 있으면 뺀다. 상한을 넘거나 캐릭터 표에 없는 행이면 바꾸지 않는다. */
 	void ToggleSortieRosterMember(FName CharacterRow);
 
+	/** 캐릭터 표에 있고, 해금됐고, 편성에 없고, 자리가 남았다. */
+	bool CanAddToSortieRoster(FName CharacterRow) const;
+
 	const TArray<FName>& GetSortieRoster() const { return SortieRoster; }
+
+	void OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass, const UInputAction* OpenAction);
+
+	/** 화면을 검게 덮고, 덮인 순간 뷰 타깃을 바꾼 뒤 다시 밝힌다. FadeTime 은 어두워지는 시간이자 밝아지는 시간이다. */
+	void FadeToViewTarget(AActor* NewTarget, float FadeTime, FSimpleDelegate OnSwitched = FSimpleDelegate());
 	
 protected :
 	virtual void PlayerTick(float DeltaTime) override;
 
 	void Interact();
-
-	void OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass, const UInputAction* OpenAction);
 
 	/**
 	 * 지금 손이 닿는 대상. 폰과 겹친 대상을 가까운 순으로 낸다.
@@ -85,4 +91,5 @@ private :
 	TWeakObjectPtr<const UObject> ShownPromptTarget;
 	FText ShownPrompt;
 	FText ShownPromptKey;
+	FTimerHandle ViewFadeTimerHandle;
 };

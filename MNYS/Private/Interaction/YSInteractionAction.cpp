@@ -9,6 +9,7 @@
 #include "Stage/YSOutpost.h"
 #include "Subsystem/YSMetaSubsystem.h"
 #include "Subsystem/YSRunSubsystem.h"
+#include "UI/YSPopupWidget.h"
 
 bool FYSInteractionAction_Sortie::Execute(AYSPlayerController& Controller, AActor* Target)
 {
@@ -226,4 +227,15 @@ bool FYSInteractionAction_CollectZoneLoot::Execute(AYSPlayerController& Controll
 	AYSLootChest* Chest = Cast<AYSLootChest>(Target);
 
 	return IsValid(Chest) && Chest->Collect() > 0;
+}
+
+bool FYSInteractionAction_OpenPopup::Execute(AYSPlayerController& Controller, AActor* Target)
+{
+	if ( PopupClass == nullptr )
+	{
+		return false;
+	}
+
+	Controller.OpenPopup(PopupClass, nullptr);
+	return true;
 }

@@ -54,5 +54,15 @@ public :
 	virtual bool IsMet(const AYSPlayerController& Controller, const AActor* Target) const override;
 };
 
+/** 출격 편성에 대원이 한 명 이상 있다. 대상은 보지 않는다. */
+USTRUCT(meta = (DisplayName = "편성 있음"))
+struct MNYS_API FYSInteractionCondition_HasSortieRoster : public FYSInteractionCondition
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool IsMet(const AYSPlayerController& Controller, const AActor* Target) const override;
+};
+
 /** Conditions 중 거짓인 첫 조건. 모두 참이면 nullptr. 상호작용 대상과 팝업이 같이 쓴다. */
 MNYS_API const FYSInteractionCondition* FindUnmetInteractionCondition(TConstArrayView<FInstancedStruct> Conditions, const AYSPlayerController& Controller, const AActor* Target);

@@ -11,6 +11,7 @@
 
 /** 프로젝트 규칙: 이 프로젝트는 DataRegistry 를 기반으로 한다. */
 
+class UAnimSequenceBase;
 class UNiagaraSystem;
 class UGameplayEffect;
 class UYSCombatProfile;
@@ -142,11 +143,23 @@ public :
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Identity")
 	FText DisplayName;
 
+	// 편성 화면에 나오는 캐릭터 소개. 비우면 자리를 접는다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Identity", meta = (DisplayName = "설명", MultiLine = true))
+	FText Description;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Identity")
 	TObjectPtr<UTexture2D> Portrait;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Identity")
 	TSubclassOf<APawn> PawnClass;
+
+	// 편성 화면에서 모델이 나올 때 한 번 하는 모션. 끝 자세가 대기 모션의 첫 자세와 같아야 튀지 않는다. 비우면 바로 대기한다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Identity", meta = (DisplayName = "편성 화면 준비 모션"))
+	TObjectPtr<UAnimSequenceBase> RosterReadyAnimation;
+
+	// 준비 모션 뒤에 반복한다. 비우면 기본 자세로 선다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Identity", meta = (DisplayName = "편성 화면 대기 모션"))
+	TObjectPtr<UAnimSequenceBase> RosterIdleAnimation;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Stat")
 	FYSStatBlock Stats;

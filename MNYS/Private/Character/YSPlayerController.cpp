@@ -11,9 +11,11 @@
 #include "Character/Components/YSTargetingComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "Engine/DataTable.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Interface/YSInteractableObject.h"
 #include "Interaction/YSInteractionCondition.h"
 #include "Subsystem/YSMetaSubsystem.h"
+#include "TimerManager.h"
 #include "UI/YSCombatHUDComponent.h"
 #include "UI/YSCombatHUDWidget.h"
 #include "UI/YSPopupWidget.h"
@@ -149,35 +151,29 @@ void AYSPlayerController::UpdateInteractPrompt()
 	}
 }
 
-void AYSPlayerController::ToggleSortieRosterMember(FName CharacterRow)
+bool AYSPlayerController::CanAddToSortieRoster(FName CharacterRow) const
 {
 	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const UDataTable* Table = Settings->GetCharacterTable();
+	const UYSMetaSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSMetaSubsystem>() : nullptr;
 
+	return Table != nullptr && Table->FindRow<FYSCharacterInfo>(CharacterRow, TEXT("SortieRoster"), false) != nullptr
+		&& Meta != nullptr && Meta->IsUnlocked(CharacterRow)
+		&& SortieRoster.Contains(CharacterRow) == false
+		&& SortieRoster.Num() < Settings->MaxSortieRosterSize;
+}
+
+void AYSPlayerController::ToggleSortieRosterMember(FName CharacterRow)
+{
 	if ( SortieRoster.Remove(CharacterRow) > 0 )
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Roster] %s 뺌. 편성 %d명"), *CharacterRow.ToString(), SortieRoster.Num());
 		return;
 	}
 
-	const UDataTable* Table = Settings->GetCharacterTable();
-
-	if ( Table == nullptr || Table->FindRow<FYSCharacterInfo>(CharacterRow, TEXT("SortieRoster"), false) == nullptr )
+	if ( CanAddToSortieRoster(CharacterRow) == false )
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Roster] 캐릭터 표에 %s 행이 없어 편성에 넣지 않았다."), *CharacterRow.ToString());
-		return;
-	}
-
-	const UYSMetaSubsystem* Meta = GetGameInstance() ? GetGameInstance()->GetSubsystem<UYSMetaSubsystem>() : nullptr;
-
-	if ( Meta == nullptr || Meta->IsUnlocked(CharacterRow) == false )
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Roster] %s 은 아직 해금되지 않아 편성에 넣지 않았다."), *CharacterRow.ToString());
-		return;
-	}
-
-	if ( SortieRoster.Num() >= Settings->MaxSortieRosterSize )
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Roster] 편성이 %d명으로 꽉 차 %s 을 넣지 않았다."), SortieRoster.Num(), *CharacterRow.ToString());
+		UE_LOG(LogTemp, Warning, TEXT("[Roster] %s 을 편성에 넣지 못한다. 표 · 해금 · 상한을 본다."), *CharacterRow.ToString());
 		return;
 	}
 
@@ -216,4 +212,41 @@ void AYSPlayerController::OpenPopup(TSubclassOf<UYSPopupWidget> PopupClass, cons
 	}
 
 	CombatHUDComponent->PushPopup(PopupClass, OpenAction);
+}
+
+void AYSPlayerController::FadeToViewTarget(AActor* NewTarget, float FadeTime, FSimpleDelegate OnSwitched)
+{
+	if ( PlayerCameraManager == nullptr )
+	{
+		return;
+	}
+
+	const auto Switch = [this, Target = TWeakObjectPtr<AActor>(NewTarget), FadeTime, OnSwitched]()
+	{
+		if ( PlayerCameraManager == nullptr )
+		{
+			return;
+		}
+
+		if ( Target.IsValid() )
+		{
+			SetViewTarget(Target.Get());
+			PlayerCameraManager->SetGameCameraCutThisFrame();
+		}
+
+		OnSwitched.ExecuteIfBound();
+		PlayerCameraManager->StartCameraFade(1.f, 0.f, FadeTime, FLinearColor::Black);
+	};
+
+	// 덮는 중에 다시 불리면 앞의 전환을 버리고 지금 밝기에서 이어 덮는다.
+	GetWorldTimerManager().ClearTimer(ViewFadeTimerHandle);
+
+	if ( FadeTime <= 0.f )
+	{
+		Switch();
+		return;
+	}
+
+	PlayerCameraManager->StartCameraFade(PlayerCameraManager->FadeAmount, 1.f, FadeTime, FLinearColor::Black, false, true);
+	GetWorldTimerManager().SetTimer(ViewFadeTimerHandle, FTimerDelegate::CreateWeakLambda(this, Switch), FadeTime, false);
 }

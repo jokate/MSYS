@@ -8,6 +8,7 @@
 
 class AYSPlayerController;
 class UGameplayEffect;
+class UYSPopupWidget;
 
 /**
  * 상호작용 대상이 눌렸을 때 하는 일. 새 상호작용은 이 구조체를 하나 더 만든다.
@@ -157,4 +158,17 @@ struct MNYS_API FYSInteractionAction_CollectZoneLoot : public FYSInteractionActi
 
 public :
 	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
+};
+
+/** 팝업을 연다. 여는 조건은 팝업이 갖는다. */
+USTRUCT(meta = (DisplayName = "팝업 열기"))
+struct MNYS_API FYSInteractionAction_OpenPopup : public FYSInteractionAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool Execute(AYSPlayerController& Controller, AActor* Target) override;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Interaction", meta = (DisplayName = "팝업"))
+	TSubclassOf<UYSPopupWidget> PopupClass;
 };
