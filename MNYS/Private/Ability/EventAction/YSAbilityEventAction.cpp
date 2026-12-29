@@ -593,7 +593,7 @@ bool UYSAbilityEventAction_SaveAbilityRecord::Execute_Implementation(UYSGameplay
 
 	if ( ASC->HasMatchingGameplayTag(YSTags::State_Save_TripleEcho) )
 	{
-		SaveComponent->ExecuteTripleEcho(Technique);
+		SaveComponent->ReleaseToNearby(Technique);
 	}
 
 	return true;

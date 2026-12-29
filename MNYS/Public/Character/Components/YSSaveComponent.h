@@ -74,11 +74,14 @@ public:
 	/** 분신 한 체를 바로 낸다. 타겟이 없으면 주인 앞에 나온다. */
 	AYSSaveEcho* SpawnEcho(const FYSSavedTechnique& Technique, AActor* Target, const FYSSpawnActorConfig& Config);
 
-	/** 삼백의 참격 버프 중에 낸 공격을 분신 한 체가 바로 재현한다. */
-	void ExecuteTripleEcho(const FYSSavedTechnique& Technique);
+	/** 주변 적마다 분신 한 체를 예약한다. 동시에 나오는 수는 MaxOverdriveEchoes 를 넘지 않는다. */
+	void ReleaseToNearby(const FYSSavedTechnique& Technique);
 
 	/** 분신이 스폰 초기화에서 부른다. */
 	bool TakeEchoRequest(FYSEchoRequest& OutRequest);
+
+	/** 분신이 풀로 돌아갈 때 부른다. */
+	void NotifyEchoReturned(AYSSaveEcho* Echo);
 
 protected:
 	virtual void BeginPlay() override;
@@ -86,14 +89,23 @@ protected:
 
 	void HandleAbilityHit(UYSGameplayAbility* Ability, const TArray<FHitResult>& HitResults);
 
+	UFUNCTION()
+	void HandleTagStateChanged(const FGameplayTag& Tag, bool bTagExists);
+
+	void PumpEchoQueue();
+
 	UYSAbilitySystemComponent* GetOwnerASC() const;
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Save", meta = (DisplayName = "맞힌 공격이 없을 때 쓸 기술"))
 	FYSSavedTechnique DefaultTechnique;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (DisplayName = "삼백의 참격 분신 스폰 설정"))
-	FYSSpawnActorConfig TripleEchoSpawnConfig;
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Save", meta = (DisplayName = "오버드라이브 분신 스폰 설정"))
+	FYSSpawnActorConfig OverdriveSpawnConfig;
+
+	// 분신 하나는 스켈레탈 메시와 어빌리티 컴포넌트를 하나씩 쓴다. 적이 늘어도 이 수에서 멈춘다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Save", meta = (DisplayName = "오버드라이브 동시 분신 상한", ClampMin = "1"))
+	int32 MaxOverdriveEchoes = 6;
 
 private :
 	FYSSavedTechnique PendingTechnique;
@@ -101,4 +113,8 @@ private :
 
 	// SpawnEcho 가 스폰을 부르는 동안에만 차 있다.
 	TOptional<FYSEchoRequest> SpawningRequest;
+
+	// 적 하나에 한 칸이다. 순서대로 나온다.
+	TArray<FYSEchoRequest> EchoQueue;
+	TArray<TWeakObjectPtr<AYSSaveEcho>> ActiveOverdriveEchoes;
 };

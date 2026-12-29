@@ -142,6 +142,11 @@ void AYSSaveEcho::SetPoolActive(bool bActive)
 		
 		GetCharacterMovement()->DisableMovement();
 		GetCharacterMovement()->StopMovementImmediately();
+
+		if ( UYSSaveComponent* SaveComponent = UYSSaveComponent::Get(Master.Get()) )
+		{
+			SaveComponent->NotifyEchoReturned(this);
+		}
 	}
 }
 
