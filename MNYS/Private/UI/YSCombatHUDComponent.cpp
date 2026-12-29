@@ -97,6 +97,9 @@ void UYSCombatHUDComponent::BeginPlay()
 
 	HUDWidget->AddToViewport();
 
+	// 팝업을 연 채 레벨을 넘기면 뷰포트에 메뉴용 마우스 설정이 남는다.
+	ApplyGameInput();
+
 	if ( UCommonActivatableWidgetStack* Stack = HUDWidget->GetPopupStack() )
 	{
 		DisplayedPopupHandle = Stack->OnDisplayedWidgetChanged().AddUObject(this, &UYSCombatHUDComponent::HandleDisplayedPopupChanged);
@@ -729,11 +732,21 @@ void UYSCombatHUDComponent::HandleDisplayedPopupChanged(UCommonActivatableWidget
 	UGameplayStatics::SetGamePaused(this, Popup != nullptr && Popup->PausesGame());
 
 	// 스택이 비면 CommonUI 는 입력 설정을 되돌리지 않는다. 게임 입력으로 돌린다.
-	if ( Shown == nullptr && IsValid(HUDWidget) )
+	if ( Shown == nullptr )
 	{
-		if ( UCommonUIActionRouterBase* Router = UCommonUIActionRouterBase::Get(*HUDWidget) )
-		{
-			Router->SetActiveUIInputConfig(FUIInputConfig(ECommonInputMode::Game, EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown));
-		}
+		ApplyGameInput();
+	}
+}
+
+void UYSCombatHUDComponent::ApplyGameInput() const
+{
+	if ( IsValid(HUDWidget) == false )
+	{
+		return;
+	}
+
+	if ( UCommonUIActionRouterBase* Router = UCommonUIActionRouterBase::Get(*HUDWidget) )
+	{
+		Router->SetActiveUIInputConfig(FUIInputConfig(ECommonInputMode::Game, EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown));
 	}
 }

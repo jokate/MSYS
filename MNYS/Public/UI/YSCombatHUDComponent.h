@@ -103,6 +103,7 @@ private :
 
 	// 팝업: 맨 위 팝업의 값으로 멈추고, 스택이 비면 게임 입력으로 돌린다.
 	void HandleDisplayedPopupChanged(UCommonActivatableWidget* Shown);
+	void ApplyGameInput() const;
 
 private :
 	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "전투 HUD 위젯"))

@@ -15,9 +15,9 @@ namespace
 	class FYSPopupShortcutKeyProcessor : public IInputProcessor
 	{
 	public :
-		FYSPopupShortcutKeyProcessor(UYSPopupWidget& InPopup, TMap<FKey, TWeakObjectPtr<const UInputAction>>&& InKeys)
+		FYSPopupShortcutKeyProcessor(UYSPopupWidget& InPopup, TArray<TWeakObjectPtr<const UInputAction>>&& InActions)
 			: Popup(&InPopup)
-			, Keys(MoveTemp(InKeys))
+			, Actions(MoveTemp(InActions))
 		{
 		}
 
@@ -28,14 +28,20 @@ namespace
 		virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override
 		{
 			UYSPopupWidget* Target = Popup.Get();
-			const TWeakObjectPtr<const UInputAction>* Action = Keys.Find(InKeyEvent.GetKey());
 
-			if ( Target == nullptr || InKeyEvent.IsRepeat() || Action == nullptr || !IsGameWindowActive(SlateApp, *Target) )
+			if ( Target == nullptr || InKeyEvent.IsRepeat() || !IsGameWindowActive(SlateApp, *Target) )
 			{
 				return false;
 			}
 
-			Target->HandleShortcut(Action->Get());
+			const UInputAction* Action = FindAction(*Target, InKeyEvent.GetKey());
+
+			if ( Action == nullptr )
+			{
+				return false;
+			}
+
+			Target->HandleShortcut(Action);
 			return true;
 		}
 
@@ -45,6 +51,28 @@ namespace
 		}
 
 	private :
+		// 누를 때 찾는다. 팝업이 켜는 매핑 컨텍스트는 열린 순간에는 아직 반영되지 않는다.
+		const UInputAction* FindAction(const UYSPopupWidget& Target, const FKey& Key) const
+		{
+			const ULocalPlayer* LocalPlayer = Target.GetOwningLocalPlayer();
+			const UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer != nullptr ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+
+			if ( InputSubsystem == nullptr )
+			{
+				return nullptr;
+			}
+
+			for ( const TWeakObjectPtr<const UInputAction>& Action : Actions )
+			{
+				if ( Action.IsValid() && InputSubsystem->QueryKeysMappedToAction(Action.Get()).Contains(Key) )
+				{
+					return Action.Get();
+				}
+			}
+
+			return nullptr;
+		}
+
 		// 에디터는 PIE 와 Slate 를 같이 쓴다. 게임 창이 앞에 있을 때만 받아 에디터 창의 Tab 을 빼앗지 않는다.
 		static bool IsGameWindowActive(FSlateApplication& SlateApp, const UYSPopupWidget& Target)
 		{
@@ -56,7 +84,7 @@ namespace
 		}
 
 		TWeakObjectPtr<UYSPopupWidget> Popup;
-		TMap<FKey, TWeakObjectPtr<const UInputAction>> Keys;
+		TArray<TWeakObjectPtr<const UInputAction>> Actions;
 	};
 }
 
@@ -100,39 +128,30 @@ const FYSInteractionCondition* UYSPopupWidget::FindUnmetOpenCondition(const AYSP
 
 void UYSPopupWidget::StartShortcutKeyProcessor()
 {
-	const ULocalPlayer* LocalPlayer = GetOwningLocalPlayer();
-	const UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer != nullptr ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
-
-	if ( InputSubsystem == nullptr || ShortcutKeyProcessor.IsValid() || !FSlateApplication::IsInitialized() )
+	if ( ShortcutKeyProcessor.IsValid() || !FSlateApplication::IsInitialized() )
 	{
 		return;
 	}
 
-	// 지금 켜진 매핑 컨텍스트에서 찾는다. 키를 바꾸면 다음에 열 때 따라간다.
 	TArray<const UInputAction*> Actions;
 	GetShortcutActions(Actions);
 
-	TMap<FKey, TWeakObjectPtr<const UInputAction>> Keys;
+	TArray<TWeakObjectPtr<const UInputAction>> ValidActions;
 
 	for ( const UInputAction* Action : Actions )
 	{
-		if ( Action == nullptr )
+		if ( Action != nullptr )
 		{
-			continue;
-		}
-
-		for ( const FKey& Key : InputSubsystem->QueryKeysMappedToAction(Action) )
-		{
-			Keys.Add(Key, Action);
+			ValidActions.Add(Action);
 		}
 	}
 
-	if ( Keys.IsEmpty() )
+	if ( ValidActions.IsEmpty() )
 	{
 		return;
 	}
 
-	ShortcutKeyProcessor = MakeShared<FYSPopupShortcutKeyProcessor>(*this, MoveTemp(Keys));
+	ShortcutKeyProcessor = MakeShared<FYSPopupShortcutKeyProcessor>(*this, MoveTemp(ValidActions));
 	FSlateApplication::Get().RegisterInputPreProcessor(ShortcutKeyProcessor, 0);
 }
 
