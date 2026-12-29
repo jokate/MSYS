@@ -231,6 +231,20 @@ public :
 	virtual bool Execute_Implementation(UYSGameplayAbility* OwningAbility, const FGameplayEventData& EventData) override;
 };
 
+UCLASS(DisplayName = "세이브 소환 (혼)")
+class MNYS_API UYSAbilityEventAction_SummonSave : public UYSAbilityEventAction
+{
+	GENERATED_BODY()
+
+public :
+	virtual bool Execute_Implementation(UYSGameplayAbility* OwningAbility, const FGameplayEventData& EventData) override;
+
+protected :
+	// 한 칸에 분신 한 체다. 누구를 때릴지는 그래프의 타겟 행동이 정한다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Save", meta = (DisplayName = "분신 스폰 설정"))
+	TArray<FYSSpawnActorConfig> EchoConfigs;
+};
+
 UCLASS(DisplayName = "랜딩 이벤트 발생")
 class MNYS_API UYSAbilityEventAction_LandingEvent : public UYSAbilityEventAction
 {

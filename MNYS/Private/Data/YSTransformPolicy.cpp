@@ -56,6 +56,31 @@ FVector FYSLocationPolicy_HitResult::GetLocation(const FYSTransformPolicyContext
 	return Context.HitResult->ImpactPoint;
 }
 
+FVector FYSLocationPolicy_TargetFront::GetLocation(const FYSTransformPolicyContext& Context) const
+{
+	const AActor* Owner = Context.OwnerActor;
+	const AActor* Target = Context.TargetActor;
+
+	if ( IsValid(Target) == false )
+	{
+		return Owner->GetActorLocation() + Owner->GetActorForwardVector() * Distance;
+	}
+
+	FVector ToOwner = ( Owner->GetActorLocation() - Target->GetActorLocation() ).GetSafeNormal2D();
+
+	if ( ToOwner.IsNearlyZero() )
+	{
+		ToOwner = -Owner->GetActorForwardVector();
+	}
+
+	const float Reach = Target->GetSimpleCollisionRadius() + Distance;
+	FVector Location = Target->GetActorLocation() + ToOwner.RotateAngleAxis(AngleOffset, FVector::UpVector) * Reach;
+
+	// 타겟과 키가 달라도 발 높이를 맞춘다.
+	Location.Z += Owner->GetSimpleCollisionHalfHeight() - Target->GetSimpleCollisionHalfHeight();
+	return Location;
+}
+
 FRotator FYSRotationPolicy_Socket::GetRotation(const FYSTransformPolicyContext& Context) const
 {
 	AYSCharacterBase* Character = Cast<AYSCharacterBase>(Context.OwnerActor);

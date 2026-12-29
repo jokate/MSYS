@@ -6,7 +6,6 @@
 #include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
 #include "Character/Components/YSSaveComponent.h"
-#include "Character/Components/YSCombatTargetComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -39,14 +38,18 @@ AActor* AYSSaveEcho::GetDamageInstigator() const
 {
 	return Master.Get();
 }
-bool AYSSaveEcho::Initialize(ACharacter* InMaster, const FYSSavedTechnique& InTechnique)
+bool AYSSaveEcho::Initialize(ACharacter* InMaster, const FYSEchoRequest& InRequest)
 {
-	if ( IsValid(InMaster) == false || InTechnique.IsValid() == false )
+	if ( IsValid(InMaster) == false || InRequest.Technique.IsValid() == false )
 	{
 		return false;
 	}
 
 	Master = InMaster;
+	Request = InRequest;
+
+	// 타겟과 키가 다르면 위아래로 기운 채 스폰된다.
+	SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
 	MirrorAppearance(InMaster);
 	
 	if ( AbilitySystemComponent->AbilityActorInfo.IsValid() == false )
@@ -57,7 +60,7 @@ bool AYSSaveEcho::Initialize(ACharacter* InMaster, const FYSSavedTechnique& InTe
 	
 	AbilitySystemComponent->SetLooseGameplayTagCount(YSTags::State_Echo, 1);
 
-	FGameplayAbilitySpec Spec(InTechnique.AbilityClass, 1);
+	FGameplayAbilitySpec Spec(Request.Technique.AbilityClass, 1);
 	ReplayHandle = AbilitySystemComponent->GiveAbility(Spec);
 
 	AbilitySystemComponent->OnAbilityEnded.AddUObject(this, &AYSSaveEcho::OnReplayEnded);
@@ -66,8 +69,7 @@ bool AYSSaveEcho::Initialize(ACharacter* InMaster, const FYSSavedTechnique& InTe
 	{
 		UYSObjectPoolingSubsystem::ReturnToPool(this);
 	}), MaxLifeTime, false);
-	
-	SavedTechnique = InTechnique;
+
 	return true;
 }
 
@@ -101,14 +103,14 @@ bool AYSSaveEcho::OnSpawnInitialize(AActor* InOwnerActor, AActor* InInstigator, 
 	ACharacter* InMaster = Cast<ACharacter>(InOwnerActor);
 	UYSSaveComponent* SaveComponent = UYSSaveComponent::Get(InOwnerActor);
 
-	FYSSavedTechnique Technique;
+	FYSEchoRequest NewRequest;
 
-	if ( IsValid(InMaster) == false || IsValid(SaveComponent) == false || SaveComponent->TakeEchoTechnique(HitContext, Technique) == false )
+	if ( IsValid(InMaster) == false || IsValid(SaveComponent) == false || SaveComponent->TakeEchoRequest(NewRequest) == false )
 	{
 		return false;
 	}
 
-	return Initialize(InMaster, Technique);
+	return Initialize(InMaster, NewRequest);
 }
 
 void AYSSaveEcho::SetPoolActive(bool bActive)
@@ -120,11 +122,9 @@ void AYSSaveEcho::SetPoolActive(bool bActive)
 		// 이벤트로 활성하는 이유 — TryActivateAbility 로는 시작 노드를 전달할 방법이 없고, 활성 후에 ActivePlayback 을 따로 부르면 0번 몽타주가 한 프레임 재생됐다 끊긴다.
 		FGameplayEventData EventData;
 		EventData.EventTag = YSTags::Event_Replay;
-		EventData.EventMagnitude = SavedTechnique.PlaybackIndex;
+		EventData.EventMagnitude = Request.Technique.PlaybackIndex;
 		EventData.Instigator = Master.Get();
-		// 재현 공격은 분신이 나온 순간 플레이어의 현재 전투 타겟을 본다.
-		const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::GetLocalPlayer(this);
-		EventData.Target = IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr;
+		EventData.Target = Request.Target.Get();
 
 		AbilitySystemComponent->TriggerAbilityFromGameplayEvent(
 			ReplayHandle, AbilitySystemComponent->AbilityActorInfo.Get(),

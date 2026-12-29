@@ -87,6 +87,23 @@ struct MNYS_API FYSLocationPolicy_HitResult : public FYSLocationPolicyBase
 	virtual FVector GetLocation(const FYSTransformPolicyContext& Context) const override;
 };
 
+USTRUCT(DisplayName = "타겟 앞")
+struct MNYS_API FYSLocationPolicy_TargetFront : public FYSLocationPolicyBase
+{
+	GENERATED_BODY()
+
+	virtual FVector GetLocation(const FYSTransformPolicyContext& Context) const override;
+
+protected :
+	// 타겟 몸통 바깥에서 잰다. 타겟이 없으면 주인 앞으로 이만큼이다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Target", meta = (DisplayName = "거리 (cm)", ClampMin = "0"))
+	float Distance = 120.f;
+
+	// 0 이면 타겟에서 주인을 보는 쪽이다. 두 체를 낼 때 좌우로 벌린다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Target", meta = (DisplayName = "옆으로 도는 각도"))
+	float AngleOffset = 0.f;
+};
+
 
 USTRUCT(BlueprintType, DisplayName = "기본 회전")
 struct MNYS_API FYSRotationPolicyBase

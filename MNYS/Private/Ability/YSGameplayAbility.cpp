@@ -711,6 +711,9 @@ void UYSGameplayAbility::SetupPlayBack(const FGameplayEventData* TriggerEventDat
 	{
 		StartIndex = FMath::RoundToInt(TriggerEventData->EventMagnitude);
 		PlaybackContext->Target = const_cast<AActor*>(TriggerEventData->Target.Get());
+
+		// 비우면 판정 몽타주가 플레이어의 현재 타겟을 본다.
+		PlaybackContext->FacingTarget = PlaybackContext->Target;
 	}
 
 	ActivePlayback(PlaybackArray.IsValidIndex(StartIndex) ? StartIndex : 0);

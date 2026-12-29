@@ -6,7 +6,7 @@
 #include "YSAbilitySystemComponent.h"
 #include "Ability/YSGameplayAbility.h"
 #include "AttackableActor/YSSaveEcho.h"
-#include "General/YSGameplayTag.h"
+#include "Character/Components/YSCombatTargetComponent.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
 
 
@@ -19,23 +19,15 @@ void FYSSavedTechnique::Reset()
 {
 	AbilityClass = nullptr;
 	PlaybackIndex = INDEX_NONE;
-	SavedMultiplier = 1.f;
 }
-
 
 UYSSaveComponent* UYSSaveComponent::Get(AActor* Owner)
 {
-	if ( IsValid(Owner) == false )
-	{
-		return nullptr;
-	}
-
-	return Owner->FindComponentByClass<UYSSaveComponent>();
+	return IsValid(Owner) ? Owner->FindComponentByClass<UYSSaveComponent>() : nullptr;
 }
 
 UYSSaveComponent::UYSSaveComponent()
 {
-	// 슬롯은 사건이 있을 때만 바뀐다. 매 프레임 볼 것이 없다.
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
@@ -43,210 +35,28 @@ void UYSSaveComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	SavedTechniques.SetNum(MaxSlotCount);
-	RefreshStateTags();
-
 	if ( UYSAbilitySystemComponent* ASC = GetOwnerASC() )
 	{
-		ASC->OnGameplayTagStateChanged.AddUniqueDynamic(this, &UYSSaveComponent::HandleTagStateChanged);
 		ASC->OnAbilityHit.AddUObject(this, &UYSSaveComponent::HandleAbilityHit);
 	}
-
-	RefreshStateTags();
-}
-
-bool UYSSaveComponent::HasSavedTechnique() const
-{
-	for (const FYSSavedTechniqueSlot& Slot : SavedTechniques)
-	{
-		if ( Slot.SavedTechnique.IsValid() )
-		{
-			return true;
-		}
-	}
-	
-	return false;
-}
-
-bool UYSSaveComponent::IsSlotFull() const
-{
-	for ( const FYSSavedTechniqueSlot& Slot : SavedTechniques )
-	{
-		if ( Slot.SavedTechnique.IsValid() == false )
-		{
-			return false;
-		}
-	}
-	
-	return true;
 }
 
 void UYSSaveComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if ( UYSAbilitySystemComponent* ASC = GetOwnerASC() )
 	{
-		ASC->OnGameplayTagStateChanged.RemoveDynamic(this, &UYSSaveComponent::HandleTagStateChanged);
 		ASC->OnAbilityHit.RemoveAll(this);
 	}
-
-	QueuedEchoTechniques.Empty();
 
 	Super::EndPlay(EndPlayReason);
 }
 
-void UYSSaveComponent::MarkSavable(TSubclassOf<UYSGameplayAbility> AbilityClass, int32 PlaybackIndex, float Multiplier)
+void UYSSaveComponent::MarkSavable(const FYSSavedTechnique& Technique)
 {
-	if ( AbilityClass == nullptr || PlaybackIndex == INDEX_NONE )
+	if ( Technique.IsValid() )
 	{
-		return;
+		PendingTechnique = Technique;
 	}
-
-	UWorld* World = GetWorld();
-
-	if ( IsValid(World) == false )
-	{
-		return;
-	}
-
-	// 최신 거로 덮어쓰긴 할 거임.
-	PendingTechnique = FYSSavedTechnique(AbilityClass, PlaybackIndex, Multiplier);
-	RefreshStateTags();
-	OnSaveStateChanged.Broadcast();
-}
-
-bool UYSSaveComponent::TryCommitPending()
-{
-	if ( PendingTechnique.IsValid() == false )
-	{
-		return false;
-	}
-
-	// 찼으면 저장 데이터를 소진하지 않는 이상 절대 소모 불가.
-	if ( IsSlotFull() )
-	{
-		return false;
-	}
-
-	bool bIsSavedComplete = false;
-	for ( FYSSavedTechniqueSlot& Slot : SavedTechniques )
-	{
-		
-		bool bTimeCondition = Slot.LastUsedTime == 0 || (GetWorld()->GetTimeSeconds() - Slot.LastUsedTime) >= SaveCooldown;
-		if ( Slot.SavedTechnique.IsValid() == false && bTimeCondition )
-		{
-			Slot.SavedTechnique = PendingTechnique;
-			bIsSavedComplete = true;
-			break;
-		}
-	}
-	
-	if (!bIsSavedComplete)
-		return false;
-	
-	RefreshStateTags();
-	OnSaveStateChanged.Broadcast();
-
-	return true;
-}
-
-bool UYSSaveComponent::TryConsumeSlot(FYSSavedTechnique& OutTechnique)
-{
-	if ( HasSavedTechnique() == false )
-	{
-		return false;
-	}
-	
-	for ( FYSSavedTechniqueSlot& Slot : SavedTechniques )
-	{
-		if ( Slot.SavedTechnique.IsValid() )
-		{
-			OutTechnique = Slot.SavedTechnique;
-			Slot.SavedTechnique.Reset();
-			Slot.LastUsedTime = GetWorld()->GetTimeSeconds();
-			break;
-		}
-	}
-
-	RefreshStateTags();
-	OnSaveStateChanged.Broadcast();
-
-	return true;
-}
-
-bool UYSSaveComponent::TakeEchoTechnique(const TSharedPtr<FYSAbilityHitContext>& HitContext, FYSSavedTechnique& OutTechnique)
-{
-	// 대기 스폰이 히트 기록을 쥐고 있으므로, 기록이 사라진 항목은 스폰이 오지 않는다.
-	QueuedEchoTechniques.RemoveAll([](const TPair<FYSSavedTechnique, TWeakPtr<FYSAbilityHitContext>>& Queued)
-	{
-		return Queued.Value.IsValid() == false;
-	});
-
-	const int32 QueuedIndex = HitContext.IsValid() == false ? INDEX_NONE : QueuedEchoTechniques.IndexOfByPredicate(
-		[&HitContext](const TPair<FYSSavedTechnique, TWeakPtr<FYSAbilityHitContext>>& Queued)
-		{
-			return Queued.Value.Pin() == HitContext;
-		});
-
-	if ( QueuedIndex == INDEX_NONE )
-	{
-		return TryConsumeSlot(OutTechnique);
-	}
-
-	const FYSSavedTechnique Technique = QueuedEchoTechniques[QueuedIndex].Key;
-	QueuedEchoTechniques.RemoveAt(QueuedIndex);
-
-	// 궁극기가 끝나 취소된 참격은 슬롯으로 넘어가지 않는다.
-	if ( Technique.IsValid() == false )
-	{
-		return false;
-	}
-
-	OutTechnique = Technique;
-	return true;
-}
-
-void UYSSaveComponent::ExecuteTripleEcho(const FYSSavedTechnique& Technique, const TSharedPtr<FYSAbilityHitContext>& HitContext)
-{
-	AActor* Owner = GetOwner();
-	if ( IsValid(Owner) == false || Technique.IsValid() == false || HitContext.IsValid() == false || TripleEchoSpawnConfig.ActorClass == nullptr )
-	{
-		return;
-	}
-
-	QueuedEchoTechniques.Emplace(Technique, HitContext);
-	UYSBlueprintFunctionLibrary::SpawnByConfig(this, TripleEchoSpawnConfig, FYSTransformPolicyContext(Owner), nullptr, HitContext);
-}
-
-void UYSSaveComponent::CancelPendingEchoes()
-{
-	// 지우지 않고 비워 둔다. 스폰 타이머는 그대로 돌아 분신이 와서 찾으므로, 없으면 슬롯을 꺼내 버린다.
-	for ( TPair<FYSSavedTechnique, TWeakPtr<FYSAbilityHitContext>>& Queued : QueuedEchoTechniques )
-	{
-		Queued.Key.Reset();
-	}
-}
-
-void UYSSaveComponent::HandleTagStateChanged(const FGameplayTag& Tag, bool bTagExists)
-{
-	if ( Tag != YSTags::State_Save_TripleEcho || bTagExists )
-	{
-		return;
-	}
-
-	CancelPendingEchoes();
-}
-
-void UYSSaveComponent::SetMaxSlotCount(int32 NewMax)
-{
-	MaxSlotCount = FMath::Max(1, NewMax);
-	
-	while ( SavedTechniques.Num() > MaxSlotCount )
-	{
-		SavedTechniques.RemoveAt(0);
-	}
-
-	RefreshStateTags();
-	OnSaveStateChanged.Broadcast();
 }
 
 void UYSSaveComponent::HandleAbilityHit(UYSGameplayAbility* Ability, const TArray<FHitResult>& HitResults)
@@ -261,34 +71,51 @@ void UYSSaveComponent::HandleAbilityHit(UYSGameplayAbility* Ability, const TArra
 		return;
 	}
 
-	// 다단 히트가 같은 기술로 슬롯을 둘 채우지 않게, 넣든 못 넣든 대기는 비운다.
-	TryCommitPending();
-	ClearPending();
-}
-
-void UYSSaveComponent::ClearPending()
-{
-	if ( PendingTechnique.IsValid() == false )
-	{
-		return;
-	}
-
+	LastHitTechnique = PendingTechnique;
 	PendingTechnique.Reset();
-
-	RefreshStateTags();
-	OnSaveStateChanged.Broadcast();
 }
 
-void UYSSaveComponent::RefreshStateTags()
+const FYSSavedTechnique& UYSSaveComponent::GetTechnique() const
 {
-	UYSAbilitySystemComponent* ASC = GetOwnerASC();
+	return LastHitTechnique.IsValid() ? LastHitTechnique : DefaultTechnique;
+}
 
-	if ( IsValid(ASC) == false )
+AYSSaveEcho* UYSSaveComponent::SpawnEcho(const FYSSavedTechnique& Technique, AActor* Target, const FYSSpawnActorConfig& Config)
+{
+	AActor* Owner = GetOwner();
+
+	if ( IsValid(Owner) == false || Technique.IsValid() == false )
 	{
-		return;
+		return nullptr;
 	}
-	
-	ASC->SetLooseGameplayTagCount(YSTags::State_Save_HasSlot, HasSavedTechnique() ? 1 : 0);
+
+	// 분신은 스폰 안에서 요청을 가져간다. 지연 스폰이면 그때 요청이 비어 있어 지연을 쓰지 않는다.
+	FYSSpawnActorConfig InstantConfig = Config;
+	InstantConfig.SpawnDelay = 0.f;
+
+	SpawningRequest = FYSEchoRequest(Technique, Target);
+	AActor* Echo = UYSBlueprintFunctionLibrary::SpawnByConfig(this, InstantConfig, FYSTransformPolicyContext(Owner, Target), nullptr, nullptr);
+	SpawningRequest.Reset();
+
+	return Cast<AYSSaveEcho>(Echo);
+}
+
+bool UYSSaveComponent::TakeEchoRequest(FYSEchoRequest& OutRequest)
+{
+	if ( SpawningRequest.IsSet() == false )
+	{
+		return false;
+	}
+
+	OutRequest = SpawningRequest.GetValue();
+	SpawningRequest.Reset();
+	return true;
+}
+
+void UYSSaveComponent::ExecuteTripleEcho(const FYSSavedTechnique& Technique)
+{
+	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(GetOwner());
+	SpawnEcho(Technique, IsValid(CombatTarget) ? CombatTarget->GetCurrentTarget() : nullptr, TripleEchoSpawnConfig);
 }
 
 UYSAbilitySystemComponent* UYSSaveComponent::GetOwnerASC() const

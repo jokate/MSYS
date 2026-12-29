@@ -544,46 +544,58 @@ bool UYSAbilityEventAction_ConsumeResource::Execute_Implementation(UYSGameplayAb
 	return true;
 }
 
-bool UYSAbilityEventAction_SaveAbilityRecord::Execute_Implementation(UYSGameplayAbility* OwningAbility,
+bool UYSAbilityEventAction_SummonSave::Execute_Implementation(UYSGameplayAbility* OwningAbility,
 	const FGameplayEventData& EventData)
 {
 	if ( IsValid(OwningAbility) == false )
-		return false;
-	
-	AActor* AvatarActor = OwningAbility->GetAvatarActorFromActorInfo();
-	
-	if ( IsValid(AvatarActor) == false )
-	{
-		return false;
-	}
-	
-	UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(AvatarActor);
-	if ( IsValid(ASC) == false )
 	{
 		return false;
 	}
 
-	// 분신이 재현 중 다시 Record 를 쏘면 분신이 분신을 낳는다. 여기서 끊는다.
-	if ( ASC->HasMatchingGameplayTag(YSTags::State_Echo) )
-	{
-		return false;
-	}
+	UYSSaveComponent* SaveComponent = UYSSaveComponent::Get(OwningAbility->GetAvatarActorFromActorInfo());
 
-	UYSSaveComponent* SaveComponent = UYSSaveComponent::Get(AvatarActor);
 	if ( IsValid(SaveComponent) == false )
 	{
 		return false;
 	}
-	
-	
+
+	const TSharedPtr<FYSPlaybackContext>& Context = OwningAbility->GetAbilityPlaybackContext();
+	AActor* Target = Context.IsValid() ? Context->Target.Get() : nullptr;
+
+	for ( const FYSSpawnActorConfig& Config : EchoConfigs )
+	{
+		SaveComponent->SpawnEcho(SaveComponent->GetTechnique(), Target, Config);
+	}
+
+	return true;
+}
+
+bool UYSAbilityEventAction_SaveAbilityRecord::Execute_Implementation(UYSGameplayAbility* OwningAbility,
+	const FGameplayEventData& EventData)
+{
+	if ( IsValid(OwningAbility) == false )
+	{
+		return false;
+	}
+
+	AActor* AvatarActor = OwningAbility->GetAvatarActorFromActorInfo();
+	const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(AvatarActor);
+	UYSSaveComponent* SaveComponent = UYSSaveComponent::Get(AvatarActor);
+
+	// 분신이 재현 중 다시 Record 를 쏘면 분신이 분신을 낳는다. 여기서 끊는다.
+	if ( IsValid(ASC) == false || IsValid(SaveComponent) == false || ASC->HasMatchingGameplayTag(YSTags::State_Echo) )
+	{
+		return false;
+	}
+
+	const FYSSavedTechnique Technique(OwningAbility->GetClass(), OwningAbility->GetCurrentPlaybackIndex());
+	SaveComponent->MarkSavable(Technique);
+
 	if ( ASC->HasMatchingGameplayTag(YSTags::State_Save_TripleEcho) )
 	{
-		const FYSSavedTechnique Technique(OwningAbility->GetClass(), OwningAbility->GetCurrentPlaybackIndex(), 1.0f);
-		SaveComponent->ExecuteTripleEcho(Technique, OwningAbility->GetHitContext());
-		return true;
+		SaveComponent->ExecuteTripleEcho(Technique);
 	}
-	
-	SaveComponent->MarkSavable(OwningAbility->GetClass(), OwningAbility->GetCurrentPlaybackIndex(), 1.0f);
+
 	return true;
 }
 

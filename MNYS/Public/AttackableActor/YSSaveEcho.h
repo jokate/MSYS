@@ -15,7 +15,6 @@
 /* 혼의 세이브를 발현할 객체. */
 
 struct FAbilityEndedData;
-struct FYSSavedTechnique;
 class UYSAbilitySystemComponent;
 
 UCLASS()
@@ -43,7 +42,7 @@ protected :
 	virtual bool OnSpawnInitialize(AActor* InOwnerActor, AActor* InInstigator, const TSharedPtr<FYSAbilityHitContext>& HitContext) override;
 
 	/** 소환 직후 1회. 주인의 겉모습을 베끼고 저장된 동작을 재생한 뒤 풀로 돌아간다. */
-	bool Initialize(ACharacter* InMaster, const FYSSavedTechnique& InTechnique);
+	bool Initialize(ACharacter* InMaster, const FYSEchoRequest& InRequest);
 protected :
 	UPROPERTY(VisibleAnywhere, Category = "YS | Echo", meta = (DisplayName = "어빌리티 시스템"))
 	TObjectPtr<UYSAbilitySystemComponent> AbilitySystemComponent;
@@ -62,5 +61,5 @@ private :
 	FGameplayAbilitySpecHandle ReplayHandle;
 	FTimerHandle LifeTimerHandle;
 	
-	FYSSavedTechnique SavedTechnique;
+	FYSEchoRequest Request;
 };
