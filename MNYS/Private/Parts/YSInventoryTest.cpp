@@ -29,7 +29,7 @@ bool FYSInventoryStateTest::RunTest(const FString& Parameters)
 	GameInstance->InitializeStandalone();
 
 	UYSInventorySubsystem* Inventory = GameInstance->GetSubsystem<UYSInventorySubsystem>();
-	Inventory->ResetForRun(1);
+	Inventory->ResetForRun({ FName() });
 	const int32 Capacity = Inventory->GetFreeInventorySlotCount();
 
 	Inventory->AddToInventory(Parts->GetRowNames()[0]);
@@ -45,14 +45,71 @@ bool FYSInventoryStateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("재화를 낸다"), Inventory->SpendRunCurrency(30));
 
 	const FYSInventorySaveState State = Inventory->CaptureState();
-	Inventory->ResetForRun(1);
+	Inventory->ResetForRun({ FName() });
 	TestTrue(TEXT("새 런이면 모두 빈다"), Inventory->GetFreeInventorySlotCount() == Capacity && Inventory->GetMaterials().IsEmpty() && Inventory->GetRunRecipes().IsEmpty() && Inventory->GetRunCurrency() == 0);
 
-	Inventory->RestoreState(State, 1);
+	Inventory->RestoreState(State, { FName() });
 	TestEqual(TEXT("파츠를 되살린다"), Inventory->GetFreeInventorySlotCount(), Capacity - 1);
 	TestEqual(TEXT("재료를 되살린다"), Inventory->GetMaterial(Material), 2);
 	TestEqual(TEXT("재화를 되살린다"), Inventory->GetRunCurrency(), 70);
 	TestTrue(TEXT("주운 레시피를 되살린다"), Inventory->GetRunRecipes().Contains(Recipe));
+
+	UWorld* World = GameInstance->GetWorld();
+	GameInstance->Shutdown();
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYSInventoryOwnerTest, "MNYS.Parts.Inventory.Owner", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FYSInventoryOwnerTest::RunTest(const FString& Parameters)
+{
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const UDataTable* Table = Settings->GetPartTable();
+	const FYSPartDefinition* Part = nullptr;
+	FName Row;
+
+	for ( const FName& Name : Table ? Table->GetRowNames() : TArray<FName>() )
+	{
+		const FYSPartDefinition* Found = Table->FindRow<FYSPartDefinition>(Name, TEXT("InventoryOwnerTest"));
+
+		if ( Found && Found->OwnerCharacter.IsNone() == false && Settings->PartSlotLayout.Contains(Found->SlotKind) )
+		{
+			Part = Found;
+			Row = Name;
+			break;
+		}
+	}
+
+	if ( TestTrue(TEXT("쓰는 캐릭터가 정해진 파츠가 있다"), Part != nullptr) == false )
+	{
+		return false;
+	}
+
+	UGameInstance* GameInstance = NewObject<UGameInstance>(GEngine);
+	GameInstance->InitializeStandalone();
+
+	UYSInventorySubsystem* Inventory = GameInstance->GetSubsystem<UYSInventorySubsystem>();
+	const FName Owner = Part->OwnerCharacter;
+	const FName Other(TEXT("OtherCharacter"));
+	const int32 Slot = Settings->PartSlotLayout.IndexOfByKey(Part->SlotKind);
+	const FYSPartLocation Bag(INDEX_NONE, 0);
+	const FYSPartLocation OwnerSlot(0, Slot);
+	const FYSPartLocation OtherSlot(1, Slot);
+
+	Inventory->ResetForRun({ Owner, Other });
+	Inventory->AddToInventory(Row);
+	TestFalse(TEXT("다른 캐릭터에게 끼우지 못한다"), Inventory->MovePart(Bag, OtherSlot));
+	TestFalse(TEXT("빠른 장착도 갈 칸이 없다"), Inventory->FindMemberSlot(Bag, 1).IsSet());
+	TestTrue(TEXT("쓰는 캐릭터에게 끼운다"), Inventory->MovePart(Bag, OwnerSlot));
+	TestFalse(TEXT("낀 채로 다른 캐릭터에게 옮기지 못한다"), Inventory->MovePart(OwnerSlot, OtherSlot));
+
+	const FYSInventorySaveState State = Inventory->CaptureState();
+	Inventory->RestoreState(State, { Owner, Other });
+	TestTrue(TEXT("이어 하면 낀 채로 돌아온다"), Inventory->GetItem(OwnerSlot)->PartRow == Row);
+
+	Inventory->RestoreState(State, { Other, Owner });
+	TestTrue(TEXT("못 쓰는 대원이 끼고 있던 파츠는 인벤토리로 간다"), Inventory->GetItem(OwnerSlot)->IsEmpty() && Inventory->GetItem(Bag)->PartRow == Row);
 
 	UWorld* World = GameInstance->GetWorld();
 	GameInstance->Shutdown();

@@ -21,12 +21,12 @@ class MNYS_API UYSInventorySubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public :
-	/** 모두 비운다. 새 런이면 편성 인원, 런이 끝나면 0. */
+	/** 모두 비운다. 새 런이면 편성 순서대로 캐릭터 표의 행, 런이 끝나면 빈 배열. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Part")
-	void ResetForRun(int32 MemberCount);
+	void ResetForRun(const TArray<FName>& Characters);
 
 	FYSInventorySaveState CaptureState() const;
-	void RestoreState(const FYSInventorySaveState& State, int32 MemberCount);
+	void RestoreState(const FYSInventorySaveState& State, const TArray<FName>& Characters);
 
 	/** 빈 인벤토리 칸에 넣는다. 칸이 없거나 표에 없는 행이면 false. */
 	UFUNCTION(BlueprintCallable, Category = "YS | Part")
@@ -93,7 +93,7 @@ public :
 	/** 대원이 낀 파츠가 입력마다 바꾸는 어빌리티. 같은 입력을 둘이 바꾸면 뒤 칸이 이긴다. */
 	void GetMemberAbilityOverrides(int32 Member, TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>>& OutOverrides) const;
 
-	/** 칸이 이 파츠를 받을 수 있나. 빈 파츠는 어느 칸이든 받는다. */
+	/** 칸 종류가 맞고 그 대원이 쓸 수 있는 파츠인가. 빈 파츠는 어느 칸이든 받는다. */
 	bool CanPlace(const FYSPartItem& Item, const FYSPartLocation& At) const;
 
 	const FYSPartItem* GetItem(const FYSPartLocation& At) const;
@@ -122,6 +122,9 @@ private :
 
 	UPROPERTY()
 	TArray<FYSMemberLoadout> Loadouts;
+
+	// 대원의 캐릭터 표 행. 번호가 Loadouts 와 같다. 런이 편성에서 넘기므로 저장하지 않는다.
+	TArray<FName> MemberCharacters;
 
 	TMap<FName, int32> Materials;
 	TArray<FName> RunRecipes;

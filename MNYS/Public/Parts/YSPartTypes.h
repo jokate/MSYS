@@ -50,6 +50,9 @@ public :
 
 	virtual bool HasRoom(const UGameInstance& GameInstance) const override;
 
+	/** 공용이거나 Character 의 것이면 true. Character 는 캐릭터 표의 행 이름이다. */
+	bool IsUsableBy(FName Character) const { return OwnerCharacter.IsNone() || OwnerCharacter == Character; }
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "칸 종류"))
 	EYSPartSlotKind SlotKind = EYSPartSlotKind::Head;
 

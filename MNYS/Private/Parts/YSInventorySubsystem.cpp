@@ -8,7 +8,7 @@
 #include "YSDeveloperSettings.h"
 #include "Engine/DataTable.h"
 
-void UYSInventorySubsystem::ResetForRun(int32 MemberCount)
+void UYSInventorySubsystem::ResetForRun(const TArray<FName>& Characters)
 {
 	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
 
@@ -19,8 +19,9 @@ void UYSInventorySubsystem::ResetForRun(int32 MemberCount)
 	RunRecipes.Reset();
 	RunCurrency = 0;
 
+	MemberCharacters = Characters;
 	Loadouts.Reset();
-	Loadouts.SetNum(FMath::Max(MemberCount, 0));
+	Loadouts.SetNum(MemberCharacters.Num());
 
 	for ( FYSMemberLoadout& Loadout : Loadouts )
 	{
@@ -46,10 +47,10 @@ FYSInventorySaveState UYSInventorySubsystem::CaptureState() const
 	return State;
 }
 
-void UYSInventorySubsystem::RestoreState(const FYSInventorySaveState& State, int32 MemberCount)
+void UYSInventorySubsystem::RestoreState(const FYSInventorySaveState& State, const TArray<FName>& Characters)
 {
 	// 저장한 뒤 칸 배치나 인벤토리 칸 수를 바꿨을 수 있다. 지금 모양으로 비우고 맞는 자리만 옮긴다.
-	ResetForRun(MemberCount);
+	ResetForRun(Characters);
 
 	TArray<FName> Homeless;
 
@@ -478,7 +479,12 @@ bool UYSInventorySubsystem::CanPlace(const FYSPartItem& Item, const FYSPartLocat
 	const FYSPartDefinition* Definition = FindDefinition(Item.PartRow);
 	const TArray<EYSPartSlotKind>& Layout = GetDefault<UYSDeveloperSettings>()->PartSlotLayout;
 
-	return Definition && Layout.IsValidIndex(At.Index) && Layout[At.Index] == Definition->SlotKind;
+	if ( Definition == nullptr || Layout.IsValidIndex(At.Index) == false || Layout[At.Index] != Definition->SlotKind )
+	{
+		return false;
+	}
+
+	return Definition->IsUsableBy(MemberCharacters[At.Member]);
 }
 
 const FYSPartItem* UYSInventorySubsystem::GetItem(const FYSPartLocation& At) const

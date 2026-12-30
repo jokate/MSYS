@@ -6,6 +6,7 @@
 #include "YSDeveloperSettings.h"
 #include "Algo/Count.h"
 #include "Algo/RandomShuffle.h"
+#include "Algo/Transform.h"
 #include "Data/YSDataStruct.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
@@ -185,7 +186,7 @@ bool UYSRunSubsystem::StartRun(const TArray<FName>& InRoster)
 	}
 
 	// 파츠를 끼우고 출발하지 않는다 (07_RUN_GROWTH §0.5).
-	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->ResetForRun(Members.Num());
+	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->ResetForRun(InRoster);
 	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->ResetForRun(Members.Num());
 
 	CurrentStageIndex = 0;
@@ -361,7 +362,7 @@ void UYSRunSubsystem::ResetRunData()
 	CurrentStageIndex = INDEX_NONE;
 	RiftAlert = 0;
 	RunEffects.Reset();
-	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->ResetForRun(0);
+	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->ResetForRun({});
 	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->ResetForRun(0);
 	Receipt = FYSRunReceipt();
 }
@@ -451,7 +452,10 @@ bool UYSRunSubsystem::ResumeSavedRun()
 	Receipt = SaveData->Receipt;
 	RiftAlert = SaveData->RiftAlert;
 	RunEffects = SaveData->RunEffects;
-	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->RestoreState(SaveData->Inventory, Members.Num());
+
+	TArray<FName> Characters;
+	Algo::Transform(Members, Characters, &FYSRunMember::CharacterRow);
+	GetGameInstance()->GetSubsystem<UYSInventorySubsystem>()->RestoreState(SaveData->Inventory, Characters);
 	GetGameInstance()->GetSubsystem<UYSGrowthSubsystem>()->RestoreState(SaveData->Growth, Members.Num());
 
 	UE_LOG(LogTemp, Log, TEXT("[Run] 런 이어 하기 — 스테이지 %d/%d %s · 위협도 %d · 정화한 구역 %d곳"), CurrentStageIndex + 1, StagePlans.Num(),

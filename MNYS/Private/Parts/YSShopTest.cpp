@@ -77,7 +77,7 @@ bool FYSShopBuyTest::RunTest(const FString& Parameters)
 	GameInstance->InitializeStandalone();
 
 	UYSInventorySubsystem* Inventory = GameInstance->GetSubsystem<UYSInventorySubsystem>();
-	Inventory->ResetForRun(1);
+	Inventory->ResetForRun({ FName() });
 
 	FDataTableRowHandle Item;
 	Item.DataTable = Table;
