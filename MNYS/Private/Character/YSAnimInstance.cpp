@@ -48,6 +48,8 @@ void UYSAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
 
+	EndRestartedNotifyStates();
+
 	UCharacterMovementComponent* TempCharMove = CharMovement.Get();
 	AYSCharacterBase* Character = CharacterPtr.Get();
 	if ( IsValid(TempCharMove) == false || IsValid(Character) == false )
@@ -102,6 +104,59 @@ void UYSAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	DistanceToTarget = UKismetMathLibrary::VSizeXY(StopLocation);
 
 	UpdateAimOffset(Character, DeltaSeconds);
+}
+
+void UYSAnimInstance::NotifyMontageRestart(UAnimMontage* Montage)
+{
+	// 노티파이 처리 도중에도 불린다. 엔진이 목록을 도는 중에 고치면 ensure 가 나므로 여기서는 적어만 둔다.
+	if ( IsValid(Montage) )
+	{
+		RestartedMontages.AddUnique(Montage);
+	}
+}
+
+void UYSAnimInstance::EndRestartedNotifyStates()
+{
+	if ( RestartedMontages.IsEmpty() )
+	{
+		return;
+	}
+
+	struct FEndedNotify
+	{
+		UAnimNotifyState* NotifyState = nullptr;
+		UAnimMontage* Montage = nullptr;
+		FAnimNotifyEventReference Reference;
+	};
+
+	TArray<FEndedNotify> Ended;
+
+	for ( int32 Index = ActiveAnimNotifyState.Num() - 1; Index >= 0; --Index )
+	{
+		UAnimNotifyState* NotifyState = ActiveAnimNotifyState[Index].NotifyStateClass;
+
+		const TObjectPtr<UAnimMontage>* Montage = RestartedMontages.FindByPredicate([NotifyState](const UAnimMontage* Restarted)
+		{
+			return IsValid(Restarted) && Restarted->Notifies.ContainsByPredicate([NotifyState](const FAnimNotifyEvent& Event) { return Event.NotifyStateClass == NotifyState; });
+		});
+
+		if ( NotifyState == nullptr || Montage == nullptr )
+		{
+			continue;
+		}
+
+		Ended.Add({ NotifyState, Montage->Get(), ActiveAnimNotifyEventReference[Index] });
+		ActiveAnimNotifyState.RemoveAt(Index);
+		ActiveAnimNotifyEventReference.RemoveAt(Index);
+	}
+
+	RestartedMontages.Reset();
+
+	// 노티파이 끝이 목록을 바꿀 수 있어 다 뺀 뒤에 부른다.
+	for ( const FEndedNotify& Notify : Ended )
+	{
+		Notify.NotifyState->NotifyEnd(GetSkelMeshComponent(), Notify.Montage, Notify.Reference);
+	}
 }
 
 void UYSAnimInstance::UpdateAimOffset(const AYSCharacterBase* Character, float DeltaSeconds)

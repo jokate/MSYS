@@ -19,6 +19,9 @@ public :
 	
 	virtual void NativeInitializeAnimation() override;
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
+
+	/** 이 몽타주를 새로 튼다고 알린다. 앞 재생이 켜 둔 구간 노티파이를 다음 갱신에서 끝내, 새 재생이 시작부터 다시 부르게 한다. */
+	void NotifyMontageRestart(UAnimMontage* Montage);
 	
 public :
 	UPROPERTY(BlueprintReadOnly)
@@ -82,5 +85,10 @@ protected :
 	float AimOffsetAlphaInterpSpeed = 10.f;
 
 private :
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAnimMontage>> RestartedMontages;
+
+private :
+	void EndRestartedNotifyStates();
 	void UpdateAimOffset(const AYSCharacterBase* Character, float DeltaSeconds);
 };

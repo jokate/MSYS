@@ -1,0 +1,62 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "YSDeveloperSettings.h"
+#include "General/YSInputGameplayTags.h"
+#include "Input/StateMachine/YSInputStates.h"
+
+namespace
+{
+	UYSInputStates* MakeState(FName Name)
+	{
+		const FYSInputStateDefinition* Definition = GetDefault<UYSDeveloperSettings>()->FindInputStateDefinition(Name);
+
+		if ( Definition == nullptr )
+		{
+			return nullptr;
+		}
+
+		UYSInputStates* State = NewObject<UYSInputStates>(GetTransientPackage());
+		State->InitState(nullptr, Name, *Definition);
+		return State;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYSInputStateBufferTest, "MNYS.Input.State.Buffer", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FYSInputStateBufferTest::RunTest(const FString& Parameters)
+{
+	UYSInputStates* SwitchAttack = MakeState(TEXT("ContextSwitch"));
+	UYSInputStates* Damaged = MakeState(TEXT("Damaged"));
+	UYSInputStates* Follow = MakeState(TEXT("SwitchFollow"));
+
+	if ( TestTrue(TEXT("입력 상태 행이 있다"), SwitchAttack && Damaged && Follow) == false )
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("전환 공격은 회피를 받는다"), SwitchAttack->CanBuffer(YSInputTags::InputDodge, false));
+	TestFalse(TEXT("전환 공격 중 연타한 공격은 남지 않는다"), SwitchAttack->CanBuffer(YSInputTags::InputAttack, false));
+	TestFalse(TEXT("큰 피격으로 막힌 동안의 회피는 남지 않는다"), Damaged->CanBuffer(YSInputTags::InputDodge, true));
+	TestTrue(TEXT("막힌 동안의 공격은 지금처럼 남는다"), Damaged->CanBuffer(YSInputTags::InputAttack, true));
+
+	for ( const FGameplayTag& Skill : { YSInputTags::InputSkill1.GetTag(), YSInputTags::InputSkill2.GetTag(), YSInputTags::InputUltimate.GetTag() } )
+	{
+		TestTrue(FString::Printf(TEXT("후딜이 받는다: %s"), *Skill.ToString()), Follow->CanBuffer(Skill, false));
+	}
+
+	// 혼의 궁극기는 이 태그에 묶여 있다. 분류가 빠지면 받는 입력에 있어도 나가지 않는다.
+	TArray<FGameplayTag> Intents;
+	Follow->ResolveIntents(YSInputTags::InputUltimate, Intents);
+	TestTrue(TEXT("후딜에서 궁극기 의도가 풀린다"), Intents.Contains(FGameplayTag::RequestGameplayTag(TEXT("Actionable.Input.Ultimate"))));
+
+	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	const FYSInputWindowRule* SwitchRule = Settings->FindInputWindowRule(TEXT("Switch"));
+	const FYSInputWindowRule* AttackRule = Settings->FindInputWindowRule(TEXT("ContextSwitch"));
+	TestTrue(TEXT("Q/E 창이 전환 공격 상태보다 위에 온다"), SwitchRule && AttackRule && SwitchRule->Priority > AttackRule->Priority);
+	return true;
+}
+
+#endif

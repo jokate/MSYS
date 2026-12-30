@@ -14,6 +14,7 @@
 #include "Ability/Task/YSAT_PlaySequence.h"
 #include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
+#include "Character/YSAnimInstance.h"
 #include "Character/Components/YSCharacterMovementComponent.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Data/YSAbilityDataAsset.h"
@@ -151,6 +152,12 @@ void UYSPlaybackTask_PlayMontage::OnStart()
 
 	if ( IsValid(Montage) )
 	{
+		// 끊긴 몽타주를 곧바로 다시 틀면 엔진이 구간 노티파이를 이미 켜진 것으로 보고 시작을 부르지 않는다 (연달아 맞을 때 막기 태그와 회피 창이 빠진다).
+		if ( UYSAnimInstance* AnimInstance = UYSAnimInstance::GetAnimInstance(Ability->GetAvatarActorFromActorInfo()) )
+		{
+			AnimInstance->NotifyMontageRestart(Montage);
+		}
+
 		UAbilityTask_PlayMontageAndWait* Task = Track(UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(Ability, TEXT("PlayMontage"), Montage));
 
 		if ( IsValid(Task) )

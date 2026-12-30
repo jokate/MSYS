@@ -60,6 +60,26 @@ bool UYSInputStates::ProcessInput(const FGameplayTag& InputGameplayTag, EYSInput
 	return bHandled;
 }
 
+bool UYSInputStates::CanBuffer(const FGameplayTag& InputGameplayTag, bool bBlocked)
+{
+	if ( bBlocked )
+	{
+		return Definition.DropWhileBlockedInputs.Contains(InputGameplayTag) == false;
+	}
+
+	const FYSInputWindowRule* WindowRule = GetWindowRule();
+
+	// 창이 버린 입력이 다음 창에서 되살아나지 않게 한다 (전환 공격 중 연타한 공격이 후딜에서 평타로 새는 것).
+	if ( WindowRule != nullptr && WindowRule->AcceptInputs.Num() > 0 && WindowRule->AcceptInputs.Contains(InputGameplayTag) == false )
+	{
+		return false;
+	}
+
+	TArray<FGameplayTag> Intents;
+	ResolveStateTags(InputGameplayTag, Intents);
+	return Intents.Num() > 0;
+}
+
 UYSInputStates* UYSInputStates::FindStateBelow(const UYSInputStateMachineComponent* InputStateMachineComponent) const
 {
 	const TArray<FName>& Requests = InputStateMachineComponent->InputStateRequests;

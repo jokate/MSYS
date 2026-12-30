@@ -508,17 +508,18 @@ void UYSInputStateMachineComponent::BufferPress(const FGameplayTag& Tag, bool bR
 		return;
 	}
 
+	const bool bCanBuffer = IsValid(CurrentInputState) ? CurrentInputState->CanBuffer(Tag, bRouted == false) : bRouted == false;
+
+	if ( bCanBuffer == false )
+	{
+		return;
+	}
+
 	TArray<FGameplayTag> CurrentIntents;
 
 	if ( IsValid(CurrentInputState) )
 	{
 		CurrentInputState->ResolveIntents(Tag, CurrentIntents);
-	}
-
-	// 판정까지 간 누름은 지금 상태가 의도를 풀었을 때만 담는다. 스위치 공격처럼 의도를 비운 상태의 누름은 버린다.
-	if ( bRouted && CurrentIntents.Num() == 0 )
-	{
-		return;
 	}
 
 	// 방향처럼 어빌리티로 풀리지 않는 누름이 들고 있던 입력을 덮지 않게 한다. 콤보 이어가기 의도는 시작 태그가 아니고 막기 중 상태는 의도를 거의 풀지 않아 바닥 상태로도 본다.
