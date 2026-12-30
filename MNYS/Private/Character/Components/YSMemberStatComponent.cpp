@@ -3,6 +3,7 @@
 #include "GameplayEffect.h"
 #include "YSAbilitySystemComponent.h"
 #include "Ability/YSGameplayAbility.h"
+#include "Ability/YSGameplayEffectHandler.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Growth/YSGrowthSubsystem.h"
@@ -27,7 +28,7 @@ void UYSMemberStatComponent::InitializeForMember(int32 InMemberIndex)
 		RefreshSource(Source, false);
 	}
 
-	RefreshAbilityOverrides();
+	RefreshPartAbilities();
 
 	if ( UYSAbilitySystemComponent* ASC = GetASC() )
 	{
@@ -97,7 +98,7 @@ void UYSMemberStatComponent::UnbindSources()
 	}
 }
 
-void UYSMemberStatComponent::SetSourceEffects(EYSStatSource Source, const TArray<TSubclassOf<UGameplayEffect>>& Effects, bool bRefreshDerived)
+void UYSMemberStatComponent::SetSourceEffects(EYSStatSource Source, const TArray<FYSGameplayEffectHandler>& Effects, bool bRefreshDerived)
 {
 	UYSAbilitySystemComponent* ASC = GetASC();
 
@@ -109,25 +110,25 @@ void UYSMemberStatComponent::SetSourceEffects(EYSStatSource Source, const TArray
 	// 새 목록을 먼저 걸고 옛 효과를 뺀다. 먼저 빼면 최대 체력이 잠깐 내려가 체력이 깎인 채 남는다.
 	TArray<FActiveGameplayEffectHandle> NewHandles;
 
-	for ( const TSubclassOf<UGameplayEffect>& Effect : Effects )
+	for ( const FYSGameplayEffectHandler& Effect : Effects )
 	{
-		if ( Effect == nullptr )
+		if ( Effect.EffectClass == nullptr )
 		{
 			continue;
 		}
 
 		// 빼고 다시 거는 길이라 무한 지속만 받는다. 즉시 효과를 다시 걸면 값이 두 번 오른다.
-		if ( Effect->GetDefaultObject<UGameplayEffect>()->DurationPolicy != EGameplayEffectDurationType::Infinite )
+		if ( Effect.EffectClass->GetDefaultObject<UGameplayEffect>()->DurationPolicy != EGameplayEffectDurationType::Infinite )
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[Stat] %s 출처의 %s 가 무한 지속이 아니라 걸지 않았다."), *UEnum::GetValueAsString(Source), *GetNameSafe(Effect));
+			UE_LOG(LogTemp, Warning, TEXT("[Stat] %s 출처의 %s 가 무한 지속이 아니라 걸지 않았다."), *UEnum::GetValueAsString(Source), *GetNameSafe(Effect.EffectClass));
 			continue;
 		}
 
-		const FGameplayEffectSpecHandle Spec = ASC->MakeOutgoingSpec(Effect, 1.f, ASC->MakeEffectContext());
+		const FActiveGameplayEffectHandle Handle = ASC->ApplyEffectToSelf(Effect);
 
-		if ( Spec.IsValid() )
+		if ( Handle.IsValid() )
 		{
-			NewHandles.Add(ASC->ApplyGameplayEffectSpecToSelf(*Spec.Data.Get()));
+			NewHandles.Add(Handle);
 		}
 	}
 
@@ -155,12 +156,12 @@ void UYSMemberStatComponent::RefreshSource(EYSStatSource Source, bool bRefreshDe
 		return;
 	}
 
-	TArray<TSubclassOf<UGameplayEffect>> Effects;
+	TArray<FYSGameplayEffectHandler> Effects;
 	GatherEffects(Source, Effects);
 	SetSourceEffects(Source, Effects, bRefreshDerived);
 }
 
-void UYSMemberStatComponent::GatherEffects(EYSStatSource Source, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const
+void UYSMemberStatComponent::GatherEffects(EYSStatSource Source, TArray<FYSGameplayEffectHandler>& OutEffects) const
 {
 	const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 
@@ -176,7 +177,7 @@ void UYSMemberStatComponent::GatherEffects(EYSStatSource Source, TArray<TSubclas
 		{
 			for ( const TSoftClassPtr<UGameplayEffect>& Effect : Run->GetRunEffects() )
 			{
-				OutEffects.Add(Effect.LoadSynchronous());
+				OutEffects.AddDefaulted_GetRef().EffectClass = Effect.LoadSynchronous();
 			}
 		}
 		break;
@@ -191,7 +192,13 @@ void UYSMemberStatComponent::GatherEffects(EYSStatSource Source, TArray<TSubclas
 	case EYSStatSource::Growth:
 		if ( const UYSGrowthSubsystem* Growth = GameInstance->GetSubsystem<UYSGrowthSubsystem>() )
 		{
-			Growth->GetMemberEffects(MemberIndex, OutEffects);
+			TArray<TSubclassOf<UGameplayEffect>> CardEffects;
+			Growth->GetMemberEffects(MemberIndex, CardEffects);
+
+			for ( const TSubclassOf<UGameplayEffect>& Effect : CardEffects )
+			{
+				OutEffects.AddDefaulted_GetRef().EffectClass = Effect;
+			}
 		}
 		break;
 
@@ -213,7 +220,7 @@ void UYSMemberStatComponent::HandleMemberPartsChanged(int32 ChangedMember)
 	}
 
 	RefreshSource(EYSStatSource::Parts, true);
-	RefreshAbilityOverrides();
+	RefreshPartAbilities();
 }
 
 void UYSMemberStatComponent::HandleMemberCardsChanged(int32 ChangedMember)
@@ -226,7 +233,7 @@ void UYSMemberStatComponent::HandleMemberCardsChanged(int32 ChangedMember)
 	RefreshSource(EYSStatSource::Growth, true);
 }
 
-void UYSMemberStatComponent::RefreshAbilityOverrides()
+void UYSMemberStatComponent::RefreshPartAbilities()
 {
 	const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	const UYSInventorySubsystem* Inventory = GameInstance ? GameInstance->GetSubsystem<UYSInventorySubsystem>() : nullptr;
@@ -240,6 +247,10 @@ void UYSMemberStatComponent::RefreshAbilityOverrides()
 	TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>> Overrides;
 	Inventory->GetMemberAbilityOverrides(MemberIndex, Overrides);
 	ASC->SetAbilityOverrides(Overrides);
+
+	TArray<FYSPassiveEffectRow> Passives;
+	Inventory->GetMemberPassives(MemberIndex, Passives);
+	ASC->SetPartPassives(Passives);
 }
 
 UYSAbilitySystemComponent* UYSMemberStatComponent::GetASC() const

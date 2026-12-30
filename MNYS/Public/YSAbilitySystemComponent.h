@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystemComponent.h"
+#include "Data/YSAbilityDataAsset.h"
 #include "General/YSEnum.h"
 #include "YSAbilitySystemComponent.generated.h"
 
@@ -47,6 +48,18 @@ struct FYSNotifyTagShare
 	FGameplayTagContainer Tags;
 };
 
+/** 파츠가 더한 패시브 GE 행 하나와, 그 행이 마지막으로 건 효과. */
+USTRUCT()
+struct FYSPartPassive
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FYSPassiveEffectRow Row;
+
+	FActiveGameplayEffectHandle AppliedHandle;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnGameplayTagStateChanged, const FGameplayTag&, Tag, bool, IsActive);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnAbilityHit, UYSGameplayAbility*, const TArray<FHitResult>&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnCooldownChanged, TSubclassOf<UGameplayAbility>);
@@ -64,8 +77,14 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual int32 HandleGameplayEvent(FGameplayTag EventTag, const FGameplayEventData* Payload) override;
 
-	/** 피해 처리가 때린 쪽에 보내는 이벤트. 패시브 GE 행의 피해 종류 조건을 DamageType 으로 가른다. */
+	/** 피해 처리가 때린 쪽에 보내는 이벤트. 패시브 GE 행의 피해 종류 조건을 DamageType 으로 가른다. 켜진 어빌리티 수만 돌려준다. */
 	int32 HandleDamageEvent(FGameplayTag EventTag, const FGameplayEventData* Payload, EYSDamageType DamageType);
+
+	/** 수치를 넣어 자신에게 건다. 수치가 없거나 0 이면 걸지 않고 빈 핸들을 돌려준다. */
+	FActiveGameplayEffectHandle ApplyEffectToSelf(const FYSGameplayEffectHandler& Effect);
+
+	/** 파츠가 더한 패시브 GE 행을 통째로 받는다. 앞서 받은 행이 건 효과는 뺀다. */
+	void SetPartPassives(const TArray<FYSPassiveEffectRow>& Rows);
 
 	/** 쓰러질 피해를 받았을 때 부른다. 패시브 GE 표에 Event.OnFatal 행이 있고 이번 런에 안 썼으면 그 이벤트를 쏘고 true. */
 	bool TryResistFatalDamage();
@@ -195,6 +214,9 @@ private:
 	TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>> AbilityOverrides;
 
 	TArray<FYSAppliedOverride> AppliedOverrides;
+
+	UPROPERTY(Transient)
+	TArray<FYSPartPassive> PartPassives;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UYSActionJudge> ActionJudge;

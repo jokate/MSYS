@@ -75,6 +75,7 @@ namespace YSTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Groggy_SwitchEntryDamage);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Groggy_BreakDuration);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Groggy_DamageTakenMultiplier);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Multiplier);
 	
 	
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Resource_Empty);

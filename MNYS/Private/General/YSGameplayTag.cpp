@@ -70,6 +70,7 @@ namespace YSTags
 	UE_DEFINE_GAMEPLAY_TAG(Data_Groggy_SwitchEntryDamage, "Data.Groggy.SwitchEntryDamage");
 	UE_DEFINE_GAMEPLAY_TAG(Data_Groggy_BreakDuration, "Data.Groggy.BreakDuration");
 	UE_DEFINE_GAMEPLAY_TAG(Data_Groggy_DamageTakenMultiplier, "Data.Groggy.DamageTakenMultiplier");
+	UE_DEFINE_GAMEPLAY_TAG(Data_Multiplier, "Data.Multiplier");
 	
 	UE_DEFINE_GAMEPLAY_TAG(State_Resource_Empty, "State.Resource.Empty");
 	UE_DEFINE_GAMEPLAY_TAG(State_Resource_NotFull, "State.Resource.NotFull");

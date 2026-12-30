@@ -2,11 +2,17 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "GameplayEffect.h"
+#include "General/YSGameplayTag.h"
+#include "Misc/DataValidation.h"
 #include "Parts/YSInventorySubsystem.h"
+#include "YSAbilitySystemComponent.h"
 #include "YSDeveloperSettings.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYSInventoryStateTest, "MNYS.Parts.Inventory.State", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -117,5 +123,65 @@ bool FYSInventoryOwnerTest::RunTest(const FString& Parameters)
 	World->DestroyWorld(false);
 	return true;
 }
+
+// FYSPartDefinition::IsDataValid 가 에디터에만 있다.
+#if WITH_EDITOR
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYSPartEffectTest, "MNYS.Parts.Effect", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FYSPartEffectTest::RunTest(const FString& Parameters)
+{
+	const UDataTable* Table = GetDefault<UYSDeveloperSettings>()->GetPartTable();
+	const FYSPassiveEffectRow* Passive = nullptr;
+	FDataValidationContext Context;
+
+	for ( const FName& Name : Table ? Table->GetRowNames() : TArray<FName>() )
+	{
+		const FYSPartDefinition* Part = Table->FindRow<FYSPartDefinition>(Name, TEXT("PartEffectTest"));
+		TestTrue(FString::Printf(TEXT("%s 의 효과가 맞다"), *Name.ToString()), Part && Part->IsDataValid(Context) == EDataValidationResult::Valid);
+
+		if ( Part && Passive == nullptr && Part->PassiveEffects.Num() > 0 )
+		{
+			Passive = &Part->PassiveEffects[0];
+		}
+	}
+
+	if ( TestTrue(TEXT("이벤트 효과가 있는 파츠가 있다"), Passive && Passive->Effect.EffectClass) == false )
+	{
+		return false;
+	}
+
+	UGameInstance* GameInstance = NewObject<UGameInstance>(GEngine);
+	GameInstance->InitializeStandalone();
+	UWorld* World = GameInstance->GetWorld();
+
+	AActor* Owner = World->SpawnActor<AActor>();
+	UYSAbilitySystemComponent* ASC = NewObject<UYSAbilitySystemComponent>(Owner);
+	ASC->RegisterComponent();
+	ASC->InitAbilityActorInfo(Owner, Owner);
+	ASC->AddSet<UYSCharacterAttributeSetBase>();
+
+	const FGameplayAttribute Attribute = Passive->Effect.EffectClass->GetDefaultObject<UGameplayEffect>()->Modifiers[0].Attribute;
+	const float Base = ASC->GetNumericAttribute(Attribute);
+	const float Multiplier = Passive->Effect.Magnitudes.FindRef(YSTags::Data_Multiplier);
+	FGameplayEventData EventData;
+
+	ASC->SetPartPassives({ *Passive });
+	TestEqual(TEXT("파츠 효과는 켜진 어빌리티로 세지 않는다"), ASC->HandleGameplayEvent(Passive->EventTag, &EventData), 0);
+	TestEqual(TEXT("이벤트가 오면 배율이 걸린다"), ASC->GetNumericAttribute(Attribute), Base * Multiplier, 0.001f);
+
+	ASC->HandleGameplayEvent(Passive->EventTag, &EventData);
+	TestEqual(TEXT("다시 와도 쌓이지 않는다"), ASC->GetNumericAttribute(Attribute), Base * Multiplier, 0.001f);
+
+	ASC->SetPartPassives({ *Passive, *Passive });
+	TestEqual(TEXT("파츠를 바꾸면 걸린 효과가 빠진다"), ASC->GetNumericAttribute(Attribute), Base, 0.001f);
+
+	ASC->HandleGameplayEvent(Passive->EventTag, &EventData);
+	TestEqual(TEXT("두 개를 끼우면 둘 다 걸린다"), ASC->GetNumericAttribute(Attribute), Base * Multiplier * Multiplier, 0.001f);
+
+	GameInstance->Shutdown();
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+#endif
 
 #endif

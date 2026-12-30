@@ -416,38 +416,81 @@ int32 UYSAbilitySystemComponent::HandleGameplayEvent(FGameplayTag EventTag, cons
 
 int32 UYSAbilitySystemComponent::HandleDamageEvent(FGameplayTag EventTag, const FGameplayEventData* Payload, EYSDamageType DamageType)
 {
-	int32 HandledCount = Super::HandleGameplayEvent(EventTag, Payload);
+	const int32 TriggeredCount = Super::HandleGameplayEvent(EventTag, Payload);
 
-	if ( IsValid(GrantAbilityData) == false )
+	if ( IsValid(GrantAbilityData) )
 	{
-		return HandledCount;
+		for ( const FYSPassiveEffectRow& Row : GrantAbilityData->GetPassiveEffects() )
+		{
+			if ( Row.Matches(EventTag, DamageType) )
+			{
+				ApplyEffectToSelf(Row.Effect);
+			}
+		}
 	}
 
-	for ( const FYSPassiveEffectRow& Row : GrantAbilityData->GetPassiveEffects() )
+	for ( FYSPartPassive& Passive : PartPassives )
 	{
-		if ( Row.Matches(EventTag, DamageType) == false )
+		if ( Passive.Row.Matches(EventTag, DamageType) == false )
 		{
 			continue;
 		}
 
-		++HandledCount;
+		// 앞서 건 것을 빼고 다시 건다. 한 번에 여럿을 처치해도 배율이 쌓이지 않고 시간만 새로 잰다.
+		RemoveActiveGameplayEffect(Passive.AppliedHandle);
+		Passive.AppliedHandle = ApplyEffectToSelf(Passive.Row.Effect);
+	}
 
-		const FGameplayEffectSpecHandle Spec = MakeOutgoingSpec(Row.Effect.EffectClass, 1.f, MakeEffectContext());
+	return TriggeredCount;
+}
 
-		if ( Spec.IsValid() == false )
+FActiveGameplayEffectHandle UYSAbilitySystemComponent::ApplyEffectToSelf(const FYSGameplayEffectHandler& Effect)
+{
+	const FGameplayEffectSpecHandle Spec = MakeOutgoingSpec(Effect.EffectClass, 1.f, MakeEffectContext());
+
+	if ( Spec.IsValid() == false )
+	{
+		return FActiveGameplayEffectHandle();
+	}
+
+	// 수치 칸이 없거나 0 이면 0 을 곱한다. 최대 체력이 0 이 되어 쓰러지므로 걸지 않는다.
+	for ( const FGameplayModifierInfo& Modifier : Spec.Data->Def->Modifiers )
+	{
+		if ( Modifier.ModifierMagnitude.GetMagnitudeCalculationType() != EGameplayEffectMagnitudeCalculation::SetByCaller )
 		{
 			continue;
 		}
 
-		for ( const TPair<FGameplayTag, float>& Pair : Row.Effect.Magnitudes )
-		{
-			Spec.Data->SetSetByCallerMagnitude(Pair.Key, Pair.Value);
-		}
+		const FGameplayTag Tag = Modifier.ModifierMagnitude.GetSetByCallerFloat().DataTag;
 
-		ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
+		if ( Tag.IsValid() && Effect.Magnitudes.FindRef(Tag) == 0.f )
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Stat] %s 의 %s 수치가 없거나 0 이라 걸지 않았다."), *GetNameSafe(Effect.EffectClass), *Tag.ToString());
+			return FActiveGameplayEffectHandle();
+		}
 	}
 
-	return HandledCount;
+	for ( const TPair<FGameplayTag, float>& Pair : Effect.Magnitudes )
+	{
+		Spec.Data->SetSetByCallerMagnitude(Pair.Key, Pair.Value);
+	}
+
+	return ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
+}
+
+void UYSAbilitySystemComponent::SetPartPassives(const TArray<FYSPassiveEffectRow>& Rows)
+{
+	for ( const FYSPartPassive& Passive : PartPassives )
+	{
+		RemoveActiveGameplayEffect(Passive.AppliedHandle);
+	}
+
+	PartPassives.Reset();
+
+	for ( const FYSPassiveEffectRow& Row : Rows )
+	{
+		PartPassives.AddDefaulted_GetRef().Row = Row;
+	}
 }
 
 bool UYSAbilitySystemComponent::TryResistFatalDamage()
@@ -457,19 +500,17 @@ bool UYSAbilitySystemComponent::TryResistFatalDamage()
 		return false;
 	}
 
-	int32 PassiveRows = 0;
-
-	for ( const FYSPassiveEffectRow& Row : GrantAbilityData->GetPassiveEffects() )
+	const bool bHasFatalRow = GrantAbilityData->GetPassiveEffects().ContainsByPredicate([](const FYSPassiveEffectRow& Row)
 	{
-		PassiveRows += Row.Matches(YSTags::Event_OnFatal, EYSDamageType::None) ? 1 : 0;
-	}
+		return Row.Matches(YSTags::Event_OnFatal, EYSDamageType::None);
+	});
 
 	const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	UYSRunSubsystem* Run = GameInstance ? GameInstance->GetSubsystem<UYSRunSubsystem>() : nullptr;
 	const UYSMemberStatComponent* Stats = GetOwner()->FindComponentByClass<UYSMemberStatComponent>();
 	const int32 MemberIndex = IsValid(Stats) ? Stats->GetMemberIndex() : INDEX_NONE;
 
-	if ( PassiveRows == 0 || ( IsValid(Run) && Run->CanRevive(MemberIndex) == false ) )
+	if ( bHasFatalRow == false || ( IsValid(Run) && Run->CanRevive(MemberIndex) == false ) )
 	{
 		return false;
 	}
@@ -482,8 +523,8 @@ bool UYSAbilitySystemComponent::TryResistFatalDamage()
 	EventData.Instigator = GetOwner();
 	EventData.Target = GetOwner();
 
-	// 처리 수는 켜진 어빌리티와 패시브 행을 더한 값이다. 일어서는 어빌리티가 안 켜졌으면 쓰지 않은 것으로 두고 그대로 쓰러진다.
-	if ( HandleGameplayEvent(YSTags::Event_OnFatal, &EventData) <= PassiveRows )
+	// 일어서는 어빌리티가 안 켜졌으면 쓰지 않은 것으로 두고 그대로 쓰러진다.
+	if ( HandleGameplayEvent(YSTags::Event_OnFatal, &EventData) == 0 )
 	{
 		bFatalResisted = false;
 		return false;

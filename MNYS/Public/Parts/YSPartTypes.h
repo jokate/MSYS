@@ -1,13 +1,13 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
+#include "Data/YSAbilityDataAsset.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
 #include "Parts/YSCraftTypes.h"
 #include "Parts/YSItemTypes.h"
 #include "YSPartTypes.generated.h"
 
-class UGameplayEffect;
 class UTexture2D;
 class UYSGameplayAbility;
 
@@ -53,6 +53,14 @@ public :
 	/** 공용이거나 Character 의 것이면 true. Character 는 캐릭터 표의 행 이름이다. */
 	bool IsUsableBy(FName Character) const { return OwnerCharacter.IsNone() || OwnerCharacter == Character; }
 
+#if WITH_EDITOR
+	/** 고른 효과가 요구하는 수치 칸을 맞춘다. */
+	virtual void OnDataTableChanged(const UDataTable* InDataTable, const FName InRowName) override;
+
+	/** 데이터 검사와 자동 테스트가 부른다. 수치가 0 이거나 지속 시간이 맞지 않는 효과를 잡는다. */
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "칸 종류"))
 	EYSPartSlotKind SlotKind = EYSPartSlotKind::Head;
 
@@ -67,9 +75,13 @@ public :
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "분해 재료"))
 	TArray<FYSMaterialAmount> DismantleMaterials;
 
-	// 끼운 동안 거는 효과. 뺄 때 핸들로 지우므로 지속 시간이 무한이어야 한다.
+	// 끼운 동안 거는 효과. 뺄 때 핸들로 지우므로 지속 시간이 무한이어야 한다. 배율은 4% 늘리면 1.04, 4% 줄이면 0.96 으로 적는다.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "장착 효과"))
-	TSoftClassPtr<UGameplayEffect> Effect;
+	TArray<FYSGameplayEffectHandler> Effects;
+
+	// 끼운 동안 이벤트가 올 때 거는 효과. 다시 오면 겹치지 않고 시간을 새로 잰다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "이벤트 효과"))
+	TArray<FYSPassiveEffectRow> PassiveEffects;
 
 	// 끼운 동안 이 입력에 묶인 어빌리티를 바꾼다. 빼면 원래 어빌리티로 돌아간다.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Part", meta = (DisplayName = "입력별 어빌리티 교체"))

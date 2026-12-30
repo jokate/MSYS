@@ -5,8 +5,8 @@
 #include "Components/ActorComponent.h"
 #include "YSMemberStatComponent.generated.h"
 
-class UGameplayEffect;
 class UYSAbilitySystemComponent;
+struct FYSGameplayEffectHandler;
 
 /** 대원 스탯에 더해지는 효과의 출처. 출처가 늘면 여기에 하나, GatherEffects 에 case 하나, Bind · Unbind 에 한 줄씩 더한다. */
 UENUM()
@@ -39,7 +39,7 @@ public :
 	 * 출처 하나의 효과를 이 목록으로 바꿔 건다. 그 출처가 앞서 건 효과는 모두 뺀다. 무한 지속 GE 만 건다.
 	 * 지금은 RefreshSource 가 출처에서 읽어 와 이것을 부른다. 출처가 직접 넣는 모양으로 바꿀 때도 이 입구를 그대로 쓴다.
 	 */
-	void SetSourceEffects(EYSStatSource Source, const TArray<TSubclassOf<UGameplayEffect>>& Effects, bool bRefreshDerived = true);
+	void SetSourceEffects(EYSStatSource Source, const TArray<FYSGameplayEffectHandler>& Effects, bool bRefreshDerived = true);
 
 	int32 GetMemberIndex() const { return MemberIndex; }
 
@@ -55,14 +55,14 @@ private :
 
 	// 출처에서 지금 목록을 읽어 SetSourceEffects 로 넘긴다.
 	void RefreshSource(EYSStatSource Source, bool bRefreshDerived);
-	void GatherEffects(EYSStatSource Source, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const;
+	void GatherEffects(EYSStatSource Source, TArray<FYSGameplayEffectHandler>& OutEffects) const;
 
 	void HandleRunEffectsChanged();
 	void HandleMemberPartsChanged(int32 ChangedMember);
 	void HandleMemberCardsChanged(int32 ChangedMember);
 
-	/** 낀 파츠가 바꾸는 어빌리티를 ASC 에 넘긴다. */
-	void RefreshAbilityOverrides();
+	/** 낀 파츠가 바꾸는 어빌리티와 이벤트마다 거는 효과를 ASC 에 넘긴다. */
+	void RefreshPartAbilities();
 
 	UYSAbilitySystemComponent* GetASC() const;
 

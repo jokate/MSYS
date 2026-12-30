@@ -4,6 +4,7 @@
 #include "Algo/Count.h"
 #include "Engine/GameInstance.h"
 #include "GameplayEffect.h"
+#include "Misc/DataValidation.h"
 #include "Parts/YSLootTypes.h"
 #include "YSDeveloperSettings.h"
 #include "Engine/DataTable.h"
@@ -420,7 +421,74 @@ bool FYSPartDefinition::IsLootCandidate(const FYSLootContext& Context, FName Row
 	return OwnerCharacter.IsNone() || Context.SquadCharacters.Contains(OwnerCharacter);
 }
 
-void UYSInventorySubsystem::GetMemberEffects(int32 Member, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const
+#if WITH_EDITOR
+namespace
+{
+	/** 걸 수 없는 까닭. 걸 수 있으면 비어 있다. */
+	FText FindEffectProblem(const FYSGameplayEffectHandler& Effect, bool bShouldBeInfinite)
+	{
+		if ( Effect.EffectClass == nullptr )
+		{
+			return INVTEXT("효과가 비었다.");
+		}
+
+		const UGameplayEffect* Definition = Effect.EffectClass->GetDefaultObject<UGameplayEffect>();
+
+		if ( ( Definition->DurationPolicy == EGameplayEffectDurationType::Infinite ) != bShouldBeInfinite )
+		{
+			return bShouldBeInfinite ? INVTEXT("장착 효과는 무한 지속이어야 한다.") : INVTEXT("이벤트 효과는 무한 지속이면 안 된다.");
+		}
+
+		// 파츠 여럿이 같은 GE 를 쓴다. 중첩을 켜면 하나로 합쳐져 한 파츠를 뺄 때 다른 파츠의 효과도 빠진다.
+		if ( Definition->GetStackingType() != EGameplayEffectStackingType::None )
+		{
+			return INVTEXT("효과의 중첩은 꺼져 있어야 한다.");
+		}
+
+		for ( const TPair<FGameplayTag, float>& Pair : Effect.Magnitudes )
+		{
+			if ( Pair.Value == 0.f )
+			{
+				return INVTEXT("수치가 0 이다.");
+			}
+		}
+
+		return Effect.IsInSync() ? FText::GetEmpty() : INVTEXT("수치 칸이 효과와 맞지 않는다.");
+	}
+}
+
+void FYSPartDefinition::OnDataTableChanged(const UDataTable* InDataTable, const FName InRowName)
+{
+	FYSItemDefinition::OnDataTableChanged(InDataTable, InRowName);
+	FYSGameplayEffectHandler::SyncAllIn(StaticStruct(), this);
+}
+
+EDataValidationResult FYSPartDefinition::IsDataValid(FDataValidationContext& Context) const
+{
+	TArray<FText> Problems;
+
+	for ( const FYSGameplayEffectHandler& Effect : Effects )
+	{
+		Problems.Add(FindEffectProblem(Effect, true));
+	}
+
+	for ( const FYSPassiveEffectRow& Row : PassiveEffects )
+	{
+		Problems.Add(Row.EventTag.IsValid() ? FindEffectProblem(Row.Effect, false) : INVTEXT("이벤트 태그가 비었다."));
+	}
+
+	Problems.RemoveAll([](const FText& Problem) { return Problem.IsEmpty(); });
+
+	for ( const FText& Problem : Problems )
+	{
+		Context.AddError(FText::Format(INVTEXT("{0}: {1}"), DisplayName, Problem));
+	}
+
+	return Problems.IsEmpty() ? EDataValidationResult::Valid : EDataValidationResult::Invalid;
+}
+#endif
+
+void UYSInventorySubsystem::GetMemberEffects(int32 Member, TArray<FYSGameplayEffectHandler>& OutEffects) const
 {
 	if ( Loadouts.IsValidIndex(Member) == false )
 	{
@@ -429,11 +497,25 @@ void UYSInventorySubsystem::GetMemberEffects(int32 Member, TArray<TSubclassOf<UG
 
 	for ( const FYSPartItem& Item : Loadouts[Member].Slots )
 	{
-		const FYSPartDefinition* Definition = FindDefinition(Item.PartRow);
-
-		if ( Definition && Definition->Effect.IsNull() == false )
+		if ( const FYSPartDefinition* Definition = FindDefinition(Item.PartRow) )
 		{
-			OutEffects.Add(Definition->Effect.LoadSynchronous());
+			OutEffects.Append(Definition->Effects);
+		}
+	}
+}
+
+void UYSInventorySubsystem::GetMemberPassives(int32 Member, TArray<FYSPassiveEffectRow>& OutPassives) const
+{
+	if ( Loadouts.IsValidIndex(Member) == false )
+	{
+		return;
+	}
+
+	for ( const FYSPartItem& Item : Loadouts[Member].Slots )
+	{
+		if ( const FYSPartDefinition* Definition = FindDefinition(Item.PartRow) )
+		{
+			OutPassives.Append(Definition->PassiveEffects);
 		}
 	}
 }

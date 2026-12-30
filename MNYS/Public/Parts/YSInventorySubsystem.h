@@ -5,7 +5,6 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "YSInventorySubsystem.generated.h"
 
-class UGameplayEffect;
 class UYSGameplayAbility;
 
 DECLARE_MULTICAST_DELEGATE(FYSOnInventoryChanged);
@@ -88,7 +87,10 @@ public :
 	int32 GetFreeInventorySlotCount() const;
 
 	/** 대원이 낀 파츠의 장착 효과. 대원 스탯 컴포넌트가 읽는다. */
-	void GetMemberEffects(int32 Member, TArray<TSubclassOf<UGameplayEffect>>& OutEffects) const;
+	void GetMemberEffects(int32 Member, TArray<FYSGameplayEffectHandler>& OutEffects) const;
+
+	/** 대원이 낀 파츠가 이벤트마다 거는 효과. 같은 파츠를 두 칸에 끼웠으면 두 번 있다. */
+	void GetMemberPassives(int32 Member, TArray<FYSPassiveEffectRow>& OutPassives) const;
 
 	/** 대원이 낀 파츠가 입력마다 바꾸는 어빌리티. 같은 입력을 둘이 바꾸면 뒤 칸이 이긴다. */
 	void GetMemberAbilityOverrides(int32 Member, TMap<FGameplayTag, TSubclassOf<UYSGameplayAbility>>& OutOverrides) const;
