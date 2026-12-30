@@ -56,9 +56,10 @@ protected :
 	UPROPERTY()
 	TWeakObjectPtr<AYSGameplayCueNotifyBase> OwningGameplayCueNotify;
 
-private :
 	TWeakObjectPtr<AActor> ActiveTarget;
 	FGameplayCueParameters ActiveParameters;
+
+private :
 	FTimerHandle BeginTimerHandle;
 	FTimerHandle EndTimerHandle;
 	bool bBegun = false;
@@ -216,7 +217,7 @@ private:
 	float FadeLength = 0.f;
 };
 
-/** 대상 메시에 커스텀 뎁스 스텐실을 켜고 끝나면 되돌린다. 실제 선은 스텐실을 읽는 후처리 머티리얼이 그린다. */
+/** 대상 메시에 커스텀 뎁스 스텐실을 켜고 끝나면 되돌린다. 대상이 도중에 바뀌면 따라간다. 실제 선은 스텐실을 읽는 후처리 머티리얼이 그린다. */
 UCLASS(DisplayName = "윤곽선 (커스텀 뎁스 스텐실)")
 class MNYS_API UYSGameplayCueAction_Outline : public UYSGameplayCueActionBase
 {
@@ -233,6 +234,10 @@ protected:
 	int32 StencilValue = 1;
 
 private:
+	void FollowTarget();
+	void MarkMeshes(const AActor* OutlineActor);
+	void RestoreMeshes();
+
 	struct FSavedDepthState
 	{
 		TWeakObjectPtr<UMeshComponent> Mesh;
@@ -240,6 +245,8 @@ private:
 		int32 StencilValue = 0;
 	};
 	TArray<FSavedDepthState> SavedStates;
+	TWeakObjectPtr<AActor> MarkedActor;
+	FTimerHandle FollowTimerHandle;
 };
 
 UCLASS(DisplayName = "사운드")

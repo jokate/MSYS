@@ -3,6 +3,8 @@
 
 #include "Ability/Ability/YSGameplayAbility_ContextSwitch.h"
 
+#include "AbilitySystemComponent.h"
+#include "GameplayEffect.h"
 #include "Animation/AnimMontage.h"
 #include "YSDeveloperSettings.h"
 #include "Character/Components/YSCombatTargetComponent.h"
@@ -131,6 +133,13 @@ void UYSGameplayAbility_ContextSwitch::ReportAttack() const
 	Report.Target = Target;
 
 	Squad->ReportSwitchAttack(Report);
+
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+
+	if ( ConfirmEffect != nullptr && IsValid(ASC) )
+	{
+		ASC->BP_ApplyGameplayEffectToSelf(ConfirmEffect, 1.f, ASC->MakeEffectContext());
+	}
 }
 
 AActor* UYSGameplayAbility_ContextSwitch::FindSwitchTarget(const FGameplayAbilityActorInfo* ActorInfo) const

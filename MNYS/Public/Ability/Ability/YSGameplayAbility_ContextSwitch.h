@@ -34,6 +34,11 @@ private :
 	void RefreshSwitchTarget();
 	void ReportAttack() const;
 
+protected :
+	// 공격이 실제로 나간 순간 자신에게 건다. 확정 연출은 이 이펙트의 큐가 맡는다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "YS | Ability", meta = (DisplayName = "공격이 나갈 때 걸 이펙트"))
+	TSubclassOf<UGameplayEffect> ConfirmEffect;
+
 private :
 	TWeakObjectPtr<AActor> SwitchTarget;
 	bool bRepeatTarget = false;

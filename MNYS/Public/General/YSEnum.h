@@ -281,6 +281,7 @@ enum class EYSCueActorSelector : uint8
 {
 	CueTarget	UMETA(DisplayName = "큐 대상"),
 	Instigator	UMETA(DisplayName = "시전자 (저스트 회피면 판정 적)"),
+	SelectingTarget	UMETA(DisplayName = "고르는 중인 타겟"),
 };
 
 // 구역을 깼을 때 무엇이 되는지. 뒤에 있을수록 먼저 놓는다.

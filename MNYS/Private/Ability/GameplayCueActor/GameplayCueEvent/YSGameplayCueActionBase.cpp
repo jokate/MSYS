@@ -14,6 +14,7 @@
 #include "Camera/CameraShakeBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Character/Components/YSCameraManageComponent.h"
+#include "Character/Components/YSCombatTargetComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/MeshComponent.h"
 #include "Components/PostProcessComponent.h"
@@ -114,6 +115,11 @@ AActor* UYSGameplayCueActionBase::SelectActor(EYSCueActorSelector Selector, AAct
 	{
 	case EYSCueActorSelector::Instigator :
 		return Parameters.Instigator.Get();
+	case EYSCueActorSelector::SelectingTarget :
+	{
+		const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(MyTarget);
+		return IsValid(CombatTarget) ? CombatTarget->GetSelectingTarget() : nullptr;
+	}
 	case EYSCueActorSelector::CueTarget :
 	default :
 		return MyTarget;
@@ -376,12 +382,47 @@ void UYSGameplayCueAction_PostProcess::DestroyComponent()
 #pragma region Outline
 void UYSGameplayCueAction_Outline::Begin(AActor* MyTarget, const FGameplayCueParameters& Parameters)
 {
-	SavedStates.Reset();
+	FollowTarget();
 
-	AActor* OutlineActor = SelectActor(Target, MyTarget, Parameters);
+	UWorld* World = GetWorld();
 
-	if ( IsValid(OutlineActor) == false )
+	// 고르는 중인 타겟은 시점을 따라 바뀐다.
+	if ( Target == EYSCueActorSelector::SelectingTarget && IsValid(World) )
+	{
+		World->GetTimerManager().SetTimer(FollowTimerHandle, this, &ThisClass::FollowTarget, 1.f / 60.f, true);
+	}
+}
+
+void UYSGameplayCueAction_Outline::End(AActor* MyTarget, const FGameplayCueParameters& Parameters)
+{
+	if ( UWorld* World = GetWorld() )
+	{
+		World->GetTimerManager().ClearTimer(FollowTimerHandle);
+	}
+
+	RestoreMeshes();
+}
+
+void UYSGameplayCueAction_Outline::FollowTarget()
+{
+	AActor* OutlineActor = SelectActor(Target, ActiveTarget.Get(), ActiveParameters);
+
+	if ( MarkedActor.IsValid() && MarkedActor.Get() == OutlineActor )
+	{
 		return;
+	}
+
+	RestoreMeshes();
+	MarkMeshes(OutlineActor);
+	MarkedActor = OutlineActor;
+}
+
+void UYSGameplayCueAction_Outline::MarkMeshes(const AActor* OutlineActor)
+{
+	if ( IsValid(OutlineActor) == false )
+	{
+		return;
+	}
 
 	TArray<UMeshComponent*> Meshes;
 	OutlineActor->GetComponents<UMeshComponent>(Meshes);
@@ -401,7 +442,7 @@ void UYSGameplayCueAction_Outline::Begin(AActor* MyTarget, const FGameplayCuePar
 	}
 }
 
-void UYSGameplayCueAction_Outline::End(AActor* MyTarget, const FGameplayCueParameters& Parameters)
+void UYSGameplayCueAction_Outline::RestoreMeshes()
 {
 	for ( const FSavedDepthState& Saved : SavedStates )
 	{
@@ -415,6 +456,7 @@ void UYSGameplayCueAction_Outline::End(AActor* MyTarget, const FGameplayCueParam
 	}
 
 	SavedStates.Reset();
+	MarkedActor.Reset();
 }
 #pragma endregion
 
