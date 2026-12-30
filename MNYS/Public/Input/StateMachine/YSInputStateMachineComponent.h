@@ -47,6 +47,9 @@ public:
 	/** 이 상태 요청이 스택에 있는가. 맨 위가 아니어도 참이다. */
 	bool IsStateRequested(FName State) const { return InputStateRequests.Contains(State); }
 
+	/** 이 상태가 지금 입력을 해석하는가. */
+	bool IsCurrentState(FName State) const;
+
 	UYSInputStates* FindState(FName State) const;
 
 	virtual void BeginPlay() override;

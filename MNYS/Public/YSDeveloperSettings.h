@@ -285,6 +285,13 @@ public :
 	/** 스위치 창 GE 의 고정 지속(창 상한). 고정값으로 읽을 수 없으면 0. */
 	float GetSwitchWindowDuration() const;
 
+	/** 스위치 창 GE 가 바꾸는 입력 상태. GE 가 없으면 NAME_None. */
+	FName GetSwitchWindowState() const;
+
+	// 타겟 선택 창을 연 때부터 다시 열 수 있을 때까지. 0 이면 끔.
+	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "타겟 선택 쿨 (초)", ClampMin = "0"))
+	float TargetSelectCooldown = 6.f;
+
 	/** 이 트리거로 연 창의 조기 닫기 조건. 없으면 창 GE 지속(상한)으로만 닫힌다. */
 	const struct FYSSwitchWindowCloseCondition* FindSwitchWindowCloseCondition(EYSSwitchTrigger Trigger) const;
 
@@ -303,7 +310,7 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "스위치 남용 제어 — 상태별 덮어쓰기"))
 	TArray<FYSSwitchAbusePolicyOverride> SwitchAbusePolicyOverrides;
 
-	// 트리거별이면 Q/E 로 연 창의 쿨이 태그 스위치 어택을 막지 않는다 (반대도 같다).
+	// 트리거별이면 타겟 선택으로 연 창의 쿨이 태그 스위치 어택을 막지 않는다 (반대도 같다).
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "스위치 남용 기록 범위"))
 	EYSSwitchAbuseScope SwitchAbuseScope = EYSSwitchAbuseScope::PerTrigger;
 
@@ -330,7 +337,7 @@ public :
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "[용어 제안] 임팩트 행 (등급별)"))
 	TMap<EYSImpactGrade, FYSImpactProfile> ImpactProfiles;
 
-	// 스위치 창이 열린 순간(Q/E 타겟 전환 · 태그 교대) 걸 임팩트 등급. 표에 없는 트리거는 임팩트 없음.
+	// 스위치 창이 열린 순간(타겟 선택 · 태그 교대) 걸 임팩트 등급. 표에 없는 트리거는 임팩트 없음.
 	UPROPERTY(EditAnywhere, Config, Category = "YS | Combat", meta = (DisplayName = "[용어 제안] 타겟 바꿈 임팩트 (트리거별)"))
 	TMap<EYSSwitchTrigger, EYSImpactGrade> SwitchWindowImpact;
 

@@ -6,7 +6,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "YSCombatEventSubsystem.generated.h"
 
-DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnManualTargetSwitched, AActor* /*NewTarget*/);
+DECLARE_MULTICAST_DELEGATE(FYSOnTargetSelectRequested);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FYSOnCombatPhaseChanged, AActor* /*PhaseOwner*/, int32 /*NewPhase*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnActorDefeated, AActor* /*Defeated*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FYSOnZoneCleared, int32 /*SlotIndex*/);
@@ -33,8 +33,8 @@ class MNYS_API UYSCombatEventSubsystem : public UGameInstanceSubsystem
 public :
 	static UYSCombatEventSubsystem* Get(const UObject* WorldContextObject);
 
-	// 플레이어가 Q/E 로 타겟을 바꿨을 때. 첫 잡기도 포함한다.
-	FYSOnManualTargetSwitched OnManualTargetSwitched;
+	// 플레이어가 타겟 선택 키를 눌렀을 때. 고르는 중이면 그만두라는 뜻이다.
+	FYSOnTargetSelectRequested OnTargetSelectRequested;
 
 	// 페이즈가 오른 직후. 듣는 쪽이 PhaseOwner 로 자기 액터인지 가린다.
 	FYSOnCombatPhaseChanged OnPhaseChanged;

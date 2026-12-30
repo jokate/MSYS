@@ -53,9 +53,26 @@ bool FYSInputStateBufferTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("후딜에서 궁극기 의도가 풀린다"), Intents.Contains(FGameplayTag::RequestGameplayTag(TEXT("Actionable.Input.Ultimate"))));
 
 	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+	TestTrue(TEXT("피격 경직 중에도 회피는 통과한다"), Settings->ActionBlockPassInputs.HasTagExact(YSInputTags::InputDodge));
+	TestFalse(TEXT("피격 경직 중에는 타겟 선택을 막는다"), Settings->ActionBlockPassInputs.HasTagExact(YSInputTags::InputTargetNext));
 	const FYSInputWindowRule* SwitchRule = Settings->FindInputWindowRule(TEXT("Switch"));
 	const FYSInputWindowRule* AttackRule = Settings->FindInputWindowRule(TEXT("ContextSwitch"));
-	TestTrue(TEXT("Q/E 창이 전환 공격 상태보다 위에 온다"), SwitchRule && AttackRule && SwitchRule->Priority > AttackRule->Priority);
+	TestTrue(TEXT("선택 창이 전환 공격 상태보다 위에 온다"), SwitchRule && AttackRule && SwitchRule->Priority > AttackRule->Priority);
+
+	const FYSInputWindowRule* RecoveryRule = Settings->FindInputWindowRule(TEXT("SkillRecovery"));
+
+	if ( TestTrue(TEXT("창 규칙이 있다"), SwitchRule != nullptr && RecoveryRule != nullptr) == false )
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("선택 창이 스킬 후딜 창보다 위에 온다"), SwitchRule->Priority > RecoveryRule->Priority);
+
+	for ( const FGameplayTag& Input : { YSInputTags::InputAttack.GetTag(), YSInputTags::InputDodge.GetTag(), YSInputTags::InputJump.GetTag(), YSInputTags::InputUltimate.GetTag() } )
+	{
+		TestTrue(FString::Printf(TEXT("선택 창을 닫는다: %s"), *Input.ToString()), SwitchRule->CloseInputs.Contains(Input));
+	}
+
 	return true;
 }
 

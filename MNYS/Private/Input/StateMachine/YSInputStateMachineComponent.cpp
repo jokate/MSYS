@@ -602,6 +602,11 @@ void UYSInputStateMachineComponent::FlushBufferedPress()
 	}
 }
 
+bool UYSInputStateMachineComponent::IsCurrentState(FName State) const
+{
+	return IsValid(CurrentInputState) && CurrentInputState->GetStateName() == State;
+}
+
 UYSInputStates* UYSInputStateMachineComponent::FindState(FName State) const
 {
 	const TObjectPtr<UYSInputStates>* Found = InputStates.Find(State);

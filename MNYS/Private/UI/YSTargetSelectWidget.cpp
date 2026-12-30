@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "UI/YSTargetCyclePreviewWidget.h"
+#include "UI/YSTargetSelectWidget.h"
 
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Character/Components/YSCombatTargetComponent.h"
@@ -9,56 +9,33 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 
-void UYSTargetCyclePreviewWidget::NativeConstruct()
+void UYSTargetSelectWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
 	SetVisibility(ESlateVisibility::HitTestInvisible);
-	PrevKey->SetVisibility(ESlateVisibility::Collapsed);
-	NextKey->SetVisibility(ESlateVisibility::Collapsed);
+	Marker->SetVisibility(ESlateVisibility::Collapsed);
 }
 
-void UYSTargetCyclePreviewWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+void UYSTargetSelectWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
 	const UYSCombatTargetComponent* CombatTarget = UYSCombatTargetComponent::Get(GetOwningPlayer());
-	const AActor* PrevEnemy = nullptr;
-	const AActor* NextEnemy = nullptr;
+	const AActor* Enemy = IsValid(CombatTarget) ? CombatTarget->GetSelectingTarget() : nullptr;
+	UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(Marker->Slot);
 
-	if ( IsValid(CombatTarget) )
+	if ( IsValid(Enemy) == false || IsValid(MarkerSlot) == false )
 	{
-		PrevEnemy = CombatTarget->FindCycleTarget(false);
-		NextEnemy = CombatTarget->FindCycleTarget(true);
-	}
-
-	const FVector2D CanvasSize = MyGeometry.GetLocalSize();
-	float OffsetX = 0.f;
-
-	if ( PrevEnemy == NextEnemy )
-	{
-		OffsetX = SharedOffset;
-	}
-
-	PlaceKey(PrevKey, PrevEnemy, CanvasSize, -OffsetX);
-	PlaceKey(NextKey, NextEnemy, CanvasSize, OffsetX);
-}
-
-void UYSTargetCyclePreviewWidget::PlaceKey(UWidget* Key, const AActor* Enemy, const FVector2D& CanvasSize, float OffsetX) const
-{
-	UCanvasPanelSlot* KeySlot = Cast<UCanvasPanelSlot>(Key->Slot);
-
-	if ( IsValid(KeySlot) == false || IsValid(Enemy) == false )
-	{
-		Key->SetVisibility(ESlateVisibility::Collapsed);
+		Marker->SetVisibility(ESlateVisibility::Collapsed);
 		return;
 	}
 
-	KeySlot->SetPosition(CalculateKeyPosition(Enemy, CanvasSize) + FVector2D(OffsetX, 0.f));
-	Key->SetVisibility(ESlateVisibility::HitTestInvisible);
+	MarkerSlot->SetPosition(CalculateKeyPosition(Enemy, MyGeometry.GetLocalSize()));
+	Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
-FVector2D UYSTargetCyclePreviewWidget::CalculateKeyPosition(const AActor* Enemy, const FVector2D& CanvasSize) const
+FVector2D UYSTargetSelectWidget::CalculateKeyPosition(const AActor* Enemy, const FVector2D& CanvasSize) const
 {
 	APlayerController* PC = GetOwningPlayer();
 	const FVector2D Center = CanvasSize * 0.5f;

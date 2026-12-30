@@ -147,7 +147,7 @@ AActor* UYSGameplayAbility_ContextSwitch::FindSwitchTarget(const FGameplayAbilit
 
 	if ( Squad == nullptr || Squad->GetLastOpenTrigger() != EYSSwitchTrigger::TargetSwitch )
 	{
-		UE_LOG(LogTemp, Log, TEXT("[ContextSwitch] 마지막 창이 Q/E 수동 전환이 연 창이 아니다."));
+		UE_LOG(LogTemp, Log, TEXT("[ContextSwitch] 마지막 창이 타겟 선택으로 연 창이 아니다."));
 		return nullptr;
 	}
 

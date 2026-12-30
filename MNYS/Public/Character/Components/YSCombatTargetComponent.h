@@ -10,6 +10,7 @@
 
 class UYSCombatProfile;
 class UYSInputStateMachineComponent;
+class UYSSquadSubsystem;
 struct FYSCombatFacingOverride;
 struct FYSLockOnCameraRule;
 struct FYSTurnSourceRule;
@@ -19,7 +20,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FYSOnLockOnChanged, AActor*, LockedT
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FYSOnNearbyEnemiesChanged, const TArray<AActor*>&, NearbyEnemies);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FYSOnEngagementChanged);
 
-/** Q/E 수동 전환(첫 잡기 포함) 한 번의 기록. 캐릭터가 타겟이 바뀐 프레임에 바로 돌기 때문에 정면은 SetTarget 전에 남긴다. */
+/** 타겟 선택으로 확정한 전환 한 번의 기록. 캐릭터가 타겟이 바뀐 프레임에 바로 돌기 때문에 정면은 SetTarget 전에 남긴다. */
 struct FYSManualSwitchSnapshot
 {
 	TWeakObjectPtr<AActor> Target;
@@ -54,12 +55,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "YS | CombatTarget")
 	AActor* RefreshTarget();
 
-	/** 수동 전환을 누르면 잡힐 적. 타겟이 바뀔 때 정해 두고 다음에 바뀔 때까지 그대로 둔다. 전환이 막혔거나 후보가 없으면 nullptr. */
-	AActor* FindCycleTarget(bool bNext) const;
-
-	/** 수동 전환. FindCycleTarget 이 고른 적으로 넘긴다. @return 타겟이 바뀌었으면 true */
-	UFUNCTION(BlueprintCallable, Category = "YS | CombatTarget")
-	bool CycleTarget(bool bNext);
+	/** 선택 창이 열려 있으면 지금 클릭할 때 잡힐 적. 아니면 nullptr. 표시와 확정이 이 함수 하나를 같이 쓴다. */
+	UFUNCTION(BlueprintPure, Category = "YS | CombatTarget")
+	AActor* GetSelectingTarget() const;
 
 	UFUNCTION(BlueprintCallable, Category = "YS | CombatTarget")
 	void ClearTarget();
@@ -67,7 +65,7 @@ public:
 	/** 락온 중이면 지금 타겟, 아니면 null. */
 	AActor* GetLockedTarget() const { return bLockedOn ? CurrentTarget.Get() : nullptr; }
 
-	/** 강제 락온. Q/E 로 고른 타겟처럼 주변 적으로 감지되는 동안 지킨다. */
+	/** 강제 락온. E 로 고른 타겟처럼 주변 적으로 감지되는 동안 지킨다. */
 	void ForceLockOn(AActor* Target);
 
 	/** 대상까지의 거리 구간. 지금 타겟이면 이력(떨림 방지)을 적용한다. 이력은 읽기만 한다. */
@@ -136,12 +134,14 @@ private:
 	bool IsValidCandidate(const AActor* Candidate) const;
 	bool IsExcluded(const AActor* Candidate) const;
 
-	/** 후보는 레이더와 같은 주변 적이다. 지금 타겟(없으면 카메라 정면)에서 다음은 오른쪽(위에서 볼 때 시계 방향), 이전은 왼쪽으로 가장 가까운 적이다. */
-	AActor* PickCycleTarget(bool bNext) const;
-	bool IsCycleCandidate(const AActor* Candidate) const;
+	void RequestTargetSelect();
+	void ConfirmSelectedTarget();
 
-	/** 정해 둔 적이 죽거나 감지에서 벗어난 키만 다시 고른다. bRepickAll 이면 둘 다 다시 고른다. */
-	void RefreshCycleTargets(bool bRepickAll);
+	/** 화면 가운데에서 각도로 가장 가까운 주변 적. 지금 타겟은 뺀다. 전환이 막혔거나 후보가 없으면 nullptr. */
+	AActor* FindSelectTarget() const;
+	bool IsTargetSwitchBlocked() const;
+	bool IsSelectCandidate(const AActor* Candidate) const;
+	const UYSSquadSubsystem* GetSquad() const;
 
 	float ScoreCandidate(const AActor* Candidate) const;
 	AActor* SelectBest(const TArray<AActor*>& Candidates) const;
@@ -212,9 +212,6 @@ private:
 	FYSManualSwitchSnapshot ManualSwitchSnapshot;
 
 	TArray<TWeakObjectPtr<AActor>> NearbyEnemies;
-
-	TWeakObjectPtr<AActor> PrevCycleTarget;
-	TWeakObjectPtr<AActor> NextCycleTarget;
 
 	bool bEngaged = false;
 

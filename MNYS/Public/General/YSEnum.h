@@ -165,7 +165,7 @@ UENUM(BlueprintType)
 enum class EYSTargetChangeReason : uint8
 {
 	Auto	UMETA(DisplayName = "자동 전환"),
-	Manual	UMETA(DisplayName = "수동 전환 (Q/E)"),
+	Manual	UMETA(DisplayName = "수동 전환 (E)"),
 	Engage	UMETA(DisplayName = "교전 시작 자동 타겟"),
 	Forced	UMETA(DisplayName = "강제 락온 (GE)"),
 };

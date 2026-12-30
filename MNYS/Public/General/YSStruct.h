@@ -228,7 +228,7 @@ struct FYSPlaybackContext
 	UPROPERTY()
 	TObjectPtr<AActor> Target;
 
-	// 있으면 판정 몽타주가 전투 타겟 대신 이 대상을 본다. 회피 뒤 Q/E 로 타겟을 넘겨도 공격자를 쳐야 하는 반격이 쓴다.
+	// 있으면 판정 몽타주가 전투 타겟 대신 이 대상을 본다. 회피 뒤 E 로 타겟을 넘겨도 공격자를 쳐야 하는 반격이 쓴다.
 	UPROPERTY()
 	TObjectPtr<AActor> FacingTarget;
 

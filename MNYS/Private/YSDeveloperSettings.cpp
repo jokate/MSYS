@@ -10,6 +10,7 @@
 #include "GameplayEffect.h"
 #include "Engine/World.h"
 #include "Ability/GameplayEffect/YSGE_GroggyBreak.h"
+#include "Ability/GameplayEffectComponents/YSInputStateGEComponent.h"
 #include "Combat/YSSwitchAbusePolicy.h"
 #include "Combat/YSSwitchEntryForm.h"
 #include "Combat/YSSwitchWindowCloseCondition.h"
@@ -98,6 +99,7 @@ namespace
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, TagSwapCameraBlendTime),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, TagSwapHoldTime),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, SwitchEntryCooldown),
+		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, TargetSelectCooldown),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, EchoCollisionProfile),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, NavProjectionMaxHeight),
 		GET_MEMBER_NAME_CHECKED(UYSDeveloperSettings, FrontwardMaxAngle),
@@ -131,8 +133,6 @@ UYSDeveloperSettings::UYSDeveloperSettings()
 	SwitchWindowInputs.Add(EYSSwitchTrigger::TargetSwitch, FGameplayTagContainer(YSTags::SwitchInputAttack));
 
 	ActionBlockPassInputs.AddTag(YSInputTags::InputDodge);
-	ActionBlockPassInputs.AddTag(YSInputTags::InputTargetPrev);
-	ActionBlockPassInputs.AddTag(YSInputTags::InputTargetNext);
 
 	GroggyBreakEffect = UYSGE_GroggyBreak::StaticClass();
 
@@ -216,6 +216,14 @@ float UYSDeveloperSettings::GetSwitchWindowDuration() const
 	}
 
 	return Duration;
+}
+
+FName UYSDeveloperSettings::GetSwitchWindowState() const
+{
+	const UGameplayEffect* WindowEffect = SwitchWindowEffect ? SwitchWindowEffect->GetDefaultObject<UGameplayEffect>() : nullptr;
+	const UYSInputStateGEComponent* StateComponent = WindowEffect ? WindowEffect->FindComponent<UYSInputStateGEComponent>() : nullptr;
+
+	return StateComponent ? StateComponent->TargetToChange : NAME_None;
 }
 
 const FYSSwitchAbusePolicy* UYSDeveloperSettings::ResolveSwitchAbusePolicy(const UAbilitySystemComponent* ASC) const

@@ -128,7 +128,6 @@ void UYSCombatTargetComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 
 	ScanNearbyEnemies();
 	MaintainTarget();
-	RefreshCycleTargets(false);
 	UpdateDistanceBand();
 }
 
@@ -147,12 +146,11 @@ void UYSCombatTargetComponent::BindPawn(APawn* Pawn)
 		return;
 	}
 
-	// 타겟 전환은 어빌리티가 아니다. 상태 해석을 거치지 않는 원본 입력 통로로 받고, 활성 콤보가 Q/E 를 받아 체인을 끊지 않게 소비 등록한다.
+	// 타겟 전환은 어빌리티가 아니다. 상태 해석을 거치지 않는 원본 입력 통로로 받고, 활성 콤보가 E 를 받아 체인을 끊지 않게 소비 등록한다.
 	if ( UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(Pawn) )
 	{
 		InputStateMachine->OnRawInputAccepted.AddUniqueDynamic(this, &UYSCombatTargetComponent::HandleRawInput);
 		InputStateMachine->ClaimRawInput(YSInputTags::InputTargetNext, this);
-		InputStateMachine->ClaimRawInput(YSInputTags::InputTargetPrev, this);
 		BoundInputStateMachine = InputStateMachine;
 	}
 }
@@ -214,12 +212,64 @@ void UYSCombatTargetComponent::HandleRawInput(const FGameplayTag& InputTag, EYSI
 
 	if ( InputTag == YSInputTags::InputTargetNext )
 	{
-		CycleTarget(true);
+		RequestTargetSelect();
 	}
-	else if ( InputTag == YSInputTags::InputTargetPrev )
+	// 이 알림은 상태 해석보다 먼저 온다. 여기서 타겟을 바꾸면 같은 클릭이 전환 공격으로 이어진다.
+	else if ( InputTag == YSInputTags::InputAttack )
 	{
-		CycleTarget(false);
+		ConfirmSelectedTarget();
 	}
+}
+
+void UYSCombatTargetComponent::RequestTargetSelect()
+{
+	const UYSSquadSubsystem* Squad = GetSquad();
+	UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this);
+
+	if ( Squad == nullptr || CombatEvents == nullptr )
+	{
+		return;
+	}
+
+	if ( Squad->IsSelectingTarget() )
+	{
+		CombatEvents->OnTargetSelectRequested.Broadcast();
+		return;
+	}
+
+	AActor* Candidate = FindSelectTarget();
+
+	// 고를 적이 없으면 열지 않는다. 쿨도 돌지 않는다.
+	if ( IsValid(Candidate) == false )
+	{
+		return;
+	}
+
+	CombatEvents->OnTargetSelectRequested.Broadcast();
+
+	// 쿨타임이라 창이 안 열렸다. 락온 대상만 옮긴다.
+	if ( Squad->IsSelectingTarget() == false )
+	{
+		SetTarget(Candidate, EYSTargetChangeReason::Manual);
+	}
+}
+
+void UYSCombatTargetComponent::ConfirmSelectedTarget()
+{
+	const APawn* Pawn = GetOwnerPawn();
+	AActor* NewTarget = GetSelectingTarget();
+
+	if ( IsValid(Pawn) == false || IsValid(NewTarget) == false )
+	{
+		return;
+	}
+
+	ManualSwitchSnapshot.Target = NewTarget;
+	ManualSwitchSnapshot.PreSwitchForward = Pawn->GetActorForwardVector();
+	ManualSwitchSnapshot.Time = GetWorld()->GetTimeSeconds();
+	ManualSwitchSnapshot.bFirstGrab = CurrentTarget.IsValid() == false;
+
+	SetTarget(NewTarget, EYSTargetChangeReason::Manual);
 }
 
 APawn* UYSCombatTargetComponent::GetOwnerPawn() const
@@ -494,7 +544,6 @@ void UYSCombatTargetComponent::ApplyTarget(AActor* NewTarget, bool bNewLockedOn,
 			GetWorld()->GetTimeSeconds(), *GetNameSafe(OldTarget), *GetNameSafe(NewTarget), static_cast<int32>(Reason), bLockedOn);
 
 		bHasLastBand = false;
-		RefreshCycleTargets(true);
 		OnTargetChanged.Broadcast(OldTarget, NewTarget, Reason);
 	}
 
@@ -548,128 +597,68 @@ AActor* UYSCombatTargetComponent::RefreshTarget()
 	return CurrentTarget.Get();
 }
 
-AActor* UYSCombatTargetComponent::FindCycleTarget(bool bNext) const
+AActor* UYSCombatTargetComponent::GetSelectingTarget() const
 {
-	// 저스트 파생 대상은 이 규칙이 덮어쓰지 않는다.
-	if ( IsJustAvoidWindowActive() )
+	const UYSSquadSubsystem* Squad = GetSquad();
+	return ( Squad != nullptr && Squad->IsSelectingTarget() ) ? FindSelectTarget() : nullptr;
+}
+
+AActor* UYSCombatTargetComponent::FindSelectTarget() const
+{
+	FVector ViewLocation;
+	FRotator ViewRotation;
+
+	if ( IsTargetSwitchBlocked() || GetViewPoint(ViewLocation, ViewRotation) == false )
 	{
 		return nullptr;
 	}
 
-	// 전환과 예고가 모두 여기서 적을 받으므로, 여기서 막으면 둘 다 막힌다.
-	const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwnerPawn());
+	const FVector ViewForward = ViewRotation.Vector();
+	AActor* Best = nullptr;
+	float BestDot = -BIG_NUMBER;
 
-	if ( IsValid(ASC) && ASC->HasMatchingGameplayTag(YSTags::BlockTargetSwitchManual) )
+	for ( const TWeakObjectPtr<AActor>& Enemy : NearbyEnemies )
 	{
-		return nullptr;
-	}
+		AActor* Candidate = Enemy.Get();
 
-	AActor* Picked = bNext ? NextCycleTarget.Get() : PrevCycleTarget.Get();
-	return IsCycleCandidate(Picked) ? Picked : nullptr;
-}
-
-bool UYSCombatTargetComponent::IsCycleCandidate(const AActor* Candidate) const
-{
-	if ( IsValid(Candidate) == false || Candidate == CurrentTarget.Get() )
-	{
-		return false;
-	}
-
-	return GetNearbyEnemies().Contains(Candidate) && IsExcluded(Candidate) == false;
-}
-
-void UYSCombatTargetComponent::RefreshCycleTargets(bool bRepickAll)
-{
-	// 타겟이 없으면 기준이 카메라라 굳히지 않는다. 두 키가 같은 적이면 새로 온 적이 들어갈 수 있게 다시 고른다.
-	const bool bRepickBoth = bRepickAll || CurrentTarget.IsValid() == false || PrevCycleTarget == NextCycleTarget;
-
-	if ( bRepickBoth || IsCycleCandidate(PrevCycleTarget.Get()) == false )
-	{
-		PrevCycleTarget = PickCycleTarget(false);
-	}
-
-	if ( bRepickBoth || IsCycleCandidate(NextCycleTarget.Get()) == false )
-	{
-		NextCycleTarget = PickCycleTarget(true);
-	}
-}
-
-AActor* UYSCombatTargetComponent::PickCycleTarget(bool bNext) const
-{
-	const APlayerController* PC = Cast<APlayerController>(GetOwner());
-	const APawn* Pawn = GetOwnerPawn();
-
-	if ( IsValid(PC) == false || IsValid(Pawn) == false )
-	{
-		return nullptr;
-	}
-
-	// 레이더와 같은 방위각이다(위에서 볼 때 시계 방향으로 커진다). 기준이 카메라가 아니라 지금 타겟이라 카메라가 돌아도 순서가 그대로다.
-	const FVector Origin = Pawn->GetActorLocation();
-	auto AzimuthOf = [&Origin](const AActor* Actor)
-	{
-		const FVector ToActor = Actor->GetActorLocation() - Origin;
-		return FMath::RadiansToDegrees(FMath::Atan2(ToActor.Y, ToActor.X));
-	};
-
-	const AActor* Current = CurrentTarget.Get();
-	const float ReferenceYaw = IsValid(Current) ? AzimuthOf(Current) : PC->GetControlRotation().Yaw;
-
-	AActor* NewTarget = nullptr;
-	float BestDelta = BIG_NUMBER;
-
-	for ( AActor* Candidate : GetNearbyEnemies() )
-	{
-		if ( IsCycleCandidate(Candidate) == false )
+		if ( IsSelectCandidate(Candidate) == false )
 		{
 			continue;
 		}
 
-		const float Yaw = AzimuthOf(Candidate);
-		float Delta = FRotator::ClampAxis(bNext ? Yaw - ReferenceYaw : ReferenceYaw - Yaw);
+		const float Dot = FVector::DotProduct(ViewForward, ( Candidate->GetActorLocation() - ViewLocation ).GetSafeNormal());
 
-		// 지금 타겟과 같은 방향의 적은 0 이 아니라 한 바퀴 끝으로 본다.
-		if ( IsValid(Current) && Delta < KINDA_SMALL_NUMBER )
+		if ( Dot > BestDot )
 		{
-			Delta += 360.f;
-		}
-
-		if ( Delta < BestDelta )
-		{
-			NewTarget = Candidate;
-			BestDelta = Delta;
+			Best = Candidate;
+			BestDot = Dot;
 		}
 	}
 
-	return NewTarget;
+	return Best;
 }
 
-bool UYSCombatTargetComponent::CycleTarget(bool bNext)
+bool UYSCombatTargetComponent::IsTargetSwitchBlocked() const
 {
-	// 정해 둔 적이 방금 죽었으면 다음 틱을 기다리지 않고 다시 고른다.
-	RefreshCycleTargets(false);
-
-	const APawn* Pawn = GetOwnerPawn();
-	AActor* NewTarget = FindCycleTarget(bNext);
-
-	if ( IsValid(Pawn) == false || IsValid(NewTarget) == false )
+	// 저스트 파생 대상은 이 규칙이 덮어쓰지 않는다.
+	if ( IsJustAvoidWindowActive() )
 	{
-		return false;
+		return true;
 	}
 
-	ManualSwitchSnapshot.Target = NewTarget;
-	ManualSwitchSnapshot.PreSwitchForward = Pawn->GetActorForwardVector();
-	ManualSwitchSnapshot.Time = GetWorld()->GetTimeSeconds();
-	ManualSwitchSnapshot.bFirstGrab = CurrentTarget.IsValid() == false;
+	const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwnerPawn());
+	return IsValid(ASC) && ASC->HasMatchingGameplayTag(YSTags::BlockTargetSwitchManual);
+}
 
-	SetTarget(NewTarget, EYSTargetChangeReason::Manual);
+bool UYSCombatTargetComponent::IsSelectCandidate(const AActor* Candidate) const
+{
+	return IsValid(Candidate) && Candidate != CurrentTarget.Get() && IsExcluded(Candidate) == false;
+}
 
-	if ( UYSCombatEventSubsystem* CombatEvents = UYSCombatEventSubsystem::Get(this) )
-	{
-		CombatEvents->OnManualTargetSwitched.Broadcast(NewTarget);
-	}
-
-	return true;
+const UYSSquadSubsystem* UYSCombatTargetComponent::GetSquad() const
+{
+	const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	return GameInstance ? GameInstance->GetSubsystem<UYSSquadSubsystem>() : nullptr;
 }
 
 void UYSCombatTargetComponent::ClearTarget()
@@ -748,7 +737,7 @@ void UYSCombatTargetComponent::MaintainTarget()
 		return;
 	}
 
-	// Q/E 와 강제 락온으로 고른 타겟은 시야각 밖(뒤쪽)이어도 감지되는 동안 놓지 않는다.
+	// E 와 강제 락온으로 고른 타겟은 시야각 밖(뒤쪽)이어도 감지되는 동안 놓지 않는다.
 	if ( IsValidCandidate(Current) || ShouldKeepChosenTarget() )
 	{
 		LostSinceTime = -1.f;

@@ -116,6 +116,13 @@ public :
 	UFUNCTION(BlueprintPure, Category = "YS | Squad")
 	bool IsSwitchEntryOnCooldown() const;
 
+	/** 타겟 선택끼리의 쿨. 창을 연 때부터 돈다. */
+	UFUNCTION(BlueprintPure, Category = "YS | Squad")
+	bool IsTargetSelectOnCooldown() const;
+
+	/** E 로 연 타겟 선택 창이 필드 캐릭터의 지금 입력 상태인가. */
+	bool IsSelectingTarget() const;
+
 	UFUNCTION(BlueprintPure, Category = "YS | Squad")
 	APawn* GetActivePawn() const;
 
@@ -197,7 +204,7 @@ protected:
 
 	void HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources);
 
-	void HandleManualTargetSwitched(AActor* NewTarget);
+	void HandleTargetSelectRequested();
 
 	void HandleAbilityHit(UYSGameplayAbility* Ability, const TArray<FHitResult>& HitResults);
 	void HandleActorDefeated(AActor* Defeated);
@@ -255,6 +262,8 @@ private:
 
 	FTimerHandle SwitchEntryCooldownTimer;
 
+	FTimerHandle TargetSelectCooldownTimer;
+
 	// 쥐고 있는 교대 키의 벤치 번호. 없으면 INDEX_NONE.
 	int32 HeldBenchIndex = INDEX_NONE;
 
@@ -270,7 +279,7 @@ private:
 	FTimerHandle SwitchWindowPollTimer;
 
 	FDelegateHandle WorldCleanupHandle;
-	FDelegateHandle ManualTargetSwitchedHandle;
+	FDelegateHandle TargetSelectRequestedHandle;
 	FDelegateHandle ActorDefeatedHandle;
 	FDelegateHandle ZoneClearedHandle;
 	FDelegateHandle JustAvoidedHandle;

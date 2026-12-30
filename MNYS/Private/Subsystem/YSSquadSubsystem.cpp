@@ -36,7 +36,7 @@ void UYSSquadSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 	if ( UYSCombatEventSubsystem* CombatEvents = Collection.InitializeDependency<UYSCombatEventSubsystem>() )
 	{
-		ManualTargetSwitchedHandle = CombatEvents->OnManualTargetSwitched.AddUObject(this, &ThisClass::HandleManualTargetSwitched);
+		TargetSelectRequestedHandle = CombatEvents->OnTargetSelectRequested.AddUObject(this, &ThisClass::HandleTargetSelectRequested);
 		ActorDefeatedHandle = CombatEvents->OnActorDefeated.AddUObject(this, &ThisClass::HandleActorDefeated);
 		ZoneClearedHandle = CombatEvents->OnZoneCleared.AddUObject(this, &ThisClass::HandleZoneCleared);
 		JustAvoidedHandle = CombatEvents->OnJustAvoided.AddUObject(this, &ThisClass::HandleJustAvoided);
@@ -51,7 +51,7 @@ void UYSSquadSubsystem::Deinitialize()
 
 	if ( UYSCombatEventSubsystem* CombatEvents = GetGameInstance()->GetSubsystem<UYSCombatEventSubsystem>() )
 	{
-		CombatEvents->OnManualTargetSwitched.Remove(ManualTargetSwitchedHandle);
+		CombatEvents->OnTargetSelectRequested.Remove(TargetSelectRequestedHandle);
 		CombatEvents->OnActorDefeated.Remove(ActorDefeatedHandle);
 		CombatEvents->OnZoneCleared.Remove(ZoneClearedHandle);
 		CombatEvents->OnJustAvoided.Remove(JustAvoidedHandle);
@@ -61,10 +61,29 @@ void UYSSquadSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-void UYSSquadSubsystem::HandleManualTargetSwitched(AActor* NewTarget)
+void UYSSquadSubsystem::HandleTargetSelectRequested()
 {
-	// 타겟 전환도 스위치 창을 열 수 있다. 열지 말지 · 남용 제어는 설정을 보고 정한다.
-	TryOpenSwitchWindow(EYSSwitchTrigger::TargetSwitch, NewTarget, 0.f);
+	// 고르는 중에 다시 누르면 그만둔다. 쿨은 돌려주지 않는다.
+	if (IsSelectingTarget())
+	{
+		CloseSwitchWindow(GetActiveASC());
+		return;
+	}
+
+	UWorld* World = GetWorld();
+
+	if (IsValid(World) == false || IsTargetSelectOnCooldown())
+	{
+		return;
+	}
+
+	// 아직 고른 적이 없어 빈 타겟으로 연다. 게이지는 쓰지 않는다.
+	if (TryOpenSwitchWindow(EYSSwitchTrigger::TargetSwitch, nullptr, 0.f) == false)
+	{
+		return;
+	}
+
+	World->GetTimerManager().SetTimer(TargetSelectCooldownTimer, GetDefault<UYSDeveloperSettings>()->TargetSelectCooldown, /*bLoop=*/false);
 }
 
 void UYSSquadSubsystem::HandleAbilityHit(UYSGameplayAbility* Ability, const TArray<FHitResult>& HitResults)
@@ -112,6 +131,12 @@ void UYSSquadSubsystem::HandleDamageTaken(AActor* Target)
 	if ( Target == nullptr || Target != GetActivePawn() )
 	{
 		return;
+	}
+
+	// 피격 상태가 창 위로 쌓이기 전에 닫는다. 창이 남으면 피격 중 회피 창이 그 아래에 깔린다.
+	if (LastOpenTrigger == EYSSwitchTrigger::TargetSwitch)
+	{
+		CloseSwitchWindow(GetActiveASC());
 	}
 
 	GainTagGauge(GetDefault<UYSDeveloperSettings>()->TagGaugeGainOnDamaged);
@@ -180,6 +205,7 @@ void UYSSquadSubsystem::InitializeSquad(const TArray<FYSCharacterInfo>& Definiti
 	ActiveSlot = 0;
 	World->GetTimerManager().ClearTimer(TagCooldownTimer);
 	World->GetTimerManager().ClearTimer(SwitchEntryCooldownTimer);
+	World->GetTimerManager().ClearTimer(TargetSelectCooldownTimer);
 	ClearBenchHold();
 	ResetSwitchAbuseStates();
 
@@ -390,7 +416,7 @@ bool UYSSquadSubsystem::OpenSwitchWindow(EYSSwitchTrigger Trigger, UYSAbilitySys
 	FYSSwitchAbuseState& AbuseState = SwitchAbuseStates.FindOrAdd(GetAbuseStateKey(Trigger));
 	LastOpenTrigger = Trigger;
 
-	// 수동 전환은 고르다 지나친 대상도 창을 연다. 공격이 나갔을 때 ReportSwitchAttack 이 기록한다.
+	// 타겟 선택은 적을 고르기 전에 창을 연다. 공격이 나갔을 때 ReportSwitchAttack 이 기록한다.
 	if (Trigger != EYSSwitchTrigger::TargetSwitch)
 	{
 		AbuseState.Record(Target, Now);
@@ -653,6 +679,9 @@ void UYSSquadSubsystem::PerformTag(int32 NewSlot, bool bSwitchAttack, bool bOpen
 		NewPawn->SetActorTransform(OldPawn->GetActorTransform(), false, nullptr, ETeleportType::TeleportPhysics);
 	}
 
+	// 들어간 캐릭터에게 창이 남으면 적이 느린 채로 이어진다.
+	CloseSwitchWindow(GetASC(OldSlot));
+
 	ActiveSlot = NewSlot;
 
 	// 벤치 번호는 필드 대원 기준이다. 교대가 났으면 쥐고 있던 키의 판정은 버린다.
@@ -796,6 +825,28 @@ bool UYSSquadSubsystem::IsSwitchEntryOnCooldown() const
 {
 	const UWorld* World = GetWorld();
 	return World && World->GetTimerManager().IsTimerActive(SwitchEntryCooldownTimer);
+}
+
+bool UYSSquadSubsystem::IsTargetSelectOnCooldown() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimerManager().IsTimerActive(TargetSelectCooldownTimer);
+}
+
+bool UYSSquadSubsystem::IsSelectingTarget() const
+{
+	const UYSAbilitySystemComponent* ASC = GetActiveASC();
+
+	if (IsValid(ASC) == false || LastOpenTrigger != EYSSwitchTrigger::TargetSwitch)
+	{
+		return false;
+	}
+
+	// 다른 상태가 창을 덮으면 클릭이 전환 공격으로 가지 않는다. 그동안은 고르는 중으로 보지 않는다.
+	const UYSInputStateMachineComponent* InputStateMachine = UYSInputStateMachineComponent::Get(ASC->GetAvatarActor());
+	const FName WindowState = GetDefault<UYSDeveloperSettings>()->GetSwitchWindowState();
+
+	return IsValid(InputStateMachine) && WindowState.IsNone() == false && InputStateMachine->IsCurrentState(WindowState);
 }
 
 APawn* UYSSquadSubsystem::GetActivePawn() const
