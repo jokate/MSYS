@@ -326,6 +326,8 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 		{
 			Group->ApplyInputState(NAME_None, 0.f, 0.f);
 		}
+
+		HUDWidget->ApplyInputState(NAME_None);
 	}
 }
 
@@ -411,6 +413,8 @@ void UYSCombatHUDComponent::RefreshBoundSkills()
 
 		UE_LOG(LogYSJudge, Verbose, TEXT("[스킬 칸 묶음] t=%.3f 상태=%s 묶음=%s 보임=%d 창=%.2f"), GetWorld()->GetTimeSeconds(), *StateName.ToString(), *Group->GetName(), Group->IsVisible() ? 1 : 0, Duration);
 	}
+
+	HUDWidget->ApplyInputState(StateName);
 
 	RefreshSkillSlots();
 }

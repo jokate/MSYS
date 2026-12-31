@@ -41,6 +41,17 @@ void UYSCombatHUDWidget::SetSpecialSkill(const FText& SkillName, bool bAvailable
 	}
 }
 
+void UYSCombatHUDWidget::ApplyInputState(FName InputState)
+{
+	if ( IsValid(FocusHiddenPanel) == false )
+	{
+		return;
+	}
+
+	// 접으면 안쪽 위젯의 틱이 멈춰, 다시 보일 때 꺾쇠가 옛 자리에 한 번 보인다.
+	FocusHiddenPanel->SetRenderOpacity(FocusInputStates.Contains(InputState) ? 0.f : 1.f);
+}
+
 TArray<UYSSkillSlotWidget*> UYSCombatHUDWidget::GetSkillSlots() const
 {
 	TArray<UYSSkillSlotWidget*> Slots;

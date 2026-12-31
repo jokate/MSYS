@@ -48,6 +48,9 @@ public :
 	/** 우클릭 기술 한 칸. 나갈 기술이 없으면 칸을 흐리게 한다. */
 	void SetSpecialSkill(const FText& SkillName, bool bAvailable);
 
+	/** 입력 상태가 바뀔 때마다 불린다. */
+	void ApplyInputState(FName InputState);
+
 protected :
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UYSTargetMarkerWidget> TargetMarker;
@@ -84,6 +87,13 @@ protected :
 
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> SpecialSkillNameText;
+
+	// 집중해야 하는 입력 상태 동안 통째로 안 보이는 판. 숨길 요소를 이 안에 넣는다.
+	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
+	TObjectPtr<UPanelWidget> FocusHiddenPanel;
+
+	UPROPERTY(EditDefaultsOnly, Category = "YS | HUD", meta = (DisplayName = "판을 숨길 입력 상태", GetOptions = "MNYS.YSDeveloperSettings.GetInputStateOptions"))
+	TArray<FName> FocusInputStates;
 
 	// HUD 요소 위에 둔다. 맨 위 화면만 입력을 받는다.
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
