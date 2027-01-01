@@ -4,8 +4,10 @@
 #include "UI/YSCombatHUDWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Character/Components/YSAmmoQueueComponent.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "UI/YSAmmoSlotWidget.h"
 #include "UI/YSHpGaugeWidget.h"
 #include "UI/YSSkillSlotGroupWidget.h"
 #include "UI/YSSkillSlotWidget.h"
@@ -38,6 +40,34 @@ void UYSCombatHUDWidget::SetSpecialSkill(const FText& SkillName, bool bAvailable
 	if ( IsValid(SpecialSkill) )
 	{
 		SpecialSkill->SetRenderOpacity(bAvailable ? 1.f : SpecialSkillDimOpacity);
+	}
+}
+
+void UYSCombatHUDWidget::SetAmmoQueue(const UYSAmmoQueueComponent* AmmoQueue)
+{
+	if ( IsValid(AmmoList) == false )
+	{
+		return;
+	}
+
+	AmmoList->SetVisibility(IsValid(AmmoQueue) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+
+	if ( IsValid(AmmoQueue) == false )
+	{
+		return;
+	}
+
+	const TArray<FYSAmmoItem>& Queue = AmmoQueue->GetQueue();
+	int32 Index = 0;
+
+	for ( UWidget* Child : AmmoList->GetAllChildren() )
+	{
+		if ( UYSAmmoSlotWidget* AmmoSlot = Cast<UYSAmmoSlotWidget>(Child) )
+		{
+			const bool bFilled = Queue.IsValidIndex(Index);
+			AmmoSlot->SetAmmo(bFilled ? AmmoQueue->FindDefinition(Queue[Index].Row) : nullptr, bFilled ? Queue[Index].Level : 0);
+			++Index;
+		}
 	}
 }
 

@@ -9,6 +9,7 @@
 #include "Subsystem/YSSquadSubsystem.h"
 #include "YSCombatHUDComponent.generated.h"
 
+class UYSAmmoQueueComponent;
 class UAbilitySystemComponent;
 class UCommonActivatableWidget;
 class UGameplayAbility;
@@ -83,6 +84,9 @@ private :
 	void RefreshBoundSkills();
 	void RefreshBoundSkill(UYSSkillSlotWidget& SkillSlot, UYSAbilitySystemComponent& ASC, UYSInputStates& InputState) const;
 
+	// 플레이어 쪽: 장전된 탄
+	void RefreshAmmoQueue();
+
 	// 스쿼드 체력: 폰 교대 때 대원마다 다시 구독한다. 칸 순서가 슬롯 순서다.
 	void BindSquadHp();
 	void UnbindSquadHp();
@@ -128,6 +132,9 @@ private :
 
 	TWeakObjectPtr<UYSInputStateMachineComponent> PawnInputStateMachine;
 	FDelegateHandle InputStateChangedHandle;
+
+	TWeakObjectPtr<UYSAmmoQueueComponent> PawnAmmoQueue;
+	FDelegateHandle AmmoQueueChangedHandle;
 
 	TWeakObjectPtr<UAbilitySystemComponent> TargetASC;
 	FDelegateHandle GroggyChangedHandle;

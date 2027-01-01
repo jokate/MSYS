@@ -14,6 +14,7 @@
 #include "Character/YSCharacterPlayer.h"
 #include "Character/AttributeSet/YSCharacterAttributeSetBase.h"
 #include "Character/AttributeSet/YSGroggyAttributeSet.h"
+#include "Character/Components/YSAmmoQueueComponent.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -282,9 +283,16 @@ void UYSCombatHUDComponent::BindPawnASC(APawn* Pawn)
 		InputStateChangedHandle = InputStateMachine->OnInputStateChanged.AddUObject(this, &UYSCombatHUDComponent::RefreshBoundSkills);
 	}
 
+	if ( UYSAmmoQueueComponent* AmmoQueue = UYSAmmoQueueComponent::Get(Pawn) )
+	{
+		PawnAmmoQueue = AmmoQueue;
+		AmmoQueueChangedHandle = AmmoQueue->OnQueueChanged.AddUObject(this, &UYSCombatHUDComponent::RefreshAmmoQueue);
+	}
+
 	RefreshSlotKeys(Pawn);
 	RefreshBoundSkills();
 	RefreshSkillSlots();
+	RefreshAmmoQueue();
 }
 
 void UYSCombatHUDComponent::UnbindPawnASC()
@@ -305,6 +313,15 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 	{
 		InputStateMachine->OnInputStateChanged.Remove(InputStateChangedHandle);
 	}
+
+	if ( UYSAmmoQueueComponent* AmmoQueue = PawnAmmoQueue.Get() )
+	{
+		AmmoQueue->OnQueueChanged.Remove(AmmoQueueChangedHandle);
+	}
+
+	PawnAmmoQueue.Reset();
+	AmmoQueueChangedHandle.Reset();
+	RefreshAmmoQueue();
 
 	PawnInputStateMachine.Reset();
 	InputStateChangedHandle.Reset();
@@ -328,6 +345,14 @@ void UYSCombatHUDComponent::UnbindPawnASC()
 		}
 
 		HUDWidget->ApplyInputState(NAME_None);
+	}
+}
+
+void UYSCombatHUDComponent::RefreshAmmoQueue()
+{
+	if ( IsValid(HUDWidget) )
+	{
+		HUDWidget->SetAmmoQueue(PawnAmmoQueue.Get());
 	}
 }
 

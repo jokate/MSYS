@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "YSCombatHUDWidget.generated.h"
 
+class UYSAmmoQueueComponent;
 class UYSTargetMarkerWidget;
 class UYSHUDWindowRowWidget;
 class UYSGroggyGaugeWidget;
@@ -48,6 +49,9 @@ public :
 	/** 우클릭 기술 한 칸. 나갈 기술이 없으면 칸을 흐리게 한다. */
 	void SetSpecialSkill(const FText& SkillName, bool bAvailable);
 
+	/** 탄 컴포넌트가 없는 캐릭터면 줄을 접는다. */
+	void SetAmmoQueue(const UYSAmmoQueueComponent* AmmoQueue);
+
 	/** 입력 상태가 바뀔 때마다 불린다. */
 	void ApplyInputState(FName InputState);
 
@@ -87,6 +91,10 @@ protected :
 
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> SpecialSkillNameText;
+
+	// UYSAmmoSlotWidget 을 나갈 순서대로 담는 판. 첫 칸이 다음 한 발이다.
+	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
+	TObjectPtr<UPanelWidget> AmmoList;
 
 	// 집중해야 하는 입력 상태 동안 통째로 안 보이는 판. 숨길 요소를 이 안에 넣는다.
 	UPROPERTY(BlueprintReadOnly, Category = "YS | HUD", meta = (BindWidgetOptional))
