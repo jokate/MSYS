@@ -22,6 +22,16 @@ void AYSProjectile::SetPoolActive(bool bActive)
 		SetLifeSpan(GetDefault<AYSProjectile>(GetClass())->InitialLifeSpan);
 		ResetFlight();
 	}
+	else
+	{
+		// 켜 둔 채 숨기면 다음에 나올 때 꼬리가 옛 자리에서 새 자리까지 이어진다.
+		TInlineComponentArray<UFXSystemComponent*> Effects(this);
+
+		for ( UFXSystemComponent* Effect : Effects )
+		{
+			Effect->Deactivate();
+		}
+	}
 
 	Super::SetPoolActive(bActive);
 }
@@ -56,7 +66,7 @@ void AYSProjectile::ResetFlight()
 		ProjectileMovement->HomingTargetComponent = IsValid(Target) ? Target->GetRootComponent() : nullptr;
 	}
 
-	// 앞서 그리던 궤적이 새 자리까지 이어지지 않게 이펙트를 처음부터 튼다.
+	// 돌아갈 때 꺼 둔 이펙트를 처음부터 튼다.
 	TInlineComponentArray<UFXSystemComponent*> Effects(this);
 
 	for ( UFXSystemComponent* Effect : Effects )
