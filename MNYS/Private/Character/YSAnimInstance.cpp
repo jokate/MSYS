@@ -7,6 +7,7 @@
 #include "AnimCharacterMovementLibrary.h"
 #include "YSDeveloperSettings.h"
 #include "KismetAnimationLibrary.h"
+#include "Animation/AnimNotifies/AnimNotifyState.h"
 #include "Character/YSCharacterBase.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "Components/CapsuleComponent.h"

@@ -17,6 +17,7 @@
 #include "AnimNotifyState/YSAnimNotifyState_SendGameplayTagEvent.h"
 #include "Animation/AnimMontage.h"
 #include "AttackableActor/YSAttackableBase.h"
+#include "AttackableActor/YSHitPayload.h"
 #include "AttackableActor/YSTelegraphActor.h"
 #include "AttackableActor/DamageEffect/YSDamageEffect.h"
 #include "Character/YSCharacterBase.h"
@@ -26,6 +27,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Character/Components/YSCameraManageComponent.h"
 #include "AI/Component/YSAIPerceptionComponent.h"
+#include "Data/YSAmmoTypes.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Character/Components/YSTargetingComponent.h"
 #include "Framework/YSGameModeBase.h"
@@ -174,28 +176,32 @@ void UYSBlueprintFunctionLibrary::SendHitEventToTarget(AActor* Instigator, AActo
 	SendHitEventWithTraits(Instigator, Target, SkillID, EffectScale, bHeavyAttack ? EYSHitTrait::Heavy : EYSHitTrait::None);
 }
 
-void UYSBlueprintFunctionLibrary::SendHitEventWithTraits(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale, EYSHitTrait HitTraits)
+float UYSBlueprintFunctionLibrary::SendHitEventWithTraits(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale, EYSHitTrait HitTraits)
 {
 	const FYSDamageInfo* DamageInfo = UYSDeveloperSettings::GetDamageInfo(SkillID);
 
 	if ( DamageInfo == nullptr )
-		return;
+		return 0.f;
 
 	UYSAbilitySystemComponent* ASC = UYSAbilitySystemComponent::Get(Instigator);
 	UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
 
 	if ( IsValid(ASC) == false || IsValid(TargetASC) == false )
-		return;
+		return 0.f;
 
 	// 무적이면 피해가 통째로 버려진다(AttributeSet). 그로기 피해 · 적중 · 처치 · 피격 모션(HitTag)도 보내지 않는다.
 	if ( TargetASC->HasMatchingGameplayTag(YSTags::Invincible) )
-		return;
+		return 0.f;
 
 	const UYSCharacterAttributeSetBase* TargetSet = TargetASC->GetSet<UYSCharacterAttributeSetBase>();
-	const bool bWasAlive = TargetSet != nullptr && TargetSet->GetHp() > 0.f;
+	const float HpBefore = TargetSet != nullptr ? TargetSet->GetHp() : 0.f;
+	const bool bWasAlive = HpBefore > 0.f;
 
 	float FinalDamage = GetFinalDamage(ASC->GetSet<UYSCharacterAttributeSetBase>(), TargetSet, SkillID, EffectScale);
 	TargetASC->SetNumericAttributeBase(UYSCharacterAttributeSetBase::GetIncomingDamageAttribute(), FinalDamage);
+
+	// 뒤의 이벤트가 체력을 또 바꿀 수 있어 여기서 잰다.
+	const float DealtDamage = TargetSet != nullptr ? FMath::Max(HpBefore - TargetSet->GetHp(), 0.f) : 0.f;
 
 	FGameplayEventData EventData;
 	EventData.Instigator = Instigator;
@@ -238,6 +244,8 @@ void UYSBlueprintFunctionLibrary::SendHitEventWithTraits(AActor* Instigator, AAc
 
 	// 세기 0 이하 자극은 엔진이 무효로 본다. 피해 0 히트도 ASC 이벤트처럼 맞음으로 남긴다.
 	UAISense_Damage::ReportDamageEvent(Target, Target, Instigator, FMath::Max(FinalDamage, UE_KINDA_SMALL_NUMBER), Instigator->GetActorLocation(), Target->GetActorLocation());
+
+	return DealtDamage;
 }
 
 const FYSStaggerRule& UYSBlueprintFunctionLibrary::GetStaggerRule(const AActor* Target)
@@ -414,7 +422,7 @@ AActor* UYSBlueprintFunctionLibrary::AcquirePooledActor(UWorld* World, TSubclass
 namespace
 {
 	AActor* SpawnAtTransform(UWorld* World, TSubclassOf<AActor> ActorClass, bool bAttachToActor, const FTransform& SpawnTransform,
-		AActor* OwnerActor, AActor* AttachParent, const TSharedPtr<FYSAbilityHitContext>& HitContext)
+		AActor* OwnerActor, AActor* AttachParent, const TSharedPtr<FYSAbilityHitContext>& HitContext, const FYSHitPayload& HitPayload)
 	{
 		AActor* PooledActor = UYSBlueprintFunctionLibrary::AcquirePooledActor(World, ActorClass, SpawnTransform);
 		if (IsValid(PooledActor) == false)
@@ -439,6 +447,11 @@ namespace
 			if ( HitContext.IsValid() && PooledActor->Implements<UYSLinkedActor>() )
 			{
 				HitContext->RegisterLinkedActor(PooledActor);
+			}
+
+			if ( AYSAttackableBase* Attackable = Cast<AYSAttackableBase>(PooledActor) )
+			{
+				Attackable->SetHitPayload(HitPayload);
 			}
 
 			Initializable->SetPoolActive(true);
@@ -471,7 +484,8 @@ FVector UYSBlueprintFunctionLibrary::ClipToNavigation(AActor* Querier, const FVe
 }
 
 AActor* UYSBlueprintFunctionLibrary::SpawnByConfig(UObject* WorldContext, const FYSSpawnActorConfig& Config,
-	const FYSTransformPolicyContext& PolicyContext, AActor* AttachParent, const TSharedPtr<FYSAbilityHitContext>& HitContext)
+	const FYSTransformPolicyContext& PolicyContext, AActor* AttachParent, const TSharedPtr<FYSAbilityHitContext>& HitContext,
+	const FYSHitPayload* HitPayload)
 {
 	if (IsValid(WorldContext) == false)
 		return nullptr;
@@ -483,14 +497,23 @@ AActor* UYSBlueprintFunctionLibrary::SpawnByConfig(UObject* WorldContext, const 
 	// 자리는 요청한 때 정한다. 예고 표시와 같은 자리에 나와야 한다.
 	const FTransform SpawnTransform = CalculateSpawnTransform(WorldContext, Config, PolicyContext);
 
-	if ( Config.SpawnDelay <= 0.f )
-	{
-		return SpawnAtTransform(World, Config.ActorClass, Config.bAttachToActor, SpawnTransform, PolicyContext.OwnerActor, AttachParent, HitContext);
-	}
-
-	const bool bCancelOnEnd = Config.bCancelOnAbilityEnd && HitContext.IsValid();
+	const bool bDelayed = Config.SpawnDelay > 0.f;
+	const bool bCancelOnEnd = bDelayed && Config.bCancelOnAbilityEnd && HitContext.IsValid();
 	if ( bCancelOnEnd && HitContext->IsOwnerActive() == false )
 		return nullptr;
+
+	// 탄도 요청한 때 쓴다. 지연 뒤에 나와도 쏜 때의 탄이 실린다.
+	FYSHitPayload Payload = HitPayload != nullptr ? *HitPayload : FYSHitPayload();
+
+	if ( const FYSAmmoLoadBase* AmmoLoad = Config.AmmoLoad.GetPtr<FYSAmmoLoadBase>() )
+	{
+		AmmoLoad->Load(ResolveDamageInstigator(PolicyContext.OwnerActor), Payload);
+	}
+
+	if ( bDelayed == false )
+	{
+		return SpawnAtTransform(World, Config.ActorClass, Config.bAttachToActor, SpawnTransform, PolicyContext.OwnerActor, AttachParent, HitContext, Payload);
+	}
 
 	const AYSAttackableBase* AttackableCDO = Cast<AYSAttackableBase>(Config.ActorClass->GetDefaultObject());
 	const TWeakObjectPtr<AYSTelegraphActor> WeakTelegraph = IsValid(AttackableCDO) ? AttackableCDO->SpawnTelegraph(World, SpawnTransform, Config.SpawnDelay) : nullptr;
@@ -503,7 +526,7 @@ AActor* UYSBlueprintFunctionLibrary::SpawnByConfig(UObject* WorldContext, const 
 	// 히트 기록은 강하게 쥔다. 어빌리티가 끝난 뒤에 나와도 배율을 이어받는다.
 	FTimerHandle DelayHandle;
 	World->GetTimerManager().SetTimer(DelayHandle, FTimerDelegate::CreateWeakLambda(World,
-		[World, HitContext, WeakOwner, WeakAttachParent, ActorClass, bAttachToActor, SpawnTransform, WeakTelegraph]()
+		[World, HitContext, WeakOwner, WeakAttachParent, ActorClass, bAttachToActor, SpawnTransform, WeakTelegraph, Payload]()
 		{
 			if ( AYSTelegraphActor* Telegraph = WeakTelegraph.Get() )
 			{
@@ -513,7 +536,7 @@ AActor* UYSBlueprintFunctionLibrary::SpawnByConfig(UObject* WorldContext, const 
 			if ( WeakOwner.IsValid() == false )
 				return;
 
-			SpawnAtTransform(World, ActorClass, bAttachToActor, SpawnTransform, WeakOwner.Get(), WeakAttachParent.Get(), HitContext);
+			SpawnAtTransform(World, ActorClass, bAttachToActor, SpawnTransform, WeakOwner.Get(), WeakAttachParent.Get(), HitContext, Payload);
 		}), Config.SpawnDelay, false);
 
 	if ( bCancelOnEnd )
@@ -555,37 +578,45 @@ FTransform UYSBlueprintFunctionLibrary::CalculateSpawnTransform(UObject* WorldCo
 	return FTransform(Rotation, Position);
 }
 
-void UYSBlueprintFunctionLibrary::ApplyHitEffects(AActor* Source, AActor* Instigator, AActor* Target,
-	const FName& SkillID, const FHitResult& HitResult, EYSHitTrait HitTraits)
+void UYSBlueprintFunctionLibrary::ApplyHitEffects(AActor* Source, AActor* Instigator, AActor* Target, const FName& SkillID,
+	const FHitResult& HitResult, EYSHitTrait HitTraits, float DealtDamage, const TArray<FInstancedStruct>* ExtraEffects)
 {
-	const FYSDamageInfo* DamageInfo = UYSDeveloperSettings::GetDamageInfo(SkillID);
-
-	if ( DamageInfo == nullptr || DamageInfo->DamageEffects.Num() == 0 )
-		return;
-	
 	FYSDamageEffectContext Context;
-	
 	Context.Source = Source;
 	Context.Instigator = Instigator;
 	Context.Target = Target;
 	Context.HitResult = HitResult;
-	
-	for ( const FInstancedStruct& Instanced : DamageInfo->DamageEffects )
+	Context.DealtDamage = DealtDamage;
+
+	const auto ApplyAll = [&Context, HitTraits](const TArray<FInstancedStruct>& Effects)
 	{
-		const FYSDamageEffectBase* Effect = Instanced.GetPtr<FYSDamageEffectBase>();
-
-		if ( Effect == nullptr || Effect->CanApply(Context) == false )
+		for ( const FInstancedStruct& Instanced : Effects )
 		{
-			continue;
-		}
+			const FYSDamageEffectBase* Effect = Instanced.GetPtr<FYSDamageEffectBase>();
 
-		// 띄우기는 피격 리액션과 따로 걸린다. 리액션만 막으면 띄우기로 끊긴다.
-		if ( EnumHasAnyFlags(HitTraits, EYSHitTrait::NoStagger) && Effect->LaunchesTarget() )
-		{
-			continue;
-		}
+			if ( Effect == nullptr || Effect->CanApply(Context) == false )
+			{
+				continue;
+			}
 
-		Effect->Apply(Context);
+			// 띄우기는 피격 리액션과 따로 걸린다. 리액션만 막으면 띄우기로 끊긴다.
+			if ( EnumHasAnyFlags(HitTraits, EYSHitTrait::NoStagger) && Effect->LaunchesTarget() )
+			{
+				continue;
+			}
+
+			Effect->Apply(Context);
+		}
+	};
+
+	if ( const FYSDamageInfo* DamageInfo = UYSDeveloperSettings::GetDamageInfo(SkillID) )
+	{
+		ApplyAll(DamageInfo->DamageEffects);
+	}
+
+	if ( ExtraEffects != nullptr )
+	{
+		ApplyAll(*ExtraEffects);
 	}
 }
 
@@ -601,16 +632,16 @@ AActor* UYSBlueprintFunctionLibrary::ResolveDamageInstigator(AActor* Actor)
 
 bool UYSBlueprintFunctionLibrary::ApplyHitToTarget(AActor* Source, AActor* DamageInstigator, AActor* Target,
 	const FName& DamageRow, float EffectScale, const FHitResult& HitResult, const FRotator& EffectRotation,
-	TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, EYSHitTrait HitTraits)
+	TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted, EYSHitTrait HitTraits, const TArray<FInstancedStruct>* ExtraEffects)
 {
 	if ( AdmitHit(DamageInstigator, Target, JustAvoidGranted, Source, HitTraits) == false )
 		return false;
 
 	const FName ResolvedRow = ResolveDamageRow(Target, DamageRow);
 
-	SendHitEventWithTraits(DamageInstigator, Target, ResolvedRow, EffectScale, HitTraits);
+	const float DealtDamage = SendHitEventWithTraits(DamageInstigator, Target, ResolvedRow, EffectScale, HitTraits);
 	SpawnEffects(DamageInstigator, ResolvedRow, HitResult.ImpactPoint, EffectRotation);
-	ApplyHitEffects(Source, DamageInstigator, Target, ResolvedRow, HitResult, HitTraits);
+	ApplyHitEffects(Source, DamageInstigator, Target, ResolvedRow, HitResult, HitTraits, DealtDamage, ExtraEffects);
 
 	return true;
 }

@@ -4,6 +4,7 @@
 #include "AttackableActor/YSProjectile.h"
 
 #include "GameFramework/ProjectileMovementComponent.h"
+#include "Library/YSBlueprintFunctionLibrary.h"
 #include "Particles/ParticleSystemComponent.h"
 
 AYSProjectile::AYSProjectile()
@@ -48,6 +49,12 @@ void AYSProjectile::ResetFlight()
 	}
 
 	ProjectileMovement->Velocity = LocalVelocity;
+
+	if ( ProjectileMovement->bIsHomingProjectile )
+	{
+		const AActor* Target = TargetActor.IsValid() ? TargetActor.Get() : UYSBlueprintFunctionLibrary::FindCurrentTarget(InstigatorActor.Get());
+		ProjectileMovement->HomingTargetComponent = IsValid(Target) ? Target->GetRootComponent() : nullptr;
+	}
 
 	// 앞서 그리던 궤적이 새 자리까지 이어지지 않게 이펙트를 처음부터 튼다.
 	TInlineComponentArray<UFXSystemComponent*> Effects(this);

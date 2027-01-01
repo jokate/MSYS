@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AttackableActor/YSHitPayload.h"
 #include "General/YSEnum.h"
 #include "General/YSStruct.h"
 #include "UObject/Object.h"
@@ -22,6 +23,9 @@ public:
 	/** InOuter 는 GC 수명용(소유 액터 · 태스크), InOwnerActor 는 소켓 · 위치 기준. 소유자가 OnTraceEnded 를 묶은 뒤 Start 를 부른다. */
 	static UYSTraceObject* Create(UObject* InOuter, AActor* InOwnerActor, AActor* InInstigator, const FYSTraceConfig& InConfig,
 		float InEffectScale, const TSharedPtr<FYSAbilityHitContext>& InHitContext);
+
+	/** Start 전에 부른다. */
+	void SetHitPayload(const FYSHitPayload& InPayload) { HitPayload = InPayload; }
 
 	/** bTraceOnce 면 한 번 판정하고 바로 끝난다. */
 	void Start();
@@ -63,6 +67,9 @@ private:
 
 	// 투사체는 노드가 넘어간 뒤에 맞으므로 만들 때 정한다.
 	EYSHitTrait HitTraits = EYSHitTrait::None;
+
+	UPROPERTY()
+	FYSHitPayload HitPayload;
 
 	bool bEnded = false;
 

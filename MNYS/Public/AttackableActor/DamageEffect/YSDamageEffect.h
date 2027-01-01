@@ -10,6 +10,7 @@
 
 
 class UGameplayEffect;
+class UNiagaraSystem;
 
 USTRUCT()
 struct FYSDamageEffectContext
@@ -28,6 +29,10 @@ struct FYSDamageEffectContext
 
 	UPROPERTY()
 	FHitResult HitResult;
+
+	/** 이번 타격으로 실제로 깎인 체력. */
+	UPROPERTY()
+	float DealtDamage = 0.f;
 };
 
 USTRUCT(BlueprintType)
@@ -127,4 +132,62 @@ struct FYSDamageEffect_SpawnActor : public FYSDamageEffectBase
 
 	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "타겟에 어태치"))
 	bool bAttachToTarget = false;
+};
+
+/** 맞은 대상 둘레의 적에게 피해 행 하나를 더 준다. */
+USTRUCT(DisplayName = "주변 폭발")
+struct FYSDamageEffect_Radial : public FYSDamageEffectBase
+{
+	GENERATED_BODY()
+
+	virtual void Apply(const FYSDamageEffectContext& Context) const override;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "반경 (cm)", ClampMin = "0"))
+	float Radius = 200.f;
+
+	// 반경 0 과 함께 켜면 맞은 대상에게만 주는 추가 피해가 된다.
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "맞은 대상도 포함"))
+	bool bIncludeTarget = false;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "데미지 정보", GetOptions = "MNYS.YSDeveloperSettings.GetDamageRowOptions"))
+	FName DamageRow;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "폭발 이펙트"))
+	TObjectPtr<UNiagaraSystem> Effect;
+
+	// 이펙트를 1배로 틀 때의 반경. 폭발 반경에 맞춰 늘린다.
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "이펙트 원래 반경 (cm)", ClampMin = "1"))
+	float EffectRadius = 200.f;
+};
+
+/** 맞은 자리에서 다음 적들에게 여러 개를 더 낸다. 맞은 대상은 다시 맞히지 않는다. */
+USTRUCT(DisplayName = "투사체 분열")
+struct FYSDamageEffect_Split : public FYSDamageEffectBase
+{
+	GENERATED_BODY()
+
+	FYSDamageEffect_Split();
+
+	virtual void Apply(const FYSDamageEffectContext& Context) const override;
+
+	// 정책의 타겟은 다음 적이다. 탄은 싣지 않는다. 실으면 갈라진 것이 또 갈라진다.
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "스폰 설정"))
+	FYSSpawnActorConfig Config;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "장수", ClampMin = "1"))
+	int32 Count = 2;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "다음 적을 찾는 반경 (cm)", ClampMin = "0"))
+	float SearchRadius = 800.f;
+};
+
+USTRUCT(DisplayName = "준 피해만큼 회복")
+struct FYSDamageEffect_HealFromDamage : public FYSDamageEffectBase
+{
+	GENERATED_BODY()
+
+	virtual void Apply(const FYSDamageEffectContext& Context) const override;
+
+	UPROPERTY(EditAnywhere, Category = "YS | Damage Effect", meta = (DisplayName = "회복 비율 (0.1 = 10%)", ClampMin = "0"))
+	float Ratio = 0.1f;
 };

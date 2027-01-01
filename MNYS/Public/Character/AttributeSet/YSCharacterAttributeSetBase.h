@@ -31,6 +31,7 @@ public :
 	
 	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, RangeAttackCount);
 	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, MaxRangeAttackCount);
+	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, AmmoLuck);
 	
 	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, StatHP);
 	ATTRIBUTE_ACCESSORS(UYSCharacterAttributeSetBase, StatMEL);
@@ -101,6 +102,10 @@ protected :
 	FGameplayAttributeData RangeAttackCount;	
 	UPROPERTY(BlueprintReadOnly, Category = "YS | Range")
 	FGameplayAttributeData MaxRangeAttackCount;
+
+	// 1 이면 표의 가중치 그대로다. 1.2 면 단계가 하나 오를 때마다 가중치를 1.2 배씩 더 곱한다.
+	UPROPERTY(BlueprintReadOnly, Category = "YS | Range")
+	FGameplayAttributeData AmmoLuck;
 	
 	UPROPERTY(BlueprintReadOnly, Category = "YS | Meta")
 	FGameplayAttributeData IncomingDamage;

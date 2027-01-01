@@ -54,6 +54,8 @@ void AYSAttackableBase::SetPoolActive(bool bActive)
 		_NotifyLinkedActorEnded();
 		HitContext = nullptr;
 		EffectScale = 1.f;
+		HitPayload = FYSHitPayload();
+		TargetActor.Reset();
 		DeprocessActivationType();
 		GetWorldTimerManager().ClearTimer(DestroyTimerHandle);
 		ClearTelegraph();

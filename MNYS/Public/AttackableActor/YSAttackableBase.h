@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "Abilities/GameplayAbilityTypes.h"
+#include "AttackableActor/YSHitPayload.h"
 #include "GameFramework/Actor.h"
 #include "General/YSEnum.h"
 #include "Interface/YSDamageProxy.h"
@@ -34,6 +35,13 @@ public:
 		HitContext = InHitContext;
 	}
 	
+	/** 켜기 전에 부른다. */
+	void SetHitPayload(const FYSHitPayload& InPayload)
+	{
+		HitPayload = InPayload;
+		TargetActor = InPayload.Target;
+	}
+
 	virtual void SetPoolActive(bool bActive) override;
 
 	/** 지연 스폰은 액터가 나오기 전이라 클래스 기본 객체로 부른다. */
@@ -82,6 +90,9 @@ protected :
 	// 해당 부분은 차후 활용 여지가 높아서 만들어 놓는다.
 	UPROPERTY()
 	TWeakObjectPtr<AActor> TargetActor;
+
+	UPROPERTY()
+	FYSHitPayload HitPayload;
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Root")
 	TObjectPtr<USceneComponent> SceneRoot;

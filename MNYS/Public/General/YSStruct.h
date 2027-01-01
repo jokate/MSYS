@@ -292,6 +292,10 @@ public:
 	// 프로젝타일의 경우에는 공중에 스폰되어도 무관하나, 만약 땅에 부조건 붙어야 하는 경우에는 무조건 필요.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Spawn", meta = (DisplayName = "땅에 붙어서 스폰해야 하는 경우"))
 	bool bStickGround = false;
+
+	// 공격자의 UYSAmmoQueueComponent 에서 탄을 얻는다. 비우면 싣지 않는다.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "YS | Spawn", meta = (DisplayName = "탄 싣는 방법", BaseStruct = "/Script/MNYS.YSAmmoLoadBase", ExcludeBaseStruct))
+	FInstancedStruct AmmoLoad;
 };
 
 USTRUCT(BlueprintType)

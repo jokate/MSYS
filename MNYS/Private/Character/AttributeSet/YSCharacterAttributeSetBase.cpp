@@ -32,6 +32,7 @@ UYSCharacterAttributeSetBase::UYSCharacterAttributeSetBase()
 	InitIncomingDamage(0.f);
 	InitIncomingDamageMultiplier(1.f);
 	InitCooldownMultiplier(1.f);
+	InitAmmoLuck(1.f);
 }
 
 void UYSCharacterAttributeSetBase::PostInitProperties()

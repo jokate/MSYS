@@ -122,6 +122,14 @@ void UYSTraceObject::_TraceByConfig()
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActor(OwnerActor);
 
+	for ( const TWeakObjectPtr<AActor>& Ignored : HitPayload.IgnoredActors )
+	{
+		if ( Ignored.IsValid() )
+		{
+			Params.AddIgnoredActor(Ignored.Get());
+		}
+	}
+
 	TArray<FHitResult> RawHits;
 	bool  bHit    = false;
 	FVector LineEnd = Location;
@@ -275,8 +283,8 @@ void UYSTraceObject::_ProcessValidHit(const TArray<FHitResult>& InProcessedHits)
 			continue;
 
 		// 연속 히트가 저스트 창 안에서 HitTimeCheck 마다 GE 를 다시 걸지 않게 대상별 기록을 넘긴다.
-		if (!UYSBlueprintFunctionLibrary::ApplyHitToTarget(OwnerActor, Instigator, HitActor, TraceConfig.DamageRow, EffectScale,
-			HitResult, EffectRotation, &JustAvoidGrantedActors, HitTraits))
+		if (!UYSBlueprintFunctionLibrary::ApplyHitToTarget(OwnerActor, Instigator, HitActor, TraceConfig.DamageRow, EffectScale * HitPayload.DamageScale,
+			HitResult, EffectRotation, &JustAvoidGrantedActors, HitTraits, &HitPayload.Effects))
 			continue;
 
 		ValidHits.Add(HitResult);

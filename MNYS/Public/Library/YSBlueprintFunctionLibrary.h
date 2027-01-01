@@ -11,6 +11,8 @@
 struct FGameplayEffectContextHandle;
 struct FYSDamageEffectContext;
 struct FYSDamageInfo;
+struct FYSHitPayload;
+struct FInstancedStruct;
 struct FYSAbilityHitContext;
 struct FYSSpawnActorConfig;
 struct FYSStaggerRule;
@@ -40,8 +42,8 @@ public :
 	UFUNCTION(BlueprintCallable)
 	static void SendHitEventToTarget(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale = 1.f, bool bHeavyAttack = true);
 
-	/** 피격 리액션은 대상 경직 등급의 규칙이 판정 속성으로 거른다. */
-	static void SendHitEventWithTraits(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale, EYSHitTrait HitTraits);
+	/** 피격 리액션은 대상 경직 등급의 규칙이 판정 속성으로 거른다. @return 실제로 깎인 체력. */
+	static float SendHitEventWithTraits(AActor* Instigator, AActor* Target, const FName& SkillID, float EffectScale, EYSHitTrait HitTraits);
 
 	/** 몬스터가 아니면 규칙이 없는 기본값(모든 판정에 경직, 띄우기 받음). */
 	static const FYSStaggerRule& GetStaggerRule(const AActor* Target);
@@ -66,16 +68,20 @@ public :
 	static FVector ClipToNavigation(AActor* Querier, const FVector& From, const FVector& To);
 
 	/** 공격 액터를 내는 입구는 이것 하나다. 스폰 지연이 있으면 nullptr 를 돌려주고 지연 뒤에 낸다. */
-	static AActor* SpawnByConfig(UObject* WorldContext, const FYSSpawnActorConfig& Config, const FYSTransformPolicyContext& PolicyContext, AActor* AttachParent = nullptr, const TSharedPtr<FYSAbilityHitContext>& HitContext = nullptr);
+	static AActor* SpawnByConfig(UObject* WorldContext, const FYSSpawnActorConfig& Config, const FYSTransformPolicyContext& PolicyContext, AActor* AttachParent = nullptr,
+		const TSharedPtr<FYSAbilityHitContext>& HitContext = nullptr, const FYSHitPayload* HitPayload = nullptr);
 	static FTransform CalculateSpawnTransform(UObject* WorldContext, const FYSSpawnActorConfig& Config, const FYSTransformPolicyContext& PolicyContext);
-	static void ApplyHitEffects(AActor* Source, AActor* Instigator, AActor* Target, const FName& SkillID, const FHitResult& HitResult, EYSHitTrait HitTraits = EYSHitTrait::None);
+	/** ExtraEffects 는 피해 행의 히트 이벤트 뒤에 건다. */
+	static void ApplyHitEffects(AActor* Source, AActor* Instigator, AActor* Target, const FName& SkillID, const FHitResult& HitResult,
+		EYSHitTrait HitTraits = EYSHitTrait::None, float DealtDamage = 0.f, const TArray<FInstancedStruct>* ExtraEffects = nullptr);
 
 	/** 분신 · 판정 액터면 피해의 주인(Master), 아니면 그대로. */
 	static AActor* ResolveDamageInstigator(AActor* Actor);
 
 	/** 임팩트는 공격 1회에 한 번이라 여기 넣지 않고 호출자가 대상 루프 밖에서 부른다. */
 	static bool ApplyHitToTarget(AActor* Source, AActor* DamageInstigator, AActor* Target, const FName& DamageRow, float EffectScale,
-		const FHitResult& HitResult, const FRotator& EffectRotation, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr, EYSHitTrait HitTraits = EYSHitTrait::None);
+		const FHitResult& HitResult, const FRotator& EffectRotation, TSet<TWeakObjectPtr<AActor>>* JustAvoidGranted = nullptr,
+		EYSHitTrait HitTraits = EYSHitTrait::None, const TArray<FInstancedStruct>* ExtraEffects = nullptr);
 
 	/** 판정을 낸 액터가 공격자 몸이 아니면(투사체 · 레이저 등) 원거리다. */
 	static bool IsRangedHit(const FGameplayEffectContextHandle& Context);

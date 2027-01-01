@@ -74,6 +74,7 @@ void AYSDamagableActor::OnActivate_Implementation()
 	Super::OnActivate_Implementation();
 	TraceObject = UYSTraceObject::Create(this, this, InstigatorActor.Get(), TraceConfig, EffectScale, HitContext);
 	TraceObject->OnTraceEnded.AddDynamic(this, &AYSDamagableActor::_OnTraceEnded);
+	TraceObject->SetHitPayload(HitPayload);
 	TraceObject->Start();
 }
 
