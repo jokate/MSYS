@@ -9,6 +9,7 @@
 #include "Ability/AbilityComponent/YSAbilityPlayback.h"
 #include "Animation/AnimMontage.h"
 #include "Character/YSPlayerController.h"
+#include "Character/Components/YSCharacterMovementComponent.h"
 #include "Character/Components/YSCombatTargetComponent.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
 #include "MotionWarp/UYSMotionWarpingComponent.h"
@@ -218,5 +219,29 @@ bool FYSMotionWarpParam_AnchorPoint::GetWarpTargetData(const UYSGameplayAbility*
 	OutTarget.Name = MotionWarpTargetName;
 	OutTarget.Location = Destination;
 	OutTarget.Rotation = Direction.IsNearlyZero() ? OwnerActor->GetActorRotation() : Direction.Rotation();
+	return true;
+}
+
+bool FYSMotionWarpParam_InputDirection::GetWarpTargetData(const UYSGameplayAbility* InAbility, FMotionWarpingTarget& OutTarget) const
+{
+	APawn* OwnerPawn = IsValid(InAbility) ? Cast<APawn>(InAbility->GetAvatarActorFromActorInfo()) : nullptr;
+	const UYSCharacterMovementComponent* Movement = UYSCharacterMovementComponent::Get(OwnerPawn);
+
+	if ( IsValid(OwnerPawn) == false || IsValid(Movement) == false )
+	{
+		return false;
+	}
+
+	const FVector From = OwnerPawn->GetActorLocation();
+	FVector Destination = UYSBlueprintFunctionLibrary::ClipToNavigation(OwnerPawn, From, From + Movement->GetLastInputDirection() * Distance);
+	Destination.Z = From.Z;
+
+	const AActor* Target = UYSBlueprintFunctionLibrary::FindAttackFacingTarget(InAbility);
+	const FVector ToTarget = IsValid(Target) ? ( Target->GetActorLocation() - Destination ).GetSafeNormal2D() : FVector::ZeroVector;
+	const float Yaw = ToTarget.IsNearlyZero() ? OwnerPawn->GetControlRotation().Yaw : ToTarget.Rotation().Yaw;
+
+	OutTarget.Name = MotionWarpTargetName;
+	OutTarget.Location = Destination;
+	OutTarget.Rotation = FRotator(0.f, Yaw, 0.f);
 	return true;
 }

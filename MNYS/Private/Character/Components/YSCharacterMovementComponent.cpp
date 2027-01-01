@@ -90,6 +90,23 @@ void UYSCharacterMovementComponent::RecordInputDirection(const FVector& WorldDir
 	}
 
 	LocalSpaceLastInputDirection = UpdatedComponent->GetComponentTransform().InverseTransformVectorNoScale(WorldDirection).GetSafeNormal();
+	LastInputWorldDirection = WorldDirection;
+	LastInputFrame = GFrameCounter;
+}
+
+FVector UYSCharacterMovementComponent::GetLastInputDirection() const
+{
+	if ( IsValid(UpdatedComponent) == false )
+	{
+		return FVector::ZeroVector;
+	}
+
+	// 몸은 한 틱에 수십 도까지 돈다. 누르고 있는 방향을 로컬에서 되돌리면 그만큼 틀어진다.
+	const bool bHeld = LastInputFrame > 0 && GFrameCounter - LastInputFrame <= 1;
+	const FVector Direction = bHeld ? LastInputWorldDirection
+		: UpdatedComponent->GetComponentTransform().TransformVectorNoScale(LocalSpaceLastInputDirection);
+
+	return Direction.GetSafeNormal2D();
 }
 
 void UYSCharacterMovementComponent::PhysicsRotation(float DeltaTime)

@@ -72,6 +72,9 @@ public:
 	YS_GETTER(FVector, LocalSpaceLastInputDirection);
 	void RecordInputDirection(const FVector& WorldDirection);
 
+	/** 마지막 입력 방향 (월드, 수평). 누르고 있으면 누른 방향 그대로, 뗐으면 몸 기준으로 남은 방향이다. */
+	FVector GetLastInputDirection() const;
+
 	/** 몸 yaw 를 목표로 돌린다 (모든 회전이 여기로 온다). 출처 규칙과 막힘은 플레이어의 전투 타겟 컴포넌트에 묻는다. 규칙이 없으면 즉시 돌고, 마감이 있을 때만 AttackTurnDuration 에 걸쳐 돈다.
 	    FinishWithin 이 0 이상이면 그 시간(초) 안에 다 돈다. 모자라면 한 번에 돈다. */
 	void RequestFaceYaw(float TargetYaw, EYSFaceYawSource Source, float FinishWithin = -1.f);
@@ -141,6 +144,9 @@ protected :
 
 	// 마지막 비-Zero 입력 방향 (로컬 스페이스, 정규화). 입력이 없어도 직전 값 유지.
 	FVector LocalSpaceLastInputDirection = FVector::ForwardVector;
+
+	FVector LastInputWorldDirection = FVector::ZeroVector;
+	uint64 LastInputFrame = 0;
 	
 	// 낙하하는 동안 거는 입력 상태. 이동이 만드는 상태라 이 컴포넌트가 걸고 뗀다.
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Input", meta = (DisplayName = "낙하 입력 상태", GetOptions = "MNYS.YSDeveloperSettings.GetInputStateOptions"))

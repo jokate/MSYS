@@ -28,7 +28,7 @@ protected :
 	void WarnIfMontageCannotWarp(const UYSGameplayAbility* InAbility) const;
 
 	/** 재생 중인 몽타주에 공격 판정이 있으면 워프 회전을 볼 대상 쪽으로 바꾼다. 대상은 UYSBlueprintFunctionLibrary::FindAttackFacingTarget 이 정한다. */
-	void FaceCombatTarget(const UYSGameplayAbility* InAbility, const AActor* OwnerActor, FMotionWarpingTarget& InOutTarget) const;
+	virtual void FaceCombatTarget(const UYSGameplayAbility* InAbility, const AActor* OwnerActor, FMotionWarpingTarget& InOutTarget) const;
 	
 public : 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
@@ -89,4 +89,22 @@ public :
 	// 0 이면 기준점 자체다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "반경 (cm)", ClampMin = "0"))
 	float Radius = 500.f;
+};
+
+// 누른 방향으로 간 뒤 그 자리에서 타겟을 본다. 타겟이 없으면 카메라 방향을 본다.
+USTRUCT(BlueprintType, DisplayName = "입력 방향으로 모션 워핑 ( 위치 · 회전 )")
+struct MNYS_API FYSMotionWarpParam_InputDirection : public FYSMotionWarpParam
+{
+	GENERATED_BODY()
+
+	virtual bool GetWarpTargetData(const UYSGameplayAbility* InAbility, FMotionWarpingTarget& OutTarget) const override;
+	virtual bool RequiresTranslation() const override { return true; }
+
+protected :
+	// 부모는 출발한 자리에서 타겟을 잰다. 회전은 도착 지점 기준으로 이미 정했다.
+	virtual void FaceCombatTarget(const UYSGameplayAbility* InAbility, const AActor* OwnerActor, FMotionWarpingTarget& InOutTarget) const override {}
+
+public :
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "이동 거리 (cm)", ClampMin = "0"))
+	float Distance = 600.f;
 };
