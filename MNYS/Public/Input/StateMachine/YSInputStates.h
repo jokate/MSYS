@@ -61,6 +61,10 @@ struct MNYS_API FYSInputStateDefinition : public FTableRowBase
 	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "막힌 동안 버릴 입력", Categories = "Input"))
 	TArray<FGameplayTag> DropWhileBlockedInputs;
 
+	// 이 상태에서 누른 선입력을 들고 있는 시간. 0 이면 YS Developer Settings 의 값. 장전처럼 끝까지 기다렸다 나가야 하는 상태만 늘린다.
+	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "선입력 유지 (초, 0이면 기본값)", ClampMin = "0"))
+	float BufferTime = 0.f;
+
 	// 이 상태를 거는 GE. 입력 상태 GE 컴포넌트의 상태가 이 행 이름이어야 한다. 바닥 상태는 비운다.
 	UPROPERTY(EditAnywhere, Category = "YS | Input", meta = (DisplayName = "이 상태의 GE"))
 	TSubclassOf<UGameplayEffect> StateEffect;
@@ -84,6 +88,7 @@ public :
 
 	/** 나가지 못한 누름을 선입력으로 남겨도 되는가. bBlocked 는 입력 차단에 걸려 판정까지 가지 못한 누름. */
 	bool CanBuffer(const FGameplayTag& InputGameplayTag, bool bBlocked);
+	float GetBufferTime() const;
 
 public :
 	UPROPERTY()

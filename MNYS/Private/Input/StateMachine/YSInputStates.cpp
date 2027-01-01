@@ -5,6 +5,7 @@
 
 #include "AbilitySystemInterface.h"
 #include "YSAbilitySystemComponent.h"
+#include "YSDeveloperSettings.h"
 #include "Ability/YSActionJudge.h"
 #include "GameplayEffect.h"
 #include "Ability/GameplayEffectComponents/YSInputStateGEComponent.h"
@@ -78,6 +79,11 @@ bool UYSInputStates::CanBuffer(const FGameplayTag& InputGameplayTag, bool bBlock
 	TArray<FGameplayTag> Intents;
 	ResolveStateTags(InputGameplayTag, Intents);
 	return Intents.Num() > 0;
+}
+
+float UYSInputStates::GetBufferTime() const
+{
+	return Definition.BufferTime > 0.f ? Definition.BufferTime : GetDefault<UYSDeveloperSettings>()->InputBufferTime;
 }
 
 UYSInputStates* UYSInputStates::FindStateBelow(const UYSInputStateMachineComponent* InputStateMachineComponent) const

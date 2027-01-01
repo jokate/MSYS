@@ -53,6 +53,18 @@ bool FYSInputStateBufferTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("후딜에서 궁극기 의도가 풀린다"), Intents.Contains(FGameplayTag::RequestGameplayTag(TEXT("Actionable.Input.Ultimate"))));
 
 	const UYSDeveloperSettings* Settings = GetDefault<UYSDeveloperSettings>();
+
+	// 장전 중에 누른 공격은 장전이 끝날 때까지 남아 있다가 나간다.
+	UYSInputStates* Reload = MakeState(TEXT("Reload"));
+
+	if ( TestNotNull(TEXT("장전 상태 행이 있다"), Reload) )
+	{
+		TestTrue(TEXT("장전 중 공격은 선입력으로 남는다"), Reload->CanBuffer(YSInputTags::InputAttack, false));
+		TestTrue(TEXT("장전의 선입력은 기본값보다 오래 남는다"), Reload->GetBufferTime() > Settings->InputBufferTime);
+	}
+
+	TestEqual(TEXT("칸을 비운 상태는 기본값을 쓴다"), Damaged->GetBufferTime(), Settings->InputBufferTime);
+
 	TestTrue(TEXT("피격 경직 중에도 회피는 통과한다"), Settings->ActionBlockPassInputs.HasTagExact(YSInputTags::InputDodge));
 	TestFalse(TEXT("피격 경직 중에는 타겟 선택을 막는다"), Settings->ActionBlockPassInputs.HasTagExact(YSInputTags::InputTargetNext));
 	const FYSInputWindowRule* SwitchRule = Settings->FindInputWindowRule(TEXT("Switch"));

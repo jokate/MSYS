@@ -109,6 +109,8 @@ protected:
 	{
 		FGameplayTag Tag;
 		float Time = 0.f;
+		// 누른 때의 상태가 정한다.
+		float KeepTime = 0.f;
 		// 판정까지 갔던 누름은 원본 방송 · 커맨드 버퍼를 다시 거치지 않는다.
 		bool bRouted = false;
 	};

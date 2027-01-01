@@ -537,6 +537,7 @@ void UYSInputStateMachineComponent::BufferPress(const FGameplayTag& Tag, bool bR
 
 	BufferedPress.Tag = Tag;
 	BufferedPress.Time = GetWorld()->GetTimeSeconds();
+	BufferedPress.KeepTime = IsValid(CurrentInputState) ? CurrentInputState->GetBufferTime() : GetDefault<UYSDeveloperSettings>()->InputBufferTime;
 	BufferedPress.bRouted = bRouted;
 
 	UE_LOG(LogYSJudge, Log, TEXT("[선입력] t=%.3f 들고 있음 입력=%s"), BufferedPress.Time, *Tag.ToString());
@@ -572,7 +573,7 @@ void UYSInputStateMachineComponent::FlushBufferedPress()
 
 	const float Now = GetWorld()->GetTimeSeconds();
 
-	if ( Now - Press.Time > GetDefault<UYSDeveloperSettings>()->InputBufferTime )
+	if ( Now - Press.Time > Press.KeepTime )
 	{
 		UE_LOG(LogYSJudge, Log, TEXT("[선입력] t=%.3f 만료 입력=%s 지난 시간=%.3f"), Now, *Press.Tag.ToString(), Now - Press.Time);
 		return;
@@ -599,6 +600,7 @@ void UYSInputStateMachineComponent::FlushBufferedPress()
 	if ( bHandled == false && BufferedPress.Tag == Press.Tag )
 	{
 		BufferedPress.Time = Press.Time;
+		BufferedPress.KeepTime = Press.KeepTime;
 	}
 }
 
