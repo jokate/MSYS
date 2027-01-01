@@ -14,6 +14,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameplayEffect.h"
 #include "General/YSStruct.h"
 #include "Library/YSBlueprintFunctionLibrary.h"
 
@@ -146,6 +147,28 @@ bool FYSAmmoSpawnTest::RunTest(const FString& Parameters)
 
 	ASC->SetNumericAttributeBase(CountAttribute, 5.f);
 	TestEqual(TEXT("다시 채우면 최대까지 찬다"), AmmoQueue->GetQueue().Num(), 5);
+
+	// 앞 칸은 비워 둔다. 목록의 뒤쪽 버프만 걸려도 탄이 줄지 않아야 한다.
+	const FArrayProperty* BuffsProperty = FindFProperty<FArrayProperty>(UYSAmmoQueueComponent::StaticClass(), TEXT("InfiniteAmmoBuffs"));
+	*BuffsProperty->ContainerPtrToValuePtr<TArray<TSubclassOf<UGameplayEffect>>>(AmmoQueue) = { nullptr, UGameplayEffect::StaticClass() };
+
+	Config.AmmoLoad = FInstancedStruct::Make<FYSAmmoLoad_TakeNext>();
+	UYSBlueprintFunctionLibrary::SpawnByConfig(Shooter, Config, PolicyContext);
+	TestEqual(TEXT("버프가 없으면 한 발을 쓴다"), AmmoQueue->GetQueue().Num(), 4);
+
+	UGameplayEffect* Buff = NewObject<UGameplayEffect>();
+	Buff->DurationPolicy = EGameplayEffectDurationType::Infinite;
+	ASC->ApplyGameplayEffectToSelf(Buff, 1.f, ASC->MakeEffectContext());
+
+	AActor* Infinite = UYSBlueprintFunctionLibrary::SpawnByConfig(Shooter, Config, PolicyContext);
+	TestEqual(TEXT("버프 중에도 효과를 싣는다"), YSAmmoTest::LoadedEffectCount(Infinite), 1);
+	TestEqual(TEXT("버프 중에는 장수가 그대로다"), AmmoQueue->GetQueue().Num(), 4);
+	TestEqual(TEXT("버프 중에는 장수 어트리뷰트도 그대로다"), ASC->GetNumericAttribute(CountAttribute), 4.f);
+
+	ASC->SetNumericAttributeBase(CountAttribute, 0.f);
+	AActor* InfiniteWhenEmpty = UYSBlueprintFunctionLibrary::SpawnByConfig(Shooter, Config, PolicyContext);
+	TestEqual(TEXT("버프 중에는 빈손이어도 효과를 싣는다"), YSAmmoTest::LoadedEffectCount(InfiniteWhenEmpty), 1);
+	TestEqual(TEXT("버프 중에는 빈손이어도 피해가 그대로다"), YSAmmoTest::LoadedDamageScale(InfiniteWhenEmpty), 1.f);
 
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

@@ -47,6 +47,7 @@ private:
 	bool DrawItem(FYSAmmoItem& OutItem, FName Row = NAME_None);
 	FName DrawRow();
 	bool HasBuff(const TSubclassOf<UGameplayEffect>& Buff) const;
+	bool HasInfiniteAmmo() const;
 	void AppendEffects(const FYSAmmoItem& Item, FYSHitPayload& OutPayload) const;
 	UYSAbilitySystemComponent* GetOwnerASC() const;
 
@@ -64,9 +65,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "YS | Ammo", meta = (DisplayName = "모든 효과를 싣는 버프"))
 	TSubclassOf<UGameplayEffect> AllEffectsBuff;
 
-	// 이 버프가 걸려 있으면 쏠 때마다 한 발을 새로 뽑아 뒤에 넣는다. 비우면 쓰지 않는다.
-	UPROPERTY(EditDefaultsOnly, Category = "YS | Ammo", meta = (DisplayName = "탄을 쓰지 않는 버프"))
-	TSubclassOf<UGameplayEffect> InfiniteAmmoBuff;
+	// 하나라도 걸려 있으면 쏠 때마다 한 발을 새로 뽑아 뒤에 넣는다.
+	UPROPERTY(EditDefaultsOnly, Category = "YS | Ammo", meta = (DisplayName = "탄을 쓰지 않는 버프 (하나라도)"))
+	TArray<TSubclassOf<UGameplayEffect>> InfiniteAmmoBuffs;
 
 private:
 	UPROPERTY()

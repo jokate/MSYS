@@ -91,7 +91,7 @@ bool UYSAmmoQueueComponent::TakeNext(FYSHitPayload& OutPayload)
 		return false;
 	}
 
-	if ( HasBuff(InfiniteAmmoBuff) )
+	if ( HasInfiniteAmmo() )
 	{
 		FYSAmmoItem Drawn;
 
@@ -140,6 +140,14 @@ bool UYSAmmoQueueComponent::HasBuff(const TSubclassOf<UGameplayEffect>& Buff) co
 {
 	const UYSAbilitySystemComponent* ASC = GetOwnerASC();
 	return Buff != nullptr && IsValid(ASC) && ASC->GetGameplayEffectCount(Buff, nullptr) > 0;
+}
+
+bool UYSAmmoQueueComponent::HasInfiniteAmmo() const
+{
+	return InfiniteAmmoBuffs.ContainsByPredicate([this](const TSubclassOf<UGameplayEffect>& Buff)
+	{
+		return HasBuff(Buff);
+	});
 }
 
 void UYSAmmoQueueComponent::AppendEffects(const FYSAmmoItem& Item, FYSHitPayload& OutPayload) const
